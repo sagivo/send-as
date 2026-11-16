@@ -1,0 +1,50 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The API Worker. The web app (Cloudflare Pages) proxies /api/* here through a
+  // service binding, so the browser only ever talks to a single origin.
+  "name": "fast-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // ~40% smaller upload and faster cold starts; source maps keep stack traces readable.
+  "minify": true,
+  "upload_source_maps": true,
+  // Only reachable through the web app's service binding (one origin), never
+  // on its own *.workers.dev URL.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Production values. Local overrides live in .dev.vars (see .dev.vars.example).
+  "vars": {
+    "APP_URL": "https://example.com",
+    "EMAIL_FROM": "noreply@example.com",
+    "POSTHOG_HOST": "https://us.i.posthog.com",
+    "POSTHOG_KEY": "",
+  },
+  // Secrets are set with `wrangler secret put` (locally: .dev.vars). Only
+  // BETTER_AUTH_SECRET is required; GOOGLE_* and STRIPE_* switch those
+  // features on when present. (A `secrets.required` list would make wrangler
+  // refuse the very first deploy, before any secret can be set.)
+  // D1 (SQLite). Omitting database_id lets `wrangler deploy` provision it.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fast-db",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // R2 object storage (user uploads). Provisioned on first deploy.
+  "r2_buckets": [{ "binding": "STORAGE", "bucket_name": "fast-storage" }],
+  // Cloudflare Email Service. Simulated locally (emails are logged to the console).
+  "send_email": [{ "name": "EMAIL" }],
+  // Native rate limiting for auth endpoints (per IP).
+  "ratelimits": [
+    {
+      "name": "AUTH_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 },
+    },
+  ],
+  // Daily housekeeping (expired sessions & tokens).
+  "triggers": { "crons": ["0 3 * * *"] },
+}

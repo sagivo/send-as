@@ -1,0 +1,41 @@
+---
+import type { Post } from "../../lib/blog";
+import { formatPostDate, readingTime } from "../../lib/blog";
+
+interface Props {
+  post: Post;
+  featured?: boolean;
+  /** Keep the outline valid: h2 in a list page, h3 under a section heading. */
+  headingLevel?: "h2" | "h3";
+}
+const { post, featured = false, headingLevel: Heading = "h2" } = Astro.props;
+const { title, description, pubDate, tags } = post.data;
+---
+
+<article
+  class:list={[
+    "group relative flex flex-col rounded-2xl border bg-card p-6 transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background",
+    featured && "sm:p-8 lg:col-span-2",
+  ]}
+>
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    {tags.slice(0, 2).map((tag) => (
+      <span class="badge bg-accent text-accent-foreground">{tag}</span>
+    ))}
+  </div>
+  <Heading
+    class:list={["mt-4 font-semibold tracking-tight text-balance", featured ? "text-2xl sm:text-3xl" : "text-lg"]}
+  >
+    <a href={`/blog/${post.id}`} class="after:absolute after:inset-0 focus-visible:outline-none">
+      {title}
+    </a>
+  </Heading>
+  <p class:list={["mt-2 flex-1 text-pretty text-muted-foreground", featured ? "text-base sm:text-lg" : "text-[15px]"]}>
+    {description}
+  </p>
+  <p class="mt-5 text-sm text-muted-foreground">
+    <time datetime={pubDate.toISOString()}>{formatPostDate(pubDate)}</time>
+    <span aria-hidden="true"> · </span>
+    {readingTime(post.body)}
+  </p>
+</article>

@@ -1,0 +1,439 @@
+---
+import FormError from "../../components/auth/FormError.astro";
+import PasswordInput from "../../components/auth/PasswordInput.astro";
+import PageHeader from "../../components/dashboard/PageHeader.astro";
+import ThemeSwitcher from "../../components/ThemeSwitcher.astro";
+import BrandIcon from "../../components/ui/BrandIcon.astro";
+import Icon from "../../components/ui/Icon.astro";
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+---
+
+<DashboardLayout title="Settings">
+  <PageHeader title="Settings" description="Manage your profile, security and preferences." />
+
+  <div class="space-y-6">
+    {/* Profile */}
+    <section class="card" aria-labelledby="profile-title">
+      <div class="border-b p-5 sm:p-6">
+        <h2 id="profile-title" class="font-semibold">
+          Profile
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">How you appear across the app.</p>
+      </div>
+      <div class="space-y-6 p-5 sm:p-6">
+        <div class="flex items-center gap-4">
+          <span
+            class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-xl font-semibold text-accent-foreground"
+            data-me-avatar
+          >
+            <span class="skeleton size-full rounded-full"></span>
+          </span>
+          <div class="flex flex-wrap gap-2">
+            <label
+              class="btn btn-secondary btn-sm cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+              data-avatar-label
+            >
+              <Icon name="Upload" /> Upload photo
+              <input type="file" accept="image/*" class="sr-only" data-avatar-input />
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm text-muted-foreground" data-avatar-remove hidden>
+              Remove
+            </button>
+          </div>
+        </div>
+
+        <form id="profile-form" class="grid gap-4 sm:max-w-md">
+          <FormError />
+          <div>
+            <label class="label" for="name">
+              Full name
+            </label>
+            <input id="name" name="name" class="input" autocomplete="name" maxlength={80} required />
+          </div>
+          <div>
+            <label class="label" for="email">
+              Email
+            </label>
+            <div class="relative">
+              <input id="email" type="email" class="input pr-28" disabled />
+              <span class="absolute inset-y-0 right-3 flex items-center">
+                <span class="badge bg-success-soft text-success" data-email-verified hidden>
+                  <Icon name="Check" class="size-3" strokeWidth={3} /> Verified
+                </span>
+                <span class="badge bg-warning-soft text-warning" data-email-unverified hidden>
+                  Unverified
+                </span>
+              </span>
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">
+              Save changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    {/* Appearance */}
+    <section
+      class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+      aria-labelledby="appearance-title"
+    >
+      <div>
+        <h2 id="appearance-title" class="font-semibold">
+          Appearance
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">Follows your device by default.</p>
+      </div>
+      <ThemeSwitcher class="w-full sm:w-80" showLabels />
+    </section>
+
+    {/* Security */}
+    <section class="card" aria-labelledby="security-title">
+      <div class="border-b p-5 sm:p-6">
+        <h2 id="security-title" class="font-semibold">
+          Sign-in & security
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">Keep your account safe.</p>
+      </div>
+      <div class="divide-y">
+        <div class="p-5 sm:p-6" data-has-password hidden>
+          <h3 class="text-sm font-semibold">Change password</h3>
+          <form id="password-form" class="mt-4 grid gap-4 sm:max-w-md">
+            <FormError />
+            {/* Lets password managers update the right saved login. */}
+            <input type="email" name="username" autocomplete="username" class="hidden" readonly tabindex="-1" />
+            <div>
+              <label class="label" for="current-password">
+                Current password
+              </label>
+              <PasswordInput id="current-password" name="currentPassword" autocomplete="current-password" />
+            </div>
+            <div>
+              <label class="label" for="new-password">
+                New password
+              </label>
+              <PasswordInput
+                id="new-password"
+                name="newPassword"
+                autocomplete="new-password"
+                hint="At least 8 characters. You'll stay signed in here; other devices will be signed out."
+                minlength={8}
+              />
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary">
+                Update password
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div
+          class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          data-no-password
+          hidden
+        >
+          <div>
+            <h3 class="text-sm font-semibold">Password</h3>
+            <p class="mt-1 text-sm text-muted-foreground">
+              You sign in with Google. Add a password to sign in with email too.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-set-password>
+            Email me a link
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-4 p-5 sm:p-6">
+          <div class="flex items-center gap-3">
+            <span class="grid size-10 place-items-center rounded-xl border bg-card">
+              <BrandIcon name="google" />
+            </span>
+            <div>
+              <h3 class="text-sm font-semibold">Google</h3>
+              <p class="text-sm text-muted-foreground" data-google-status>
+                —
+              </p>
+            </div>
+          </div>
+          <span class="badge bg-success-soft text-success" data-google-connected hidden>
+            Connected
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" data-google-connect hidden>
+            Connect
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h3 class="text-sm font-semibold">Other devices</h3>
+            <p class="mt-1 text-sm text-muted-foreground">
+              Signed in somewhere you don't recognize? Sign out everywhere else.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-revoke-sessions>
+            Sign out other devices
+          </button>
+        </div>
+      </div>
+    </section>
+
+    {/* Danger zone */}
+    <section class="card border-danger/30" aria-labelledby="danger-title">
+      <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <h2 id="danger-title" class="font-semibold text-danger">
+            Delete account
+          </h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Permanently delete your account, data and subscription. This can't be undone.
+          </p>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" data-delete-open>
+          Delete account
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <dialog
+    id="delete-dialog"
+    aria-labelledby="delete-title"
+    class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border bg-card p-0 text-foreground shadow-2xl"
+  >
+    <form id="delete-form" class="p-6">
+      <div class="grid size-12 place-items-center rounded-2xl bg-danger-soft text-danger">
+        <Icon name="TriangleAlert" class="size-6" />
+      </div>
+      <h2 id="delete-title" class="mt-4 text-lg font-semibold">
+        Delete your account?
+      </h2>
+      <p class="mt-2 text-sm text-pretty text-muted-foreground">
+        The account for <strong class="font-medium break-all text-foreground" data-me="email"></strong> and its data
+        will be erased, and any subscription cancelled immediately. This cannot be undone.
+      </p>
+      <div class="mt-5">
+        <FormError />
+        <div data-delete-password hidden>
+          <label class="label" for="delete-password">
+            Enter your password to confirm
+          </label>
+          <PasswordInput id="delete-password" autocomplete="current-password" />
+        </div>
+        <div data-delete-confirm hidden>
+          <label class="label" for="delete-confirm">
+            Type <strong>DELETE</strong> to confirm
+          </label>
+          <input id="delete-confirm" name="confirm" class="input" autocomplete="off" autocapitalize="characters" />
+        </div>
+      </div>
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" class="btn btn-secondary" data-delete-cancel>
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-danger">
+          Delete my account
+        </button>
+      </div>
+    </form>
+  </dialog>
+</DashboardLayout>
+
+<script>
+  import { api } from "../../lib/api";
+  import { AuthError, authClient, unwrap } from "../../lib/auth-client";
+  import { consumeParams, renderMe, requireMe } from "../../lib/dashboard";
+  import { field, navigate, onSubmit, setLoading, showFormError } from "../../lib/forms";
+  import { getMe, resetAnalyticsQuickly, setAuthHint } from "../../lib/session";
+  import { flash, toast } from "../../lib/toast";
+  import { resizeImage } from "../../lib/image";
+
+  const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+
+  let me = await requireMe();
+  const hasPassword = () => me.providers.includes("credential");
+  const hasGoogle = () => me.providers.includes("google");
+
+  // Set once: re-rendering (e.g. after a photo upload) must not wipe unsaved edits.
+  $<HTMLInputElement>("#name").value = me.user.name;
+  $<HTMLInputElement>("#email").value = me.user.email;
+  $<HTMLInputElement>('#password-form [name="username"]').value = me.user.email;
+
+  function render() {
+    renderMe(me);
+    $("[data-email-verified]").hidden = !me.user.emailVerified;
+    $("[data-email-unverified]").hidden = me.user.emailVerified;
+    $("[data-avatar-remove]").hidden = !me.user.image;
+    $("[data-has-password]").hidden = !hasPassword();
+    $("[data-no-password]").hidden = hasPassword();
+    $("[data-google-connected]").hidden = !hasGoogle();
+    $("[data-google-connect]").hidden = hasGoogle();
+    $("[data-google-status]").textContent = hasGoogle() ? "You can sign in with Google." : "Sign in with one click.";
+    // Hidden fields must also be disabled, or their `required` blocks submit.
+    $("[data-delete-password]").hidden = !hasPassword();
+    $<HTMLInputElement>("#delete-password").disabled = !hasPassword();
+    $("[data-delete-confirm]").hidden = hasPassword();
+    $<HTMLInputElement>("#delete-confirm").disabled = hasPassword();
+  }
+  render();
+
+  const refresh = async () => {
+    me = await getMe({ refresh: true });
+    render();
+  };
+
+  const params = consumeParams("linked", "error", "error_description", "delete");
+  if (params.linked) toast("Google account connected.");
+  if (params.error) {
+    toast(
+      params.delete
+        ? "Google sign-in didn't complete, so nothing was deleted."
+        : "We couldn't connect that account. It may already belong to another user.",
+      "error",
+    );
+  }
+
+  // Profile
+  onSubmit($<HTMLFormElement>("#profile-form"), async (data) => {
+    await unwrap(authClient.updateUser({ name: field(data, "name") }));
+    await refresh();
+    toast("Profile updated.");
+  });
+
+  // Avatar: resized in the browser (fast uploads from phone cameras), stored in R2.
+  const avatarInput = $<HTMLInputElement>("[data-avatar-input]");
+  avatarInput.addEventListener("change", async () => {
+    const file = avatarInput.files?.[0];
+    avatarInput.value = "";
+    if (!file) return;
+    const label = $("[data-avatar-label]");
+    label.classList.add("pointer-events-none", "opacity-60");
+    avatarInput.disabled = true;
+    try {
+      const blob = await resizeImage(file, 256);
+      await api("/account/avatar", { method: "PUT", body: blob, headers: { "content-type": blob.type } });
+      await refresh();
+      toast("Photo updated.");
+    } catch (err) {
+      toast((err as Error).message || "Upload failed.", "error");
+    } finally {
+      label.classList.remove("pointer-events-none", "opacity-60");
+      avatarInput.disabled = false;
+    }
+  });
+  $("[data-avatar-remove]").addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    setLoading(button, true);
+    try {
+      await api("/account/avatar", { method: "DELETE" });
+      await refresh();
+      toast("Photo removed.");
+    } catch (err) {
+      toast((err as Error).message, "error");
+    } finally {
+      setLoading(button, false);
+    }
+  });
+
+  // Password
+  onSubmit($<HTMLFormElement>("#password-form"), async (data, form) => {
+    await unwrap(
+      authClient.changePassword({
+        currentPassword: String(data.get("currentPassword")),
+        newPassword: String(data.get("newPassword")),
+        revokeOtherSessions: true,
+      }),
+    );
+    form.reset();
+    toast("Password updated.");
+  });
+  $("[data-set-password]").addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    setLoading(button, true);
+    try {
+      await unwrap(authClient.requestPasswordReset({ email: me.user.email, redirectTo: "/reset-password" }));
+      toast(`Check ${me.user.email} for a link to set your password.`);
+    } catch (err) {
+      toast((err as Error).message, "error");
+    } finally {
+      setLoading(button, false);
+    }
+  });
+
+  // Connected accounts
+  $("[data-google-connect]").addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    setLoading(button, true);
+    try {
+      await unwrap(
+        authClient.linkSocial({
+          provider: "google",
+          callbackURL: "/dashboard/settings?linked=google",
+          errorCallbackURL: "/dashboard/settings",
+        }),
+      );
+    } catch (err) {
+      toast((err as Error).message, "error");
+      setLoading(button, false);
+    }
+  });
+
+  // Sessions
+  $("[data-revoke-sessions]").addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    setLoading(button, true);
+    try {
+      await unwrap(authClient.revokeOtherSessions());
+      toast("Signed out of all other devices.");
+    } catch (err) {
+      toast((err as Error).message, "error");
+    } finally {
+      setLoading(button, false);
+    }
+  });
+
+  // Delete account
+  const dialog = $<HTMLDialogElement>("#delete-dialog");
+  const deleteForm = $<HTMLFormElement>("#delete-form");
+  $("[data-delete-open]").addEventListener("click", () => dialog.showModal());
+  $("[data-delete-cancel]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
+  // Reopening starts clean: no stale error or typed password.
+  dialog.addEventListener("close", () => {
+    deleteForm.reset();
+    showFormError(deleteForm, null);
+  });
+  // Back from re-confirming with Google (see below).
+  if (params.delete && !params.error) dialog.showModal();
+
+  onSubmit(deleteForm, async (data) => {
+    if (hasPassword()) {
+      await unwrap(authClient.deleteUser({ password: String(data.get("password")) }));
+    } else {
+      if (field(data, "confirm").toUpperCase() !== "DELETE") throw new Error('Type "DELETE" to confirm.');
+      try {
+        await unwrap(authClient.deleteUser({}));
+      } catch (error) {
+        // Without a password, deleting needs a recent sign-in (Better Auth's
+        // session.freshAge: 1 day). Re-confirm with Google, then come back.
+        if (!(error instanceof AuthError && error.code === "SESSION_EXPIRED")) throw error;
+        const { url } = await unwrap(
+          authClient.signIn.social({
+            provider: "google",
+            loginHint: me.user.email,
+            callbackURL: "/dashboard/settings?delete=1",
+            errorCallbackURL: "/dashboard/settings?delete=1",
+            disableRedirect: true,
+          }),
+        );
+        return navigate(url!);
+      }
+    }
+    setAuthHint(false);
+    await resetAnalyticsQuickly();
+    flash("Your account has been deleted. Sorry to see you go!", "info");
+    navigate("/");
+  });
+</script>

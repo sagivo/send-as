@@ -1,0 +1,24 @@
+---
+import Icon from "../components/ui/Icon.astro";
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+---
+
+<MarketingLayout title="Page not found" description="The page you're looking for doesn't exist." noindex>
+  <section class="container-page grid min-h-[60vh] place-items-center py-20 text-center">
+    <div>
+      <p class="text-7xl font-bold tracking-tight text-brand sm:text-8xl">404</p>
+      <h1 class="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">This page took a day off</h1>
+      <p class="mx-auto mt-3 max-w-md text-pretty text-muted-foreground">
+        The link may be broken or the page may have moved. Let's get you back on track.
+      </p>
+      <div class="mx-auto mt-8 flex max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
+        <a href="/" class="btn btn-primary btn-lg">
+          <Icon name="House" /> Back home
+        </a>
+        <a href="/blog" class="btn btn-secondary btn-lg">
+          Read the blog
+        </a>
+      </div>
+    </div>
+  </section>
+</MarketingLayout>

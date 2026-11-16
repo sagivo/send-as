@@ -1,0 +1,20 @@
+---
+/** The product mark. Also used for favicons & app icons (src/lib/icons.ts). */
+interface Props {
+  class?: string;
+}
+const { class: className = "size-7" } = Astro.props;
+// Unique per instance: a gradient referenced from a hidden (display:none) SVG doesn't paint.
+const gradientId = `logo-gradient-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<svg class={className} viewBox="0 0 32 32" aria-hidden="true">
+  <defs>
+    <linearGradient id={gradientId} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366f1" />
+      <stop offset="1" stop-color="#4338ca" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="9" fill={`url(#${gradientId})`} />
+  <path d="M18 5 9 18h6l-1.5 9L23 13.5h-6L18 5Z" fill="#fff" />
+</svg>

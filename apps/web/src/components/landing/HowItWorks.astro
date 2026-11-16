@@ -1,0 +1,27 @@
+---
+import { steps } from "../../config/landing";
+import SectionHeading from "../ui/SectionHeading.astro";
+---
+
+<section class="border-y bg-muted/30" aria-labelledby="steps-title">
+  <div class="container-page py-20 sm:py-28">
+    <SectionHeading id="steps-title" eyebrow={steps.eyebrow} title={steps.title} />
+    <div class="relative mt-14">
+      <div
+        aria-hidden="true"
+        class="absolute top-6 right-[16%] left-[16%] hidden h-px bg-linear-to-r from-transparent via-border to-transparent md:block"
+      ></div>
+      <ol class="grid gap-10 md:grid-cols-3 md:gap-8">
+        {steps.items.map((step, i) => (
+          <li class="relative text-center">
+            <span class="relative mx-auto grid size-12 place-items-center rounded-full border bg-card text-lg font-bold text-brand shadow-sm">
+              {i + 1}
+            </span>
+            <h3 class="mt-5 font-semibold">{step.title}</h3>
+            <p class="mx-auto mt-2 max-w-xs text-[15px] text-pretty text-muted-foreground">{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</section>

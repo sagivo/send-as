@@ -1,0 +1,103 @@
+---
+import FormError from "../components/auth/FormError.astro";
+import GoogleButton from "../components/auth/GoogleButton.astro";
+import PasswordInput from "../components/auth/PasswordInput.astro";
+import { site } from "../config/site";
+import AuthLayout from "../layouts/AuthLayout.astro";
+---
+
+<AuthLayout
+  title="Create your account"
+  description={`Create your free ${site.name} account in seconds. No credit card required.`}
+  heading="Create your account"
+  subheading="Start free — no credit card required."
+>
+  <div data-redirect-if-authed>
+    <GoogleButton label="Sign up with Google" />
+    <form data-auth-form id="signup-form" class="space-y-4">
+      <FormError />
+      <div>
+        <label class="label" for="name">
+          Full name
+        </label>
+        <input
+          id="name"
+          name="name"
+          class="input"
+          autocomplete="name"
+          placeholder="Ada Lovelace"
+          maxlength={80}
+          required
+        />
+      </div>
+      <div>
+        <label class="label" for="email">
+          Email
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          class="input"
+          autocomplete="email"
+          inputmode="email"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="you@example.com"
+          required
+        />
+      </div>
+      <div>
+        <label class="label" for="password">
+          Password
+        </label>
+        <PasswordInput id="password" autocomplete="new-password" hint="At least 8 characters." minlength={8} />
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-full">
+        Create account
+      </button>
+    </form>
+    {/* Prettier would add spaces inside the links and before the period. */}
+    <!-- prettier-ignore -->
+    <p class="mt-4 text-center text-xs text-pretty text-muted-foreground">
+      By creating an account you agree to our <a class="underline hover:text-foreground" href="/terms">Terms</a> and <a class="underline hover:text-foreground" href="/privacy">Privacy Policy</a>.
+    </p>
+    <p class="mt-8 text-center text-sm text-muted-foreground">
+      Already have an account?{" "}
+      <a class="link" href="/signin" data-keep-query>
+        Sign in
+      </a>
+    </p>
+  </div>
+</AuthLayout>
+
+<script>
+  import { getRedirectTarget } from "../lib/auth-flow";
+  import { authClient, unwrap } from "../lib/auth-client";
+  import { field, navigate, onSubmit } from "../lib/forms";
+  import { setAuthHint } from "../lib/session";
+  import { flash } from "../lib/toast";
+
+  onSubmit(document.querySelector<HTMLFormElement>("#signup-form"), async (data) => {
+    const { token } = await unwrap(
+      authClient.signUp.email({
+        name: field(data, "name"),
+        email: field(data, "email").toLowerCase(),
+        password: String(data.get("password")),
+        // Where the verification link lands (signs the user in automatically).
+        callbackURL: "/dashboard?verified=1",
+      }),
+    );
+    // With `requireEmailVerification: true` (apps/api/src/auth.ts) there's no
+    // session until the email is verified.
+    if (!token) {
+      flash("Almost there! Check your inbox to verify your email.", "info");
+      return navigate(`/signin${window.location.search}`);
+    }
+    setAuthHint(true);
+    navigate(getRedirectTarget({ newUser: true }));
+  });
+
+  // Carry ?plan / ?next over when switching between sign in and sign up.
+  document.querySelectorAll<HTMLAnchorElement>("[data-keep-query]").forEach((a) => (a.search = window.location.search));
+</script>

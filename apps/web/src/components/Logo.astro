@@ -1,0 +1,15 @@
+---
+import { brand } from "@fast/shared";
+import LogoMark from "./LogoMark.astro";
+
+interface Props {
+  href?: string;
+  class?: string;
+}
+const { href = "/", class: className = "" } = Astro.props;
+---
+
+<a href={href} class:list={["flex items-center gap-2.5 rounded-lg font-semibold tracking-tight", className]}>
+  <LogoMark class="size-7 shrink-0" />
+  <span class="text-[17px]">{brand.name}</span>
+</a>

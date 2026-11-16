@@ -1,0 +1,163 @@
+---
+import { render } from "astro:content";
+import PostCard from "../../components/blog/PostCard.astro";
+import BrandIcon from "../../components/ui/BrandIcon.astro";
+import Icon from "../../components/ui/Icon.astro";
+import { site } from "../../config/site";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { formatPostDate, getPosts, readingTime, type Post } from "../../lib/blog";
+import { articleLd, breadcrumbLd } from "../../lib/seo";
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post, posts } }));
+}
+
+interface Props {
+  post: Post;
+  posts: Post[];
+}
+
+const { post, posts } = Astro.props;
+const { Content } = await render(post);
+const { title, description, pubDate, updatedDate, author, tags } = post.data;
+const path = `/blog/${post.id}`;
+const image = `/og/blog/${post.id}.png`;
+const url = new URL(path, site.url).href;
+const more = posts.filter((p) => p.id !== post.id).slice(0, 2);
+const share = {
+  x: `https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`,
+  linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+};
+---
+
+<MarketingLayout
+  title={title}
+  description={description}
+  image={image}
+  type="article"
+  article={{ publishedTime: pubDate, modifiedTime: updatedDate, author, tags }}
+  jsonLd={[
+    articleLd({ title, description, path, image, publishedTime: pubDate, modifiedTime: updatedDate, author }),
+    breadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Blog", path: "/blog" },
+      { name: title, path },
+    ]),
+  ]}
+>
+  <article class="container-page py-10 sm:py-16">
+    <div class="mx-auto max-w-3xl">
+      <nav aria-label="Breadcrumb" class="text-sm text-muted-foreground">
+        <ol class="flex items-center gap-1.5">
+          <li>
+            <a href="/" class="hover:text-foreground">
+              Home
+            </a>
+          </li>
+          <li aria-hidden="true">
+            <Icon name="ChevronRight" class="size-3.5" />
+          </li>
+          <li>
+            <a href="/blog" class="hover:text-foreground">
+              Blog
+            </a>
+          </li>
+        </ol>
+      </nav>
+
+      <header class="mt-8">
+        <div class="flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <span class="badge bg-accent text-accent-foreground">{tag}</span>
+          ))}
+        </div>
+        <h1 class="mt-4 text-[2rem] leading-tight font-bold tracking-tight text-balance sm:text-5xl">{title}</h1>
+        <p class="mt-4 text-lg text-pretty text-muted-foreground sm:text-xl">{description}</p>
+        <div class="mt-8 flex items-center gap-3 border-y py-4 text-sm">
+          <span class="grid size-10 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+            {author.replace(/^The /, "").charAt(0)}
+          </span>
+          <div>
+            <p class="font-medium">{author}</p>
+            <p class="text-muted-foreground">
+              <time datetime={pubDate.toISOString()}>{formatPostDate(pubDate)}</time>
+              <span aria-hidden="true"> · </span>
+              {readingTime(post.body)}
+              {updatedDate && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  Updated <time datetime={updatedDate.toISOString()}>{formatPostDate(updatedDate)}</time>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div class="prose-custom mt-10 text-[17px] leading-[1.75]">
+        <Content />
+      </div>
+
+      <footer class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+        <a href="/blog" class="link inline-flex items-center gap-1.5 text-sm">
+          <Icon name="ArrowLeft" class="size-4" /> All posts
+        </a>
+        <div class="flex items-center gap-1">
+          <span class="mr-1 text-sm text-muted-foreground">Share</span>
+          <a href={share.x} target="_blank" rel="noopener" class="btn btn-ghost btn-icon" aria-label="Share on X">
+            <BrandIcon name="x" class="size-4" />
+          </a>
+          <a
+            href={share.linkedin}
+            target="_blank"
+            rel="noopener"
+            class="btn btn-ghost btn-icon"
+            aria-label="Share on LinkedIn"
+          >
+            <Icon name="Link" class="size-4" />
+          </a>
+          <button type="button" class="btn btn-ghost btn-icon" aria-label="Copy link" data-copy-link={url}>
+            <Icon name="Copy" class="size-4" />
+          </button>
+        </div>
+      </footer>
+
+      <aside class="relative isolate mt-12 overflow-hidden rounded-3xl bg-primary p-8 text-primary-foreground sm:p-10">
+        <div
+          aria-hidden="true"
+          class="absolute -top-20 -right-20 -z-10 size-64 rounded-full bg-brand-2/40 blur-3xl"
+        ></div>
+        <h2 class="text-2xl font-bold tracking-tight text-balance">{site.tagline}</h2>
+        <p class="mt-2 max-w-lg text-pretty text-primary-foreground/90">Start free today — no credit card required.</p>
+        <a href="/signup" class="btn btn-lg mt-6 bg-primary-foreground text-primary hover:bg-primary-foreground/90">
+          Get started free <Icon name="ArrowRight" />
+        </a>
+      </aside>
+    </div>
+
+    {more.length > 0 && (
+      <section class="mx-auto mt-16 max-w-5xl" aria-labelledby="more-title">
+        <h2 id="more-title" class="text-xl font-semibold tracking-tight">
+          Keep reading
+        </h2>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+          {more.map((p) => (
+            <PostCard post={p} headingLevel="h3" />
+          ))}
+        </div>
+      </section>
+    )}
+  </article>
+</MarketingLayout>
+
+<script>
+  import { toast } from "../../lib/toast";
+
+  document.querySelectorAll<HTMLButtonElement>("[data-copy-link]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(button.dataset.copyLink!);
+      toast("Link copied to clipboard.");
+    }),
+  );
+</script>

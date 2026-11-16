@@ -1,0 +1,31 @@
+---
+import { site } from "../../config/site";
+import { faqs } from "../../config/landing";
+import Icon from "../ui/Icon.astro";
+import SectionHeading from "../ui/SectionHeading.astro";
+---
+
+<section id="faq" class="container-page py-20 sm:py-28" aria-labelledby="faq-title">
+  <SectionHeading id="faq-title" eyebrow="FAQ" title="Frequently asked questions" />
+  <div class="mx-auto mt-12 max-w-3xl divide-y rounded-2xl border bg-card">
+    {faqs.map((faq) => (
+      <details class="group px-5 sm:px-6 [&_summary::-webkit-details-marker]:hidden" name="faq">
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-medium">
+          {faq.q}
+          <Icon
+            name="Plus"
+            class="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-45"
+          />
+        </summary>
+        <p class="-mt-1 pb-5 text-[15px] leading-relaxed text-pretty text-muted-foreground">{faq.a}</p>
+      </details>
+    ))}
+  </div>
+  <p class="mt-8 text-center text-sm text-muted-foreground">
+    Still have questions?{" "}
+    <a class="link" href={`mailto:${site.supportEmail}`}>
+      Email us
+    </a>{" "}
+    — we usually reply within a day.
+  </p>
+</section>

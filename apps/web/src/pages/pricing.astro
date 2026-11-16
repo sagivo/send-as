@@ -1,0 +1,42 @@
+---
+import CTA from "../components/landing/CTA.astro";
+import FAQ from "../components/landing/FAQ.astro";
+import PricingTable from "../components/PricingTable.astro";
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { breadcrumbLd } from "../lib/seo";
+---
+
+<MarketingLayout
+  title="Pricing"
+  description="Simple, transparent pricing. Start free and upgrade when you're ready — cancel anytime."
+  image="/og/pricing.png"
+  // Product and FAQ markup live on the home page only (Google wants one
+  // instance of repeated FAQ content).
+  jsonLd={[
+    breadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Pricing", path: "/pricing" },
+    ]),
+  ]}
+>
+  <section class="relative isolate overflow-hidden">
+    <div
+      aria-hidden="true"
+      class="absolute top-[-10rem] left-1/2 -z-10 h-[28rem] w-[56rem] -translate-x-1/2 rounded-full bg-primary/20 opacity-60 blur-[110px] dark:opacity-40"
+    ></div>
+    <div class="container-page py-16 sm:py-24">
+      <div class="mx-auto max-w-2xl text-center">
+        <p class="eyebrow">Pricing</p>
+        <h1 class="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">Pricing that grows with you</h1>
+        <p class="mt-5 text-lg text-pretty text-muted-foreground">
+          Start for free, no credit card required. Upgrade to Pro when you're ready to unlock everything.
+        </p>
+      </div>
+      <div class="mt-14">
+        <PricingTable headingLevel="h2" />
+      </div>
+    </div>
+  </section>
+  <FAQ />
+  <CTA />
+</MarketingLayout>

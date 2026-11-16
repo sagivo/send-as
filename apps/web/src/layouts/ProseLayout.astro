@@ -1,0 +1,21 @@
+---
+/** Layout for Markdown pages in src/pages (privacy, terms, about…). */
+import MarketingLayout from "./MarketingLayout.astro";
+
+interface Props {
+  frontmatter: { title: string; description: string; updated?: string };
+}
+const { title, description, updated } = Astro.props.frontmatter;
+---
+
+<MarketingLayout title={title} description={description}>
+  <article class="container-page py-14 sm:py-20">
+    <div class="mx-auto max-w-3xl">
+      <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
+      {updated && <p class="mt-3 text-sm text-muted-foreground">Last updated {updated}</p>}
+      <div class="prose-custom mt-10">
+        <slot />
+      </div>
+    </div>
+  </article>
+</MarketingLayout>

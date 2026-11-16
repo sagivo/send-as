@@ -1,0 +1,76 @@
+---
+import { formatPrice, PLANS } from "@fast/shared";
+import Icon from "./ui/Icon.astro";
+
+interface Props {
+  /** h3 under a section heading (landing page), h2 right under the page's h1. */
+  headingLevel?: "h2" | "h3";
+}
+const { headingLevel: Heading = "h3" } = Astro.props;
+---
+
+<div class="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
+  {PLANS.map((plan) => {
+    const paid = plan.price > 0;
+    return (
+      <div
+        class:list={[
+          "relative flex flex-col rounded-3xl border bg-card p-7 sm:p-8",
+          plan.highlighted ? "border-primary/50 shadow-xl shadow-primary/10 ring-1 ring-primary/30" : "shadow-xs",
+        ]}
+      >
+        {plan.highlighted && (
+          <span class="absolute -top-3 left-7 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground shadow-sm">
+            Most popular
+          </span>
+        )}
+        <Heading class="text-lg font-semibold">{plan.name}</Heading>
+        <p class="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+        <p class="mt-6 flex items-baseline gap-1.5">
+          <span class="text-5xl font-bold tracking-tight">{formatPrice(plan)}</span>
+          <span class="text-sm text-muted-foreground">{paid ? "/ month" : "forever"}</span>
+        </p>
+        <ul class="mt-8 flex-1 space-y-3 text-[15px]">
+          {plan.features.map((feature) => (
+            <li class="flex gap-3">
+              <Icon name="Check" class="mt-0.5 size-5 shrink-0 text-brand" strokeWidth={2.5} />
+              {feature}
+            </li>
+          ))}
+        </ul>
+        <div class="mt-8">
+          {paid ? (
+            <>
+              <a
+                href={`/signup?plan=${plan.id}`}
+                class="signed-out-only btn btn-primary btn-lg w-full"
+                data-plan-cta={plan.id}
+              >
+                {plan.cta}
+              </a>
+              <a
+                href={`/dashboard/billing?upgrade=${plan.id}`}
+                class="signed-in-only btn btn-primary btn-lg w-full"
+                data-plan-cta={plan.id}
+              >
+                {plan.cta}
+              </a>
+            </>
+          ) : (
+            <>
+              <a href="/signup" class="signed-out-only btn btn-secondary btn-lg w-full">
+                {plan.cta}
+              </a>
+              <a href="/dashboard" class="signed-in-only btn btn-secondary btn-lg w-full">
+                Go to dashboard
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  })}
+</div>
+<p class="mt-8 text-center text-sm text-muted-foreground">
+  Prices in USD. Cancel anytime from your dashboard. Secure payments by Stripe.
+</p>

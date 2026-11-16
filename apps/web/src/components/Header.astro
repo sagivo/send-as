@@ -1,0 +1,106 @@
+---
+import { site } from "../config/site";
+import { cleanPath } from "../lib/seo";
+import Logo from "./Logo.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+import Icon from "./ui/Icon.astro";
+
+const path = cleanPath(Astro.url.pathname);
+const isActive = (href: string) => !href.includes("#") && (path === href || path.startsWith(`${href}/`));
+---
+
+<header
+  class="sticky top-0 z-40 border-b border-transparent bg-background/75 backdrop-blur-xl transition-colors data-scrolled:border-border"
+  data-header
+>
+  <div class="container-page flex h-16 items-center gap-4">
+    <Logo class="mr-auto md:mr-6" />
+    <nav aria-label="Main" class="hidden flex-1 items-center gap-1 md:flex">
+      {site.nav.map((item) => (
+        <a
+          href={item.href}
+          aria-current={isActive(item.href) ? "page" : undefined}
+          class="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground aria-[current=page]:text-foreground"
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <ThemeToggle />
+      <a href="/signin" class="signed-out-only btn btn-ghost hidden md:inline-flex">
+        Sign in
+      </a>
+      <a href="/signup" class="signed-out-only btn btn-primary px-3.5 sm:px-4">
+        Get started
+      </a>
+      <a href="/dashboard" class="signed-in-only btn btn-primary px-3.5 sm:px-4">
+        Dashboard
+      </a>
+      <button
+        type="button"
+        class="btn btn-ghost btn-icon -mr-2 md:hidden"
+        aria-label="Open menu"
+        aria-haspopup="dialog"
+        aria-controls="mobile-menu"
+        data-menu-open
+      >
+        <Icon name="Menu" />
+      </button>
+    </div>
+  </div>
+</header>
+
+<dialog
+  id="mobile-menu"
+  aria-label="Menu"
+  class="m-0 h-dvh max-h-none w-full max-w-none bg-background p-0 text-foreground opacity-0 transition-[opacity,display,overlay] transition-discrete duration-200 open:opacity-100 starting:open:opacity-0 backdrop:bg-transparent backdrop:backdrop-blur-none"
+>
+  <div class="flex h-full flex-col pb-[env(safe-area-inset-bottom)]">
+    <div class="container-page flex h-16 shrink-0 items-center justify-between">
+      <Logo />
+      <button type="button" class="btn btn-ghost btn-icon -mr-2" aria-label="Close menu" data-menu-close>
+        <Icon name="X" />
+      </button>
+    </div>
+    <nav aria-label="Mobile" class="container-page flex flex-1 flex-col gap-1 overflow-y-auto py-4">
+      {site.nav.map((item) => (
+        <a
+          href={item.href}
+          class="flex items-center justify-between rounded-xl px-3 py-3.5 text-lg font-medium hover:bg-muted"
+        >
+          {item.label}
+          <Icon name="ChevronRight" class="size-5 text-muted-foreground" />
+        </a>
+      ))}
+    </nav>
+    <div class="container-page grid gap-3 border-t py-4">
+      <a href="/signup" class="signed-out-only btn btn-primary btn-lg w-full">
+        Get started — it's free
+      </a>
+      <a href="/signin" class="signed-out-only btn btn-secondary btn-lg w-full">
+        Sign in
+      </a>
+      <a href="/dashboard" class="signed-in-only btn btn-primary btn-lg w-full">
+        Go to dashboard
+      </a>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  const header = document.querySelector<HTMLElement>("[data-header]");
+  const onScroll = () => header?.toggleAttribute("data-scrolled", window.scrollY > 8);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  const menu = document.getElementById("mobile-menu") as HTMLDialogElement | null;
+  document.querySelector("[data-menu-open]")?.addEventListener("click", () => menu?.showModal());
+  menu?.addEventListener("click", (event) => {
+    const target = event.target as Element;
+    // Close on the close button or after choosing a link (incl. same-page #anchors).
+    if (target.closest("[data-menu-close], a")) menu.close();
+  });
+  // Close the sheet if the viewport grows past the mobile breakpoint.
+  window.matchMedia("(min-width: 768px)").addEventListener("change", (e) => e.matches && menu?.close());
+</script>

@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Pages project for the static Astro site (+ Pages Functions in ./functions).
+  "name": "fast-web",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-10-01",
+  // /api/* is forwarded to the API Worker through this service binding,
+  // keeping everything on one origin (first-party cookies, no CORS).
+  "services": [{ "binding": "API", "service": "fast-api" }],
+}

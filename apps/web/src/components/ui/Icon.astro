@@ -1,0 +1,27 @@
+---
+/**
+ * Lucide icon, inlined at build time (zero client JS).
+ * Browse names at https://lucide.dev/icons — use the PascalCase name.
+ */
+import * as icons from "lucide-static";
+
+export type IconName = keyof typeof icons;
+
+interface Props {
+  name: IconName | (string & {});
+  class?: string;
+  strokeWidth?: number;
+}
+
+const { name, class: className = "size-5", strokeWidth = 2 } = Astro.props;
+const svg = (icons as Record<string, string>)[name];
+if (!svg) throw new Error(`Unknown icon "${name}"`);
+// Only rewrite the root <svg> tag — child shapes (e.g. <rect width>) must keep their attributes.
+const html = svg.replace(/<svg[^>]*>/, (tag) =>
+  tag
+    .replace(/\s(width|height|class|stroke-width)="[^"]*"/g, "")
+    .replace("<svg", `<svg class="${className}" stroke-width="${strokeWidth}" aria-hidden="true" focusable="false"`),
+);
+---
+
+<Fragment set:html={html} />

@@ -1,0 +1,252 @@
+/* Scan src/ only (not generated .d.ts files, whose comments would add stray utilities). */
+@import "tailwindcss" source("../");
+@plugin "@tailwindcss/typography";
+
+/* Dark mode follows the `.dark` class set by the inline theme script (system by default). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Rebrand by changing --primary / --brand / --brand-2 (and the
+ * email BRAND_COLOR in apps/api/src/emails). Everything else derives from these.
+ * Text pairs meet WCAG AA (4.5:1); input borders meet 3:1.
+ */
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.006 285.885);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.53 0.016 285.938);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.65 0.006 286.286);
+  --primary: oklch(0.511 0.262 276.966);
+  --primary-hover: oklch(0.457 0.24 277.023);
+  --primary-foreground: oklch(0.985 0 0);
+  --brand: oklch(0.511 0.262 276.966);
+  --brand-2: oklch(0.667 0.295 322.15);
+  --accent: oklch(0.962 0.018 272.314);
+  --accent-foreground: oklch(0.457 0.24 277.023);
+  --success: oklch(0.5 0.14 150.069);
+  --success-soft: oklch(0.962 0.044 156.743);
+  --warning: oklch(0.555 0.163 48.998);
+  --warning-soft: oklch(0.987 0.022 95.277);
+  --danger: oklch(0.505 0.213 27.518);
+  --danger-soft: oklch(0.971 0.013 17.38);
+  --danger-solid: oklch(0.577 0.245 27.325);
+  --danger-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.585 0.233 277.117);
+}
+
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.967 0.001 286.375);
+  --card: oklch(0.178 0.005 285.823);
+  --muted: oklch(0.21 0.006 285.885);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --border: oklch(0.274 0.006 286.033);
+  --input: oklch(0.5 0.013 285.805);
+  --primary: oklch(0.511 0.262 276.966);
+  --primary-hover: oklch(0.55 0.24 277);
+  --primary-foreground: oklch(0.985 0 0);
+  --brand: oklch(0.673 0.182 276.935);
+  --accent: oklch(0.257 0.09 281.288);
+  --accent-foreground: oklch(0.785 0.115 274.713);
+  --success: oklch(0.792 0.209 151.711);
+  --success-soft: oklch(0.266 0.065 152.934);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-soft: oklch(0.279 0.077 45.635);
+  --danger: oklch(0.704 0.191 22.216);
+  --danger-soft: oklch(0.258 0.092 26.042);
+  --ring: oklch(0.673 0.182 276.935);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 5rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    text-rendering: optimizeLegibility;
+    /* viewport-fit=cover: keep content clear of the notch in landscape. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  *,
+  ::before,
+  ::after {
+    @apply border-border;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  ::selection {
+    @apply bg-primary/20;
+  }
+  /* Signed-in hint (set by the inline script before first paint). */
+  html[data-auth] .signed-out-only,
+  html:not([data-auth]) .signed-in-only {
+    display: none !important;
+  }
+  /* Auth forms stay hidden while AuthLayout checks whether to skip them. */
+  html[data-auth] [data-redirect-if-authed] {
+    visibility: hidden;
+  }
+  dialog::backdrop {
+    @apply bg-black/50 backdrop-blur-sm;
+  }
+}
+
+/* Respect reduced motion everywhere (hover lifts, toasts, skeletons…). */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.spinner),
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Cross-document view transitions: smooth page changes, zero JavaScript. */
+@view-transition {
+  navigation: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+/*
+ * Sizes are touch-first (44px targets, 16px inputs that don't trigger iOS
+ * zoom) and get compact only with a precise pointer (mouse/trackpad).
+ */
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .btn {
+    @apply inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold whitespace-nowrap transition select-none disabled:pointer-events-none disabled:opacity-60 pointer-fine:h-10 pointer-fine:text-sm [&_svg]:size-4 [&_svg]:shrink-0;
+  }
+  .btn-primary {
+    @apply bg-primary text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary-hover active:scale-[0.98];
+  }
+  .btn-secondary {
+    @apply border bg-card text-foreground shadow-xs hover:bg-muted active:scale-[0.98];
+  }
+  .btn-ghost {
+    @apply text-foreground hover:bg-muted;
+  }
+  .btn-danger {
+    @apply bg-danger-solid text-danger-foreground shadow-sm hover:bg-danger-solid/90 active:scale-[0.98];
+  }
+  .btn-lg {
+    @apply h-12 px-6 text-base pointer-fine:h-12 pointer-fine:text-base;
+  }
+  .btn-sm {
+    @apply h-11 rounded-lg px-3 text-sm pointer-fine:h-9;
+  }
+  .btn-icon {
+    @apply size-11 rounded-xl p-0 pointer-fine:size-10;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium;
+  }
+  .input {
+    @apply block h-11 w-full rounded-xl border border-input bg-card px-3.5 text-base text-foreground shadow-xs transition outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-4 focus:ring-ring/20 disabled:opacity-60 aria-invalid:border-danger pointer-fine:h-10 pointer-fine:text-sm;
+  }
+  .hint {
+    @apply mt-1.5 text-sm text-muted-foreground;
+  }
+
+  .card {
+    @apply rounded-2xl border bg-card shadow-xs;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .link {
+    @apply font-medium text-brand underline-offset-4 hover:underline;
+  }
+  .eyebrow {
+    @apply text-sm font-semibold tracking-wide text-brand;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-md bg-muted;
+  }
+
+  .alert {
+    @apply flex gap-3 rounded-xl border px-4 py-3 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0;
+  }
+  .alert-danger {
+    @apply border-danger/30 bg-danger-soft text-danger;
+  }
+  .alert-success {
+    @apply border-success/30 bg-success-soft text-success;
+  }
+  .alert-warning {
+    @apply border-warning/30 bg-warning-soft text-warning;
+  }
+
+  .prose-custom {
+    @apply prose max-w-none prose-zinc dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-semibold prose-headings:tracking-tight prose-a:text-brand prose-a:underline-offset-4 prose-pre:rounded-xl prose-img:rounded-xl;
+  }
+  /* Inline code as a subtle pill instead of the plugin's literal backticks. */
+  .prose-custom :not(pre) > code {
+    @apply rounded-md bg-muted px-1.5 py-0.5 text-[0.875em] font-medium;
+  }
+  .prose-custom :not(pre) > code::before,
+  .prose-custom :not(pre) > code::after {
+    content: none;
+  }
+}
+
+/* Spinner shown inside buttons while a request is in flight. */
+.spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,66 @@
+---
+import { site } from "../config/site";
+import Logo from "./Logo.astro";
+import ThemeSwitcher from "./ThemeSwitcher.astro";
+import BrandIcon from "./ui/BrandIcon.astro";
+
+const year = new Date().getFullYear();
+---
+
+<footer class="border-t bg-muted/30">
+  <div class="container-page grid gap-10 py-12 sm:py-16 lg:grid-cols-[1.4fr_2fr]">
+    <div class="max-w-xs">
+      <Logo />
+      <p class="mt-4 text-sm text-pretty text-muted-foreground">
+        {site.tagline}. {site.description.split(".")[0]}.
+      </p>
+      <div class="mt-5 flex items-center gap-1">
+        <a
+          href={site.social.x}
+          class="btn btn-ghost btn-icon text-muted-foreground"
+          aria-label="X (Twitter)"
+          rel="noopener"
+          target="_blank"
+        >
+          <BrandIcon name="x" class="size-4" />
+        </a>
+        <a
+          href={site.social.github}
+          class="btn btn-ghost btn-icon text-muted-foreground"
+          aria-label="GitHub"
+          rel="noopener"
+          target="_blank"
+        >
+          <BrandIcon name="github" class="size-[18px]" />
+        </a>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-8 sm:grid-cols-3">
+      {site.footer.map((column) => (
+        <div>
+          <h2 class="text-sm font-semibold">{column.title}</h2>
+          <ul class="mt-2 text-sm pointer-fine:mt-4 pointer-fine:space-y-3">
+            {column.links.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  class="inline-flex min-h-11 items-center text-muted-foreground transition hover:text-foreground pointer-fine:min-h-0"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="border-t">
+    <div class="container-page flex flex-col-reverse items-center justify-between gap-4 py-6 sm:flex-row">
+      <p class="text-sm text-muted-foreground">
+        © {year} {site.company} All rights reserved.
+      </p>
+      <ThemeSwitcher />
+    </div>
+  </div>
+</footer>

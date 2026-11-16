@@ -1,0 +1,20 @@
+---
+import { features } from "../../config/landing";
+import Icon from "../ui/Icon.astro";
+import SectionHeading from "../ui/SectionHeading.astro";
+---
+
+<section id="features" class="container-page py-20 sm:py-28" aria-labelledby="features-title">
+  <SectionHeading id="features-title" eyebrow={features.eyebrow} title={features.title} subtitle={features.subtitle} />
+  <div class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {features.items.map((item) => (
+      <div class="card group p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+        <div class="grid size-11 place-items-center rounded-xl bg-accent text-accent-foreground ring-1 ring-primary/10 transition group-hover:bg-primary group-hover:text-primary-foreground">
+          <Icon name={item.icon} class="size-5" />
+        </div>
+        <h3 class="mt-5 font-semibold">{item.title}</h3>
+        <p class="mt-2 text-[15px] leading-relaxed text-pretty text-muted-foreground">{item.text}</p>
+      </div>
+    ))}
+  </div>
+</section>

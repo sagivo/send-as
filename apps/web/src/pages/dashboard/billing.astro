@@ -1,0 +1,166 @@
+---
+import { formatPrice, PAID_PLANS } from "@fast/shared";
+import PageHeader from "../../components/dashboard/PageHeader.astro";
+import Icon from "../../components/ui/Icon.astro";
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+---
+
+<DashboardLayout title="Billing">
+  <PageHeader title="Billing" description="Manage your plan, payment method and invoices." />
+
+  <section class="card p-5 sm:p-6" aria-labelledby="plan-title">
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 id="plan-title" class="text-sm font-medium text-muted-foreground">
+          Current plan
+        </h2>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
+          <span data-me="plan">
+            <span class="skeleton inline-block h-7 w-20 align-middle"></span>
+          </span>
+          <span class="badge" data-status-badge hidden></span>
+        </p>
+        <p class="mt-1 text-sm text-muted-foreground" data-plan-detail></p>
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <button type="button" class="btn btn-primary" data-resume hidden>
+          Resume subscription
+        </button>
+        <button type="button" class="btn btn-secondary" data-portal hidden>
+          <Icon name="ExternalLink" /> Manage billing
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-8" data-show-plan="free" hidden aria-labelledby="upgrade-title">
+    <h2 id="upgrade-title" class="text-lg font-semibold">
+      Upgrade your plan
+    </h2>
+    <p class="mt-1 text-sm text-muted-foreground">Unlock everything. Cancel anytime.</p>
+    <div class="mt-5 grid gap-4 md:grid-cols-2">
+      {PAID_PLANS.map((plan) => (
+        <div class="card relative flex flex-col p-6 ring-1 ring-primary/20">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h3 class="font-semibold">{plan.name}</h3>
+              <p class="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+            </div>
+            <p class="text-right">
+              <span class="text-3xl font-bold tracking-tight">{formatPrice(plan)}</span>
+              <span class="block text-xs text-muted-foreground">per month</span>
+            </p>
+          </div>
+          <ul class="mt-5 flex-1 space-y-2.5 text-sm">
+            {plan.features.map((feature) => (
+              <li class="flex gap-2.5">
+                <Icon name="Check" class="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={2.5} />
+                {feature}
+              </li>
+            ))}
+          </ul>
+          <button type="button" class="btn btn-primary btn-lg mt-6 w-full" data-upgrade={plan.id}>
+            Upgrade to {plan.name}
+          </button>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <p class="mt-8 flex items-center gap-2 text-sm text-muted-foreground">
+    <Icon name="Lock" class="size-4" /> Payments are processed securely by Stripe. We never see your card details.
+  </p>
+</DashboardLayout>
+
+<script>
+  import { getPlan, formatPrice } from "@fast/shared";
+  import { billingErrorMessage, openBillingPortal, resumeSubscription, startCheckout } from "../../lib/billing";
+  import { consumeParams, formatDate, renderMe, requireMe } from "../../lib/dashboard";
+  import { setLoading } from "../../lib/forms";
+  import { getMe } from "../../lib/session";
+  import { toast } from "../../lib/toast";
+
+  const STATUS: Record<string, { label: string; className: string }> = {
+    active: { label: "Active", className: "bg-success-soft text-success" },
+    trialing: { label: "Trial", className: "bg-accent text-accent-foreground" },
+    past_due: { label: "Payment failed", className: "bg-danger-soft text-danger" },
+    canceling: { label: "Canceling", className: "bg-warning-soft text-warning" },
+  };
+
+  let me = await requireMe();
+  const { checkout, upgrade } = consumeParams("checkout", "upgrade");
+
+  function render() {
+    const sub = me.subscription;
+    const plan = getPlan(me.plan);
+    const badge = document.querySelector<HTMLElement>("[data-status-badge]")!;
+    const detail = document.querySelector<HTMLElement>("[data-plan-detail]")!;
+    const status = sub ? (sub.cancelAtPeriodEnd ? "canceling" : sub.status) : null;
+
+    badge.hidden = !status || !STATUS[status];
+    if (status && STATUS[status]) {
+      badge.textContent = STATUS[status].label;
+      badge.className = `badge ${STATUS[status].className}`;
+    }
+
+    if (!sub) detail.textContent = "You're on the free plan. Upgrade anytime.";
+    else if (sub.cancelAtPeriodEnd)
+      detail.textContent = `Your ${plan.name} access ends on ${formatDate(sub.periodEnd)}.`;
+    else if (sub.status === "past_due")
+      detail.textContent = "We couldn't charge your card. Update your payment method to keep access.";
+    else detail.textContent = `${formatPrice(plan)}/month · Renews on ${formatDate(sub.periodEnd)}`;
+
+    document.querySelector<HTMLElement>("[data-portal]")!.hidden = !me.hasBillingAccount;
+    document.querySelector<HTMLElement>("[data-resume]")!.hidden = !sub?.cancelAtPeriodEnd;
+    renderMe(me);
+  }
+  render();
+
+  async function withButton(button: HTMLButtonElement, action: () => Promise<void>) {
+    setLoading(button, true);
+    try {
+      await action(); // On success most actions navigate away to Stripe.
+    } catch (error) {
+      toast(billingErrorMessage(error), "error");
+      setLoading(button, false);
+    }
+  }
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-upgrade]")
+    .forEach((button) =>
+      button.addEventListener("click", () => withButton(button, () => startCheckout(button.dataset.upgrade!, me))),
+    );
+  const portalButton = document.querySelector<HTMLButtonElement>("[data-portal]")!;
+  portalButton.addEventListener("click", () => withButton(portalButton, openBillingPortal));
+  const resumeButton = document.querySelector<HTMLButtonElement>("[data-resume]")!;
+  resumeButton.addEventListener("click", () =>
+    withButton(resumeButton, async () => {
+      await resumeSubscription(me);
+      me = await getMe({ refresh: true });
+      render();
+      setLoading(resumeButton, false);
+      toast("Welcome back! Your subscription will renew as usual.");
+    }),
+  );
+
+  if (checkout === "success") {
+    // The subscription is usually synced before Stripe redirects back, but a
+    // webhook can land a moment later: refresh briefly until it shows up.
+    try {
+      for (let attempt = 0; attempt < 5 && me.plan === "free"; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        me = await getMe({ refresh: true });
+      }
+    } catch {}
+    render();
+    if (me.plan !== "free") toast(`Payment successful — welcome to ${getPlan(me.plan).name}! 🎉`);
+    else toast("Payment received. Your plan will update in a moment — refresh to check.", "info");
+  } else if (checkout === "canceled") {
+    toast("Checkout canceled — you haven't been charged.", "info");
+  } else if (upgrade && !me.subscription) {
+    // Arrived from the pricing page (?upgrade=pro): go straight to checkout.
+    const button = document.querySelector<HTMLButtonElement>(`[data-upgrade="${CSS.escape(upgrade)}"]`);
+    if (button) button.click();
+  }
+</script>

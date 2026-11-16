@@ -1,0 +1,36 @@
+---
+import { testimonials } from "../../config/landing";
+import Icon from "../ui/Icon.astro";
+import SectionHeading from "../ui/SectionHeading.astro";
+
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((part) => part[0])
+    .join("");
+---
+
+<section class="container-page py-20 sm:py-28" aria-labelledby="testimonials-title">
+  <SectionHeading id="testimonials-title" eyebrow="Loved by makers" title="Don't take our word for it" />
+  <div class="mt-14 grid gap-4 md:grid-cols-3">
+    {testimonials.map((item) => (
+      <figure class="card flex flex-col p-6">
+        <div class="flex gap-0.5 text-amber-400" aria-hidden="true">
+          {Array.from({ length: 5 }).map(() => (
+            <Icon name="Star" class="size-4 fill-current" />
+          ))}
+        </div>
+        <blockquote class="mt-4 flex-1 text-[15px] leading-relaxed text-pretty">“{item.quote}”</blockquote>
+        <figcaption class="mt-6 flex items-center gap-3">
+          <span class="grid size-10 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+            {initials(item.name)}
+          </span>
+          <span>
+            <span class="block text-sm font-semibold">{item.name}</span>
+            <span class="block text-sm text-muted-foreground">{item.role}</span>
+          </span>
+        </figcaption>
+      </figure>
+    ))}
+  </div>
+</section>

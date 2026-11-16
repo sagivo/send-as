@@ -1,0 +1,23 @@
+---
+/** Use in .mdx posts: <Callout type="tip">Text</Callout> */
+import Icon from "../ui/Icon.astro";
+
+interface Props {
+  type?: "note" | "tip" | "warning";
+  title?: string;
+}
+const { type = "note", title } = Astro.props;
+const styles = {
+  note: { icon: "Info", className: "border-primary/25 bg-accent/60 [&_svg]:text-brand" },
+  tip: { icon: "Lightbulb", className: "border-success/25 bg-success-soft/60 [&_svg]:text-success" },
+  warning: { icon: "TriangleAlert", className: "border-warning/30 bg-warning-soft/60 [&_svg]:text-warning" },
+}[type];
+---
+
+<aside class:list={["not-prose my-6 flex gap-3 rounded-xl border p-4 text-[15px] leading-relaxed", styles.className]}>
+  <Icon name={styles.icon} class="mt-0.5 size-5 shrink-0" />
+  <div>
+    {title && <p class="font-semibold">{title}</p>}
+    <slot />
+  </div>
+</aside>

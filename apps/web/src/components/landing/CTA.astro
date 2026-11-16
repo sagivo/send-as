@@ -1,0 +1,35 @@
+---
+import { cta } from "../../config/landing";
+import Icon from "../ui/Icon.astro";
+---
+
+<section class="container-page pb-20 sm:pb-28" aria-labelledby="cta-title">
+  <div class="relative isolate overflow-hidden rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground shadow-2xl shadow-primary/25 sm:px-16 sm:py-20">
+    <div
+      aria-hidden="true"
+      class="absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(255_255_255/0.22),transparent)]"
+    ></div>
+    <div
+      aria-hidden="true"
+      class="absolute -right-24 -bottom-24 -z-10 size-72 rounded-full bg-brand-2/40 blur-3xl"
+    ></div>
+    <h2 id="cta-title" class="mx-auto max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+      {cta.title}
+    </h2>
+    <p class="mx-auto mt-4 max-w-xl text-lg text-pretty text-primary-foreground/90">{cta.subtitle}</p>
+    <a
+      href={cta.button.href}
+      class="signed-out-only btn btn-lg mt-8 w-full bg-primary-foreground text-primary shadow-lg hover:bg-primary-foreground/90 sm:w-auto"
+    >
+      {cta.button.label}
+      <Icon name="ArrowRight" />
+    </a>
+    <a
+      href="/dashboard"
+      class="signed-in-only btn btn-lg mt-8 w-full bg-primary-foreground text-primary shadow-lg hover:bg-primary-foreground/90 sm:w-auto"
+    >
+      Open your dashboard
+      <Icon name="ArrowRight" />
+    </a>
+  </div>
+</section>

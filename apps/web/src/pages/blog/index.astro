@@ -1,0 +1,47 @@
+---
+import PostCard from "../../components/blog/PostCard.astro";
+import Icon from "../../components/ui/Icon.astro";
+import { site } from "../../config/site";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { getPosts } from "../../lib/blog";
+import { breadcrumbLd } from "../../lib/seo";
+
+const posts = await getPosts();
+const [latest, ...rest] = posts;
+---
+
+<MarketingLayout
+  title="Blog"
+  description={`Guides, product updates and lessons learned from the ${site.name} team.`}
+  image="/og/blog.png"
+  jsonLd={breadcrumbLd([
+    { name: "Home", path: "/" },
+    { name: "Blog", path: "/blog" },
+  ])}
+>
+  <section class="container-page py-14 sm:py-20">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-2xl">
+        <p class="eyebrow">Blog</p>
+        <h1 class="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Ideas, guides & updates</h1>
+        <p class="mt-4 text-lg text-pretty text-muted-foreground">
+          Practical lessons on building, launching and growing products people love.
+        </p>
+      </div>
+      <a href="/rss.xml" class="btn btn-secondary btn-sm self-start sm:self-auto">
+        <Icon name="Rss" /> RSS
+      </a>
+    </div>
+
+    {posts.length === 0 ? (
+      <p class="mt-14 text-muted-foreground">No posts yet — check back soon.</p>
+    ) : (
+      <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {latest && <PostCard post={latest} featured />}
+        {rest.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+    )}
+  </section>
+</MarketingLayout>

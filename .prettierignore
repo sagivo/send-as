@@ -1,0 +1,8 @@
+node_modules
+dist
+.astro
+.wrangler
+bun.lock
+**/worker-configuration.d.ts
+apps/api/migrations
+apps/api/src/db/auth-schema.ts

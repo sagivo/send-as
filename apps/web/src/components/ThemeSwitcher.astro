@@ -1,0 +1,34 @@
+---
+/** Three-way theme control (System / Light / Dark). */
+import Icon from "./ui/Icon.astro";
+
+interface Props {
+  class?: string;
+  showLabels?: boolean;
+}
+const { class: className = "", showLabels = false } = Astro.props;
+const options = [
+  { value: "system", label: "System", icon: "Monitor" },
+  { value: "light", label: "Light", icon: "Sun" },
+  { value: "dark", label: "Dark", icon: "Moon" },
+] as const;
+---
+
+<div role="group" aria-label="Theme" class:list={["inline-flex rounded-xl border bg-muted/50 p-1", className]}>
+  {options.map((option) => (
+    <button
+      type="button"
+      aria-pressed="false"
+      data-theme-set={option.value}
+      aria-label={option.label}
+      title={option.label}
+      class:list={[
+        "inline-flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm pointer-fine:h-8",
+        showLabels ? "flex-1 px-3" : "w-11 pointer-fine:w-8",
+      ]}
+    >
+      <Icon name={option.icon} class="size-4" />
+      {showLabels && <span>{option.label}</span>}
+    </button>
+  ))}
+</div>
