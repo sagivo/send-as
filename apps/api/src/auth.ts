@@ -1,6 +1,7 @@
 import { stripe } from "@better-auth/stripe";
 import { brand, PAID_PLANS } from "@fast/shared";
 import { betterAuth } from "better-auth/minimal";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
@@ -156,8 +157,20 @@ export function createAuth(env: Env, waitUntil: WaitUntil = () => {}) {
           // customer cancels all of its subscriptions immediately, whatever
           // state our copy in D1 is in. If Stripe is unreachable this throws
           // and the account is kept, so nobody is charged without an account.
-          const customerId = (user as { stripeCustomerId?: string | null }).stripeCustomerId;
-          if (stripeClient && customerId) {
+          // Plugin fields disappear from the parsed user if billing is
+          // disabled. D1 remains the source of truth for existing customers.
+          const stored = await db
+            .select({ stripeCustomerId: schema.user.stripeCustomerId })
+            .from(schema.user)
+            .where(eq(schema.user.id, user.id))
+            .get();
+          const customerId = stored?.stripeCustomerId;
+          if (customerId) {
+            if (!stripeClient) {
+              throw new APIError("SERVICE_UNAVAILABLE", {
+                message: "Billing is temporarily unavailable. Please try deleting your account later.",
+              });
+            }
             try {
               await stripeClient.customers.del(customerId);
             } catch (error) {
@@ -165,8 +178,12 @@ export function createAuth(env: Env, waitUntil: WaitUntil = () => {}) {
             }
           }
           // Remove the user's uploads.
-          const listed = await env.STORAGE.list({ prefix: `avatars/${user.id}/` });
-          if (listed.objects.length) await env.STORAGE.delete(listed.objects.map((o) => o.key));
+          let cursor: string | undefined;
+          do {
+            const listed = await env.STORAGE.list({ prefix: `avatars/${user.id}/`, cursor });
+            if (listed.objects.length) await env.STORAGE.delete(listed.objects.map((o) => o.key));
+            cursor = listed.truncated ? listed.cursor : undefined;
+          } while (cursor);
         },
         // Subscription rows reference the user without a foreign key.
         afterDelete: async (user) => {

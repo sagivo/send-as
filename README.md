@@ -142,10 +142,11 @@ After that, `bun run deploy` applies production D1 migrations, then ships the AP
 
 ### Continuous deployment
 
-`.github/workflows/ci.yml` typechecks, tests and builds every push and PR, then deploys `main`: it migrates D1 first, then deploys the API and the website. Add these to your repo:
+`.github/workflows/ci.yml` typechecks, tests and builds every push and PR. Deployment is disabled until configured. Add these to your repo:
 
 - Secrets: `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts, Pages, D1 and R2 edit) and `CLOUDFLARE_ACCOUNT_ID`
 - Variable: `PUBLIC_POSTHOG_KEY` (optional)
+- Variable: `CLOUDFLARE_DEPLOY_ENABLED` = `true` once the initial Cloudflare setup and secrets are complete. Pushes to `main` then migrate D1, deploy the API and deploy the website in that order.
 
 ## Project structure
 
