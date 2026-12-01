@@ -4,7 +4,7 @@
   // is the PostHog reverse proxy in ./functions/ingest (marketing analytics).
   // There is no backend: the extension talks to the user's own email provider
   // or their own relay Worker, never to this site.
-  "name": "sendas-bridge-web",
+  "name": "send-as",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-10-01",
 }

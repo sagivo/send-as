@@ -1,6 +1,6 @@
 # Send As privacy policy
 
-Canonical copy: https://sendas-bridge-web.pages.dev/privacy (source: `apps/web/src/pages/privacy.md`). Updated December 1, 2026.
+Canonical copy: https://getsendas.com/privacy (source: `apps/web/src/pages/privacy.md`). Updated December 1, 2026.
 
 > **Draft, pending legal review.** This policy describes how the product is designed to work. It has not yet been reviewed by a lawyer and may change before public launch.
 

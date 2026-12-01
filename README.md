@@ -69,7 +69,7 @@ Run `typecheck`, `test` and `build` before opening a PR; CI does the same.
 
 ## Deploying
 
-- **Website:** `wrangler login`, `bunx wrangler pages project create sendas-bridge-web --production-branch main`, then `bun run deploy`. Set `site.url` in `apps/web/src/config/site.ts` (and `DOCS_URL` in `apps/extension/src/core/presets.ts`) once you have a domain. Optional CI deploy: set `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` secrets and the `CLOUDFLARE_DEPLOY_ENABLED=true` variable.
+- **Website:** `wrangler login`, `bunx wrangler pages project create send-as --production-branch main`, then `bun run deploy`. The production domain is `getsendas.com` (`site.url` in `apps/web/src/config/site.ts`, `DOCS_URL` in `apps/extension/src/core/presets.ts`); `www` is 301-redirected to it by `apps/web/functions/_middleware.ts`. The `send-as` Pages project is also git-connected to `main`. Optional CI deploy: set `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` secrets and the `CLOUDFLARE_DEPLOY_ENABLED=true` variable.
 - **Extension:** `bun run package:extension`, then follow [`store/README.md`](store/README.md). Tag `vX.Y.Z` to attach the zips to a GitHub Release (see `.github/workflows/release.yml`).
 - **Relay:** each user deploys their own (button above). We never host one.
 

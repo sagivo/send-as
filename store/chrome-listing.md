@@ -41,9 +41,9 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 
 ## Links
 
-- Website: https://sendas-bridge-web.pages.dev
+- Website: https://getsendas.com
 - Support: https://github.com/sagivo/send-as/issues
-- Privacy policy: https://sendas-bridge-web.pages.dev/privacy
+- Privacy policy: https://getsendas.com/privacy
 
 ## Test instructions for reviewers
 

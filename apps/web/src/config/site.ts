@@ -8,10 +8,10 @@ export const site = {
   ...brand,
   /**
    * Production URL, no trailing slash. Used for canonical URLs, sitemap, OG.
-   * Currently the Cloudflare Pages address: no custom domain has been bought
-   * yet. Switch to it (and DOCS_URL in apps/extension/src/core/presets.ts) once it is.
+   * Keep DOCS_URL in apps/extension/src/core/presets.ts and the www redirect in
+   * apps/web/functions/_middleware.ts in sync with it.
    */
-  url: "https://sendas-bridge-web.pages.dev",
+  url: "https://getsendas.com",
   locale: "en_US",
   lang: "en",
   /** Matches --background in global.css; used for browser UI color. */

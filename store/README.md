@@ -43,5 +43,5 @@ Bump the version in `apps/extension/package.json` for every submission (both sto
 
 **For both**
 
-- A real support contact. The site and policy currently use `support@getsendas.com`. Create that mailbox (email routing on getsendas.com), or switch to a GitHub issues link.
+- A real support contact. The site and policy use `support@getsendas.com`, forwarded to the maintainer's inbox by Cloudflare Email Routing (catch-all on getsendas.com).
 - Review timelines are outside our control; extensions with host access to `mail.google.com` can be reviewed more slowly. The permission justifications are written to pre-empt the usual questions.

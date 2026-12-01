@@ -21,7 +21,7 @@ export interface StripeRequest {
 }
 
 export function planStripeSetup(options: { successUrl?: string } = {}): StripeRequest[] {
-  const success = options.successUrl ?? "https://sendas-bridge-web.pages.dev/docs/licence";
+  const success = options.successUrl ?? "https://getsendas.com/docs/licence";
   return [
     {
       step: "product",

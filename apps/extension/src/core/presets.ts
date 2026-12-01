@@ -4,7 +4,7 @@ import type { TransportKind } from "./types";
 export const RELAY_DEPLOY_URL =
   "https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay";
 
-export const DOCS_URL = "https://sendas-bridge-web.pages.dev/docs/setup";
+export const DOCS_URL = "https://getsendas.com/docs/setup";
 export const REPO_URL = "https://github.com/sagivo/send-as";
 
 export interface TransportPreset {
