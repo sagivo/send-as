@@ -8,7 +8,8 @@ export const site = {
   ...brand,
   /**
    * Production URL, no trailing slash. Used for canonical URLs, sitemap, OG.
-   * Keep DOCS_URL in apps/extension/src/core/presets.ts in sync with it.
+   * Keep DOCS_URL in apps/extension/src/core/presets.ts and the www redirect in
+   * apps/web/functions/_middleware.ts in sync with it.
    */
   url: "https://getsendas.com",
   locale: "en_US",
