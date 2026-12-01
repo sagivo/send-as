@@ -19,16 +19,9 @@ import Icon from "../ui/Icon.astro";
     <p class="mx-auto mt-4 max-w-xl text-lg text-pretty text-primary-foreground/90">{cta.subtitle}</p>
     <a
       href={cta.button.href}
-      class="signed-out-only btn btn-lg mt-8 w-full bg-primary-foreground text-primary shadow-lg hover:bg-primary-foreground/90 sm:w-auto"
+      class="btn btn-lg mt-8 w-full bg-primary-foreground text-primary shadow-lg hover:bg-primary-foreground/90 sm:w-auto"
     >
       {cta.button.label}
-      <Icon name="ArrowRight" />
-    </a>
-    <a
-      href="/dashboard"
-      class="signed-in-only btn btn-lg mt-8 w-full bg-primary-foreground text-primary shadow-lg hover:bg-primary-foreground/90 sm:w-auto"
-    >
-      Open your dashboard
       <Icon name="ArrowRight" />
     </a>
   </div>

@@ -14,12 +14,10 @@
     "@astrojs/mdx": "^8.1.6",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.5",
-    "@better-auth/stripe": "^1.7.25",
     "@fast/shared": "workspace:*",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.12",
-    "better-auth": "^1.7.25",
     "posthog-js": "^1.450.0",
     "tailwindcss": "^4.3.5"
   },

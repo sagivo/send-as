@@ -1,0 +1,27 @@
+name: Release extension
+
+# Push a tag like v0.1.0 to build the extension zips and attach them to a GitHub
+# Release. Publishing to the Chrome Web Store / Firefox Add-ons is a manual step
+# (see store/README.md).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run package:extension
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" apps/extension/dist/*.zip --generate-notes

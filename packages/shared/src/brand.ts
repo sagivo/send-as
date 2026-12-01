@@ -3,11 +3,11 @@
  * Rename your product here — everything else picks it up.
  */
 export const brand = {
-  name: "Acme",
-  tagline: "Ship your idea this weekend",
+  name: "SendAs Bridge",
+  tagline: "Keep sending from you@yourbiz.com in Gmail",
   description:
-    "Acme helps you go from idea to paying customers in days, not months. Replace this copy with your own pitch.",
-  supportEmail: "support@example.com",
-  company: "Acme Inc.",
-  twitter: "@acme",
+    "SendAs Bridge adds a From picker back to Gmail for custom-domain addresses (Google removes “Send mail as” in January 2027). Open source; your mail goes straight from your browser to your own provider, never through us.",
+  supportEmail: "support@sendasbridge.com",
+  company: "SendAs Bridge",
+  twitter: "@sendasbridge",
 } as const;

@@ -1,4 +1,4 @@
-import { PLANS } from "@fast/shared";
+import { pricing } from "../config/pricing";
 import { site } from "../config/site";
 
 /**
@@ -36,14 +36,26 @@ export const softwareLd = () => ({
   description: site.description,
   url: site.url,
   applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
-  offers: PLANS.map((plan) => ({
+  operatingSystem: "Chrome, Firefox",
+  license: "https://opensource.org/license/mit",
+  // One per-address monthly price. Billing isn't live, so it is marked as pre-order.
+  offers: {
     "@type": "Offer",
-    name: plan.name,
-    price: plan.price.toFixed(2),
-    priceCurrency: plan.currency,
+    name: "Per send-as address",
+    price: String(pricing.pricePerAddress),
+    priceCurrency: pricing.currency,
+    availability: "https://schema.org/PreOrder",
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      price: String(pricing.pricePerAddress),
+      priceCurrency: pricing.currency,
+      billingDuration: 1,
+      billingIncrement: 1,
+      unitCode: "MON",
+      referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitText: "address" },
+    },
     url: abs("/pricing"),
-  })),
+  },
 });
 
 export const faqLd = (faqs: { q: string; a: string }[]) => ({

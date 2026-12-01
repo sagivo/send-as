@@ -4,13 +4,6 @@ import Icon from "../ui/Icon.astro";
 import AppPreview from "./AppPreview.astro";
 
 const [before, after] = hero.title.split(hero.highlight);
-const avatars = [
-  { initials: "MC", color: "bg-rose-500" },
-  { initials: "DO", color: "bg-amber-500" },
-  { initials: "SR", color: "bg-emerald-500" },
-  { initials: "JK", color: "bg-sky-500" },
-  { initials: "AL", color: "bg-violet-500" },
-];
 ---
 
 <section class="relative isolate overflow-hidden">
@@ -31,7 +24,7 @@ const avatars = [
       <Icon name="ArrowRight" class="size-3.5 text-muted-foreground transition group-hover:translate-x-0.5" />
     </a>
 
-    <h1 class="mx-auto mt-6 max-w-4xl text-[2.6rem] leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl lg:text-7xl">
+    <h1 class="mx-auto mt-6 max-w-4xl text-4xl leading-[1.1] font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
       {before}
       <span class="bg-linear-to-r from-brand to-brand-2 bg-clip-text text-transparent">{hero.highlight}</span>
       {after}
@@ -39,12 +32,8 @@ const avatars = [
     <p class="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground sm:text-xl">{hero.subtitle}</p>
 
     <div class="mx-auto mt-9 flex max-w-sm flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
-      <a href={hero.primaryCta.href} class="signed-out-only btn btn-primary btn-lg">
+      <a href={hero.primaryCta.href} class="btn btn-primary btn-lg">
         {hero.primaryCta.label}
-        <Icon name="ArrowRight" />
-      </a>
-      <a href="/dashboard" class="signed-in-only btn btn-primary btn-lg">
-        Go to dashboard
         <Icon name="ArrowRight" />
       </a>
       <a href={hero.secondaryCta.href} class="btn btn-secondary btn-lg">
@@ -52,35 +41,13 @@ const avatars = [
       </a>
     </div>
 
-    <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <div class="flex -space-x-2" aria-hidden="true">
-        {avatars.map((avatar) => (
-          <span
-            class:list={[
-              "grid size-9 place-items-center rounded-full text-[11px] font-semibold text-white ring-2 ring-background",
-              avatar.color,
-            ]}
-          >
-            {avatar.initials}
-          </span>
-        ))}
-      </div>
-      <div class="text-center sm:text-left">
-        <div
-          class="flex justify-center gap-0.5 text-amber-400 sm:justify-start"
-          role="img"
-          aria-label="Rated 5 out of 5"
-        >
-          {Array.from({ length: 5 }).map(() => (
-            <Icon name="Star" class="size-4 fill-current" />
-          ))}
-        </div>
-        <p class="text-sm text-muted-foreground">
-          <strong class="font-semibold text-foreground">{hero.proof.count}</strong>
-          {hero.proof.text}
-        </p>
-      </div>
-    </div>
+    <p class="mt-6 text-sm text-muted-foreground">
+      Based on{" "}
+      <a class="link" href={hero.note.href} rel="noopener" target="_blank">
+        {hero.note.text}
+      </a>
+      . Free for one address, no credit card.
+    </p>
   </div>
 
   <div class="container-page pb-16 sm:pb-24">

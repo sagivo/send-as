@@ -1,0 +1,21 @@
+---
+import { worksWith } from "../../config/landing";
+---
+
+<section aria-label={worksWith.title} class="border-y bg-muted/30">
+  <div class="container-page py-10">
+    <p class="text-center text-sm font-medium text-muted-foreground">{worksWith.title}</p>
+    <ul class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+      {worksWith.items.map((item) => (
+        <li>
+          <a
+            href={item.href}
+            class="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm font-medium transition hover:border-primary/40 pointer-fine:min-h-9"
+          >
+            {item.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

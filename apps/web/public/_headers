@@ -22,10 +22,3 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /manifest.webmanifest
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
-/dashboard*
-  X-Robots-Tag: noindex
-
-/admin*
-  X-Robots-Tag: noindex
-  Cache-Control: private, no-store

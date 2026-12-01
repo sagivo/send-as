@@ -28,14 +28,8 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
     </nav>
     <div class="flex items-center gap-1.5 sm:gap-2">
       <ThemeToggle />
-      <a href="/signin" class="signed-out-only btn btn-ghost hidden md:inline-flex">
-        Sign in
-      </a>
-      <a href="/signup" class="signed-out-only btn btn-primary px-3.5 sm:px-4">
-        Get started
-      </a>
-      <a href="/dashboard" class="signed-in-only btn btn-primary px-3.5 sm:px-4">
-        Dashboard
+      <a href="/install" class="btn btn-primary px-3.5 sm:px-4">
+        Install
       </a>
       <button
         type="button"
@@ -75,14 +69,11 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
       ))}
     </nav>
     <div class="container-page grid gap-3 border-t py-4">
-      <a href="/signup" class="signed-out-only btn btn-primary btn-lg w-full">
-        Get started — it's free
+      <a href="/install" class="btn btn-primary btn-lg w-full">
+        Install the extension
       </a>
-      <a href="/signin" class="signed-out-only btn btn-secondary btn-lg w-full">
-        Sign in
-      </a>
-      <a href="/dashboard" class="signed-in-only btn btn-primary btn-lg w-full">
-        Go to dashboard
+      <a href="/docs/setup" class="btn btn-secondary btn-lg w-full">
+        Read the setup guide
       </a>
     </div>
   </div>

@@ -4,8 +4,8 @@ import FAQ from "../components/landing/FAQ.astro";
 import Features from "../components/landing/Features.astro";
 import Hero from "../components/landing/Hero.astro";
 import HowItWorks from "../components/landing/HowItWorks.astro";
-import LogoCloud from "../components/landing/LogoCloud.astro";
-import Testimonials from "../components/landing/Testimonials.astro";
+import Trust from "../components/landing/Trust.astro";
+import WorksWith from "../components/landing/WorksWith.astro";
 import PricingTable from "../components/PricingTable.astro";
 import SectionHeading from "../components/ui/SectionHeading.astro";
 import { faqs } from "../config/landing";
@@ -15,17 +15,17 @@ import { faqLd, organizationLd, softwareLd, websiteLd } from "../lib/seo";
 
 <MarketingLayout jsonLd={[organizationLd(), websiteLd(), softwareLd(), faqLd(faqs)]}>
   <Hero />
-  <LogoCloud />
+  <WorksWith />
   <Features />
   <HowItWorks />
-  <Testimonials />
+  <Trust />
   <section id="pricing" class="border-y bg-muted/30" aria-labelledby="pricing-title">
     <div class="container-page py-20 sm:py-28">
       <SectionHeading
         id="pricing-title"
         eyebrow="Pricing"
-        title="Simple pricing that scales with you"
-        subtitle="Start free. Upgrade when you need more. No hidden fees."
+        title="$5 per address, per month"
+        subtitle="One price for as many addresses as you need. Billing isn't live yet: every feature works during the beta."
       />
       <div class="mt-14">
         <PricingTable />

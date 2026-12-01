@@ -1,0 +1,22 @@
+# Copy to .dev.vars for local development: cp .dev.vars.example .dev.vars
+# In production, set each value as a secret: wrangler secret put <NAME>
+# (or fill them in on the Deploy to Cloudflare screen).
+
+# A long random password the extension uses to authenticate (>= 24 chars).
+# Generate with: openssl rand -base64 32
+RELAY_SECRET=
+
+SMTP_HOST=
+# 465 = SSL/TLS, 587 / 2525 = STARTTLS. Port 25 doesn't work on Workers.
+SMTP_PORT=465
+# tls (implicit SSL: 465, or 2465 at some providers) or starttls (587 / 2525)
+SMTP_SECURITY=tls
+SMTP_USER=
+SMTP_PASS=
+
+# Comma-separated addresses this relay may send as. Defaults to SMTP_USER.
+ALLOWED_FROM=
+
+# Optional: save copies in Gmail's Sent folder with IMAP APPEND.
+GMAIL_ADDRESS=
+GMAIL_APP_PASSWORD=

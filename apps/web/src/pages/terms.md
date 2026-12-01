@@ -1,42 +1,46 @@
 ---
 layout: ../layouts/ProseLayout.astro
-title: Terms of Service
-description: The rules for using our website and services.
-updated: November 1, 2026
+title: Terms of Use
+description: The terms for using SendAs Bridge, an open-source browser extension, and this website.
+updated: December 1, 2026
 ---
 
-> **Template notice:** this is a starting point, not legal advice. Have it reviewed for your product and jurisdiction before launch.
+> **Draft, pending legal review.** These terms describe how the project is intended to work. They have not yet been reviewed by a lawyer and may change before public launch.
 
-By creating an account or using Acme (the "Service"), you agree to these terms.
+By using SendAs Bridge (the "Software") or this website, you agree to these terms.
 
-## Your account
+## What the Software is
 
-You must provide accurate information and keep your password secure. You're responsible for activity under your account. You must be at least 16 years old to use the Service.
+SendAs Bridge is an open-source browser extension (with an optional relay you deploy yourself) that lets you send email from an address you own through your own email provider while using Gmail. We don't operate an email service, a relay or accounts. We don't control your email provider, Cloudflare or Gmail.
 
-## Subscriptions & billing
+## License
 
-Paid plans are billed monthly in advance through Stripe and renew automatically until cancelled. You can cancel anytime from the billing page; you'll keep access until the end of the current billing period. Prices may change with at least 30 days' notice.
+The Software is released under the **MIT license**; the license text in the [repository](https://github.com/sagivo/sendas-bridge) governs your use of the code. These terms cover use of the website and the project in general and don't restrict the rights the MIT license gives you.
 
-## Refunds
+## Your accounts and credentials
 
-If you're not satisfied within 14 days of your first payment, contact us for a full refund.
+You use the Software with your own accounts and keys. Use only addresses, providers and Cloudflare accounts that you own or are authorized to use. You are responsible for keeping your credentials and passphrase safe, for the messages you send, and for complying with your email provider's, Cloudflare's and Google's terms and limits.
 
 ## Acceptable use
 
-Don't misuse the Service: no illegal activity, no attempts to disrupt or gain unauthorized access, no spam, and no infringement of others' rights. We may suspend accounts that violate these terms.
+Don't use the Software for spam or unsolicited bulk email, phishing, impersonation or sending as addresses you aren't entitled to use, malware, or anything illegal. The Software is meant for personal and small-business correspondence.
 
-## Your content
+## No warranty, no guarantee of delivery
 
-You own the content you create. You grant us the limited rights needed to host and display it in order to provide the Service.
+The Software is provided **"as is", without warranty of any kind**, express or implied. It relies on Gmail's page, which Google can change without notice and which may break or disable the Software. We don't guarantee that messages will be delivered, accepted by recipients' servers or kept out of spam folders; that depends on your provider and your domain's SPF, DKIM and DMARC records. The Software is in beta: don't rely on it for time-critical or legally important messages without a fallback (the extension offers "Send with Gmail instead" where Gmail still allows it).
 
-## Disclaimers & liability
+## Limitation of liability
 
-The Service is provided "as is". To the maximum extent permitted by law, we're not liable for indirect or consequential damages, and our total liability is limited to the amount you paid us in the 12 months before the claim.
+To the maximum extent permitted by law, the authors are not liable for indirect or consequential damages, including lost messages, lost business or data, arising from use of the Software or website.
+
+## Pricing
+
+The source code is open source under the MIT license. A paid licence is planned at **$5 per send-as address per month**, for as many addresses as you use, but billing is not live and nothing can be purchased today; until it opens, SendAs Bridge is in beta and every feature works without a licence. Before anyone is charged we'll publish the licence terms, including how to cancel. The licence pays for the store-built extension, updates and support; the open-source code stays under its license.
 
 ## Changes
 
-We may update these terms. If changes are material, we'll notify you by email or in the app before they take effect.
+We may update these terms. If changes are material, we'll update the date above and note it in the repository.
 
 ## Contact
 
-Questions? Email [support@example.com](mailto:support@example.com).
+Questions? Email [support@sendasbridge.com](mailto:support@sendasbridge.com).
