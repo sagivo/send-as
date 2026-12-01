@@ -30,17 +30,22 @@ SendAs Bridge is designed so that **we are not in the path**. This page is the t
 
 ## What your relay sees
 
-If you deploy the [relay](/docs/relay), it is a Worker in **your** Cloudflare account. It receives the message in transit and passes it to your SMTP server. It is stateless and keeps no logs of messages. Cloudflare, as your hosting provider, handles the traffic under its own terms, and you can enable or disable Cloudflare's own Worker logging in your account.
+If you deploy the [relay](/docs/relay), it is a Worker in **your** Cloudflare account. It receives the message in transit and passes it to your SMTP server. It is stateless and keeps no logs of messages: the relay's configuration has Cloudflare's Worker logging (observability) turned **off**, and its code writes nothing to storage. Cloudflare, as your hosting provider, handles the traffic under its own terms, and you control Worker logging in your own account. The relay answers only requests that carry your relay secret, only sends as the addresses you listed, and with STARTTLS it stops before sending your SMTP password if the server doesn't offer it.
 
 ## What the extension can see in Gmail
 
 To add the From picker and send, the extension runs on `mail.google.com` and reads the compose window you're using: recipients, subject and body of the message you're writing. It does not read your inbox or other messages. For the reply auto-select feature it looks at the conversation you're replying to, in your browser, and sends nothing about it anywhere.
 
+## Extension permissions
+
+The extension asks the browser for only two things up front: **storage** (to keep settings and your encrypted keys) and access to **`mail.google.com`** (to add the picker to compose). It requests access to your sending service, for example your relay's address or `api.resend.com`, **one site at a time** when you save an address, and the browser shows each prompt. It doesn't ask for tabs, cookies, browsing history or access to all sites, and it loads no remote code. The permission list is checked by an automated test and explained in the [store submission notes](https://github.com/sagivo/sendas-bridge/blob/main/store/permissions.md).
+
 ## Limits and risks
 
 - **A compromised device or browser profile** can read what the extension can. The passphrase protects the stored key at rest, not while you're using it.
 - **A forgotten passphrase can't be recovered** by anyone, including us. You would re-enter your keys.
-- **A Gmail app password is broad:** it lets whoever holds it read your whole mailbox over IMAP. That's why IMAP copying is optional and uses secrets in your own Worker.
+- **A Gmail app password is broad:** Google describes it as a passcode that gives an app access to your Google Account, and in practice whoever holds it can read your **whole mailbox over IMAP**, not just Sent. That's why the default Sent copy (BCC plus a filter) needs no Gmail credential, IMAP saving is opt-in, and the password is stored only as a secret on your own Worker. Google also says app passwords aren't available with security-key-only 2-Step Verification, on work or school accounts, or with Advanced Protection.
+- **Use app passwords, not your main password,** for SMTP too, wherever the provider offers them ([presets](/docs/smtp-presets)).
 - **Your provider sees your mail.** That's inherent in sending through it. We add no one else.
 - **Gmail can change** its page and break the extension. It then stops hooking in and Gmail sends normally.
 - **A malicious update** to an open-source extension is a real risk for any extension. The code is public (MIT), releases are on GitHub, and you can review it or build it yourself.

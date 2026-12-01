@@ -148,8 +148,16 @@ export const faqs = [
     a: "Yes. Keep forwarding you@yourbiz.com to your Gmail address like today. We're only replacing the sending half.",
   },
   {
-    q: "What isn't supported yet?",
-    a: "Attachments (planned), mobile apps (the Gmail app has no extensions) and Outlook.com sign-in. The extension is for desktop Chrome and Firefox.",
+    q: "Can I send attachments?",
+    a: "Yes, with the extension's own Attach files button in the picker bar (about 14 MB in total). Gmail's own paperclip attachments can't be read by an extension, so if a message has them the send is refused and you can press Send with Gmail instead. Pasted and inline images aren't supported yet.",
+  },
+  {
+    q: "Will replies stay in the same conversation?",
+    a: "The extension tries to keep the thread by reading the original message's ID through Gmail's “Show original” in your own session. If it can't, it still sends and warns you that the reply may start a new thread for the recipient.",
+  },
+  {
+    q: "What isn't supported, and what are the limits?",
+    a: "Not supported: Gmail mobile apps (desktop Chrome and Firefox only), scheduled send, undo send and confidential mode for other addresses, and Outlook.com/Hotmail (Microsoft requires OAuth; planned later). Limits: about 14 MB of attachments and 50 recipients per message, plus your email provider's own quotas. The limits page has the full list.",
   },
   {
     q: "Is it in the Chrome Web Store or Firefox Add-ons?",

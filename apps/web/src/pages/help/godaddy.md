@@ -58,15 +58,19 @@ In the Email & Office Dashboard open the mailbox and look for **Forwarding** (th
 
 SendAs Bridge checks these during setup. GoDaddy manages your DNS if the domain is registered there (**Domains → DNS**):
 
-- **SPF:** one TXT record starting `v=spf1` that includes your mail platform, for example `include:secureserver.net` for GoDaddy email or `include:spf.protection.outlook.com` for Microsoft 365, ending in `~all` or `-all`. If you have two SPF records, merge them.
+- **SPF:** one TXT record (never two) starting `v=spf1` that includes your mail platform, for example `include:secureserver.net` for GoDaddy email or `include:spf.protection.outlook.com` for Microsoft 365, ending in `~all` or `-all`. If you have two SPF records, merge them.
 - **DKIM:** for Microsoft 365 the keys are CNAME records at `selector1._domainkey` and `selector2._domainkey` (we check both). Turn on DKIM signing in the Microsoft 365 admin center. For GoDaddy's own platform, follow GoDaddy's DKIM instructions, then enter your selector in the extension's DNS check if it can't find it.
 - **DMARC:** a TXT record at `_dmarc.yourbiz.com`, e.g. `v=DMARC1; p=none; rua=mailto:you@yourbiz.com`.
+
+> **One SPF record only.** A domain may have exactly one SPF TXT record. If you add a sending service, **merge** its `include:` into the existing record rather than creating a second one, and keep the total at 10 DNS lookups or fewer ([RFC 7208](https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4)). Start DMARC at `p=none` with a `rua` mailbox and tighten later. Finish by sending a test to an unaffiliated Gmail and checking **Show original** for SPF, DKIM and DMARC **PASS**.
 
 ## 4. File the copy in Gmail
 
 The extension also BCCs each message to your Gmail address so a copy exists in Gmail. Create the [one-time Gmail filter](/docs/gmail-filter): **From** `you@yourbiz.com` → **Skip the Inbox**, **Mark as read**, **Apply the label** `Sent as you@yourbiz.com`. No Google permission is needed.
 
 Want a real Sent Mail copy instead? Your relay can add it over IMAP with a Gmail [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification; see the [relay docs](/docs/relay#settings-and-secrets)).
+
+Keep your existing Gmail **Send mail as** entry until this works. See also the [SMTP presets](/docs/smtp-presets) (GoDaddy's [settings page](https://gdhelp.godaddy.com/help/server-and-port-settings-for-workspace-email-6949) lists `smtpout.secureserver.net` on 465 or 587) and [limits](/docs/limits).
 
 ## Common errors
 

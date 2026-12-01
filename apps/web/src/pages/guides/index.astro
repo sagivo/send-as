@@ -1,0 +1,138 @@
+---
+import Icon from "../../components/ui/Icon.astro";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { breadcrumbLd } from "../../lib/seo";
+
+const groups = [
+  {
+    title: "What Google is changing",
+    items: [
+      {
+        href: "/gmail-send-as-removed-2027",
+        icon: "CalendarClock",
+        title: "Gmail “Send mail as” removal, January 2027",
+        text: "What changes, what doesn't, the timeline and your options.",
+      },
+      {
+        href: "/guides/which-gmail-aliases-survive",
+        icon: "ListChecks",
+        title: "Which aliases survive",
+        text: "Gmail-to-Gmail and Workspace aliases, forwarding and imported mail stay.",
+      },
+      {
+        href: "/guides/gmailify-replacement",
+        icon: "Inbox",
+        title: "Gmailify replacement",
+        text: "What Gmailify did and the honest options after it ends.",
+      },
+      {
+        href: "/guides/pop3-alternative",
+        icon: "Download",
+        title: "POP3 fetching alternative",
+        text: "Forwarding, IMAP clients and which providers still forward for free.",
+      },
+    ],
+  },
+  {
+    title: "Your own domain",
+    items: [
+      {
+        href: "/guides/custom-domain-email-without-workspace",
+        icon: "Globe",
+        title: "Custom domain without Workspace",
+        text: "Receive by forwarding, send through an outbound provider, from a free Gmail.",
+      },
+      {
+        href: "/guides/send-from-gmail-cloudflare-email-routing",
+        icon: "Cloud",
+        title: "Cloudflare Email Routing",
+        text: "Routing only forwards. What to pair it with and the one-SPF-record rule.",
+      },
+      {
+        href: "/guides/free-smtp-for-your-domain",
+        icon: "Mail",
+        title: "Free SMTP for your domain",
+        text: "Free tiers and catches of Brevo, Mailjet, Resend, Mailgun and others, dated.",
+      },
+      {
+        href: "/guides/google-workspace-vs-sendasbridge",
+        icon: "Scale",
+        title: "Workspace vs SendAs Bridge",
+        text: "An honest comparison, including when SendAs Bridge isn't right.",
+      },
+      {
+        href: "/guides/file-a-sent-copy-in-gmail",
+        icon: "Filter",
+        title: "Keep a Sent copy in Gmail",
+        text: "BCC + filter, IMAP save or no copy, and the trade-offs.",
+      },
+    ],
+  },
+  {
+    title: "Yahoo, Outlook and other mailboxes",
+    items: [
+      {
+        href: "/guides/send-as-yahoo-from-gmail",
+        icon: "AtSign",
+        title: "Yahoo from Gmail",
+        text: "Why only Yahoo's own servers can send as Yahoo, and what to do.",
+      },
+      {
+        href: "/guides/outlook-hotmail-send-as",
+        icon: "Mails",
+        title: "Outlook.com and Hotmail",
+        text: "Microsoft requires OAuth; what we don't support yet and your options.",
+      },
+    ],
+  },
+];
+---
+
+<MarketingLayout
+  title="Guides"
+  description="Guides for the January 2027 Gmail changes: Gmailify and POP alternatives, custom domains without Workspace, free SMTP providers, Yahoo and Outlook, and keeping a Sent copy."
+  jsonLd={breadcrumbLd([
+    { name: "Home", path: "/" },
+    { name: "Guides", path: "/guides" },
+  ])}
+>
+  <section class="container-page py-14 sm:py-20">
+    <div class="max-w-2xl">
+      <p class="eyebrow">Guides</p>
+      <h1 class="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+        Guides for Gmail's January 2027 changes
+      </h1>
+      <p class="mt-4 text-lg text-pretty text-muted-foreground">
+        Plain answers, official sources and dates. Where SendAs Bridge isn't the right tool, we say so. For host-by-host
+        setup see the{" "}
+        <a class="link" href="/help">
+          setup guides
+        </a>
+        , for settings the
+        <a class="link" href="/docs">
+          docs
+        </a>
+        .
+      </p>
+    </div>
+    {groups.map((group) => (
+      <div class="mt-12">
+        <h2 class="text-xl font-semibold tracking-tight">{group.title}</h2>
+        <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {group.items.map((item) => (
+            <a href={item.href} class="card group flex flex-col p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+              <div class="grid size-11 place-items-center rounded-xl bg-accent text-accent-foreground ring-1 ring-primary/10">
+                <Icon name={item.icon} class="size-5" />
+              </div>
+              <h3 class="mt-5 font-semibold">{item.title}</h3>
+              <p class="mt-2 flex-1 text-[15px] leading-relaxed text-pretty text-muted-foreground">{item.text}</p>
+              <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
+                Read the guide <Icon name="ArrowRight" class="size-4" />
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    ))}
+  </section>
+</MarketingLayout>

@@ -39,6 +39,10 @@ If you send from several addresses, create one filter per address, each with its
 - Make sure the extension's setting for your Gmail address is correct: the copy is sent there.
 - Make sure the filter's **From** exactly matches the address you send as.
 
+## Other ways to keep a copy
+
+The [Sent copy guide](/guides/file-a-sent-copy-in-gmail) compares this BCC-and-filter method with IMAP saving and with no copy at all, including which providers count the BCC as an extra recipient.
+
 ## Real Sent Mail copies (optional)
 
 If you want the message in Gmail's actual **Sent Mail** folder, your [own relay](/docs/relay) can add it over IMAP using a Gmail app password. That needs 2-Step Verification, may be unavailable on some Google Workspace accounts, and the app password grants wider mailbox access, so it is optional and off by default.

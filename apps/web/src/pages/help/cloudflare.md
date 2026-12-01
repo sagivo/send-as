@@ -10,7 +10,7 @@ published: December 1, 2026
 updated: December 1, 2026
 ---
 
-**Cloudflare Email Routing receives and forwards mail; it has no mailbox and no SMTP server.** That is why Gmail's “Send mail as” was the missing half. After Google removes it, you need an **outbound provider** to send as `you@yourbiz.com`. SendAs Bridge works with it in two ways:
+**Cloudflare Email Routing receives and forwards mail; it has no mailbox and no SMTP server.** (Cloudflare's docs: it "processes incoming emails with Workers or forwards them to destination addresses.") Cloudflare Email Routing and ImprovMX's free plan only forward inbound mail; neither sends. That is why Gmail's “Send mail as” was the missing half. After Google removes it, you need an **outbound provider** to send as `you@yourbiz.com`. SendAs Bridge works with it in two ways:
 
 - **Direct send (simplest):** use Resend, Postmark, SendGrid or Mailgun. You paste an API key into the extension and the browser sends straight to the provider's HTTPS API. No relay needed.
 - **Via your own relay:** use an SMTP provider such as Brevo, Amazon SES or Fastmail. Deploy the open-source [relay](/docs/relay) to your own Cloudflare account and the extension sends through it.
@@ -56,17 +56,21 @@ Then follow the [setup guide](/docs/setup): add the address in the extension, ch
 
 Open the domain's **DNS → Records**.
 
-- **SPF.** Email Routing already publishes a TXT record like `v=spf1 include:_spf.mx.cloudflare.net ~all`. A domain may have only **one** SPF record, so edit it and add your provider's include, for example `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all` (use the include your provider documents). Don't create a second record.
+- **SPF.** Email Routing already publishes a TXT record like `v=spf1 include:_spf.mx.cloudflare.net ~all`. A domain may have only **one** SPF record (with two, receivers return a permanent error and Routing breaks too), so edit it and **merge** your provider's include, for example `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all` (use the include your provider documents). Don't create a second record, and keep the total at **10 DNS lookups or fewer**; if you go over, remove includes you don't use.
 - **DKIM.** Your provider gives you CNAME or TXT records. Add them exactly as shown. Set CNAME records to **DNS only** (grey cloud), not proxied.
-- **DMARC.** Add a TXT record at `_dmarc` such as `v=DMARC1; p=none; rua=mailto:you@yourbiz.com`, and move to `p=quarantine` once SPF and DKIM pass.
+- **DMARC.** Add a TXT record at `_dmarc` such as `v=DMARC1; p=none; rua=mailto:you@yourbiz.com` (Google also recommends starting at `none` and always including `rua`), and move to `p=quarantine` once SPF and DKIM pass.
 
 The extension's DNS check looks up all three from your browser and, if it can't find your DKIM selector, lets you enter it.
+
+After setup, send a test to an unaffiliated Gmail address and open **Show original**: SPF, DKIM and DMARC should all say **PASS**.
 
 ## 4. File the copy in Gmail
 
 The extension also BCCs each message to your Gmail address so a copy exists in Gmail. Create the [one-time Gmail filter](/docs/gmail-filter): **From** `you@yourbiz.com` → **Skip the Inbox**, **Mark as read**, **Apply the label** `Sent as you@yourbiz.com`. No Google permission is needed.
 
 Want a real Sent Mail copy instead? Your relay can add it over IMAP with a Gmail [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification; see the [relay docs](/docs/relay#settings-and-secrets)).
+
+Keep your existing Gmail **Send mail as** entry until this works, and don't keep `smtp.gmail.com` as the SMTP behind it after January. More: [Cloudflare Email Routing guide](/guides/send-from-gmail-cloudflare-email-routing), [free providers compared](/guides/free-smtp-for-your-domain), [SMTP presets](/docs/smtp-presets).
 
 ## Common errors
 

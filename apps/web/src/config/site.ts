@@ -24,6 +24,7 @@ export const site = {
   nav: [
     { label: "Features", href: "/#features" },
     { label: "Docs", href: "/docs" },
+    { label: "Guides", href: "/guides" },
     { label: "Pricing", href: "/pricing" },
     { label: "Blog", href: "/blog" },
     { label: "FAQ", href: "/#faq" },
@@ -43,6 +44,8 @@ export const site = {
       title: "Docs",
       links: [
         { label: "Setup guide", href: "/docs/setup" },
+        { label: "SMTP presets", href: "/docs/smtp-presets" },
+        { label: "Limits", href: "/docs/limits" },
         { label: "Deploy your relay", href: "/docs/relay" },
         { label: "Privacy model", href: "/docs/privacy-model" },
         { label: "cPanel", href: "/help/cpanel" },
@@ -53,6 +56,7 @@ export const site = {
     {
       title: "Resources",
       links: [
+        { label: "Guides", href: "/guides" },
         { label: "Gmail send-as removal 2027", href: "/gmail-send-as-removed-2027" },
         { label: "Blog", href: "/blog" },
         { label: "RSS feed", href: "/rss.xml" },

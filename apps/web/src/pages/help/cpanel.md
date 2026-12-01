@@ -47,15 +47,19 @@ Forward your business address to Gmail in cPanel: **Email → Forwarders → Add
 
 SendAs Bridge checks SPF, DKIM and DMARC for you during setup. In cPanel, **Email → Email Deliverability** shows your domain's SPF and DKIM status and offers to repair them:
 
-- **SPF:** one TXT record at the domain starting `v=spf1` that includes your host's mail servers (cPanel normally writes this) and ends in `~all` or `-all`.
+- **SPF:** one TXT record at the domain starting `v=spf1` that includes your host's mail servers (cPanel normally writes this) and ends in `~all` or `-all`. Keep it to **one** record; if you add another sending service, merge its include into this one.
 - **DKIM:** a TXT record at `default._domainkey.yourbiz.com`. cPanel uses the selector `default`, which we check automatically.
 - **DMARC:** a TXT record at `_dmarc.yourbiz.com`, for example `v=DMARC1; p=none; rua=mailto:you@yourbiz.com`. Move to `p=quarantine` once SPF and DKIM pass.
+
+> **One SPF record only.** A domain may have exactly one SPF TXT record. If you add a sending service, **merge** its `include:` into the existing record rather than creating a second one, and keep the total at 10 DNS lookups or fewer ([RFC 7208](https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4)). Start DMARC at `p=none` with a `rua` mailbox and tighten later. Finish by sending a test to an unaffiliated Gmail and checking **Show original** for SPF, DKIM and DMARC **PASS**.
 
 ## 4. File the copy in Gmail
 
 The extension also BCCs each message to your Gmail address so a copy exists in Gmail. Create the [one-time Gmail filter](/docs/gmail-filter): **From** `you@yourbiz.com` → **Skip the Inbox**, **Mark as read**, **Apply the label** `Sent as you@yourbiz.com`. No Google permission is needed.
 
 Want a real Sent Mail copy instead? Your relay can add it over IMAP with a Gmail [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification; see the [relay docs](/docs/relay#settings-and-secrets)).
+
+Before replacing anything, keep your existing Gmail **Send mail as** entry until this works (Google keeps it running until January 2027). More context: [what survives](/guides/which-gmail-aliases-survive), [SMTP presets](/docs/smtp-presets) and [limits](/docs/limits).
 
 ## Common errors
 

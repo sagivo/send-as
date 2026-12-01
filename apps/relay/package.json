@@ -32,7 +32,7 @@
         "description": "465 (SSL/TLS) or 587 / 2525 (STARTTLS). Port 25 is blocked on Cloudflare Workers."
       },
       "SMTP_SECURITY": {
-        "description": "tls for port 465, starttls for ports 587 and 2525."
+        "description": "tls for implicit-SSL ports (465, or 2465 at some providers), starttls for ports 587 and 2525."
       },
       "SMTP_USER": {
         "description": "Your SMTP username (usually the full email address)."

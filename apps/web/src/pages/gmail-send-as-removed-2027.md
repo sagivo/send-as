@@ -47,6 +47,10 @@ According to Google's notice:
 
 Mostly solo owners and small businesses that did this: buy a domain, get mailboxes from a host (cPanel, GoDaddy, Namecheap and similar) or just forward the domain with a service like Cloudflare Email Routing, then use a free Gmail to read that mail and reply from the business address. Incoming mail keeps working. Replying _as_ the business address is what breaks.
 
+## Don't delete your existing “Send mail as” yet
+
+Google says the features keep working until January 2027, though from Q3 to Q4 2026 Gmail **may restrict new configurations**. Keep your current Gmail “Send mail as” entry (and any POP account) until a replacement has passed a real test, and don't keep `smtp.gmail.com` as the SMTP behind a Send-as entry. More detail in [which aliases survive](/guides/which-gmail-aliases-survive).
+
 ## Your options
 
 | Option                            | Keeps Gmail's interface?         | Cost                 | Trade-off                                                                                          |
@@ -70,6 +74,10 @@ None of these is right for everyone. If you are happy to move to Workspace, that
 Setup takes about five minutes and includes a check of your domain's **SPF, DKIM and DMARC** records from your browser. Credentials are stored in your browser, encrypted with a passphrase you choose. See the [privacy model](/docs/privacy-model) for exactly what is stored where, and the setup guides for [cPanel](/help/cpanel), [GoDaddy](/help/godaddy) or [Cloudflare](/help/cloudflare).
 
 Because it works by adding to Gmail's page rather than through a Google API, Gmail changing its page can break it. The Gmail-facing code is kept in one small module so it can be fixed quickly, and when it can't find what it needs it steps aside and Gmail sends normally.
+
+## Related guides
+
+[Which aliases survive](/guides/which-gmail-aliases-survive) · [Gmailify replacement](/guides/gmailify-replacement) · [POP3 alternative](/guides/pop3-alternative) · [Custom domain without Workspace](/guides/custom-domain-email-without-workspace) · [Workspace vs SendAs Bridge](/guides/google-workspace-vs-sendasbridge) · [Free SMTP providers](/guides/free-smtp-for-your-domain) · [Yahoo](/guides/send-as-yahoo-from-gmail) · [Outlook/Hotmail](/guides/outlook-hotmail-send-as) · [Keeping a Sent copy](/guides/file-a-sent-copy-in-gmail) · [All guides](/guides) · [Limits](/docs/limits)
 
 ## A checklist before January
 
