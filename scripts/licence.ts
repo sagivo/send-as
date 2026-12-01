@@ -11,6 +11,8 @@
  *   bun scripts/licence.ts verify <key> --public <base64url public key>
  */
 import { chmod } from "node:fs/promises";
+import { resolve } from "node:path";
+import { isInside } from "./lib/paths";
 import { verifyLicence } from "../apps/extension/src/core/licence";
 import { generateLicenceKeys, signLicence } from "../apps/extension/src/core/licence-sign";
 
@@ -24,7 +26,7 @@ if (command === "keygen") {
   const { publicKey, privateKeyJwk } = await generateLicenceKeys();
   const out = flag("out");
   if (out) {
-    if (out.startsWith(import.meta.dir) || out.startsWith(`${import.meta.dir}/..`)) {
+    if (isInside(resolve(import.meta.dir, ".."), out)) {
       // Keep the private key out of the working tree where it could be committed.
       console.error("Refusing to write the private key inside the repository. Choose a path outside it.");
       process.exit(1);

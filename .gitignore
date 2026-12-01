@@ -19,3 +19,7 @@ dist/
 # misc
 .DS_Store
 *.log
+
+# licence signing keys must never be committed
+*.jwk
+licence-private*
