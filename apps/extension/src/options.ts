@@ -1,3 +1,4 @@
+import { loadAccount } from "./core/account";
 import { checkDomain } from "./core/dns";
 import {
   allowedAddresses,
@@ -48,70 +49,86 @@ const fetchFn = globalThis.fetch.bind(globalThis);
 const panels = new Map<string, Node>();
 
 async function render() {
-  const [settings, exists, unlocked, licence] = await Promise.all([
+  const [settings, account, exists, unlocked, licence] = await Promise.all([
     loadSettings(local),
+    loadAccount(local),
     vault.exists(),
     vault.isUnlocked(),
     getLicenceStatus(local),
   ]);
   app.replaceChildren(
-    h("h1", {}, "Advanced settings"),
-    h(
-      "p",
-      { class: "muted" },
-      "Manual setup: use your own relay or email provider. Everything below is stored in this browser only; nothing is sent to us. Using the Send As relay? Your addresses are managed at getsendas.com/app.",
-    ),
-    h(
-      "p",
-      { class: "small" },
-      h("a", { href: MANUAL_URL, target: "_blank", rel: "noreferrer" }, "Manual setup guide"),
-      " · ",
-      h("a", { href: DOCS_URL, target: "_blank", rel: "noreferrer" }, "Setup basics"),
-      " · ",
-      h("a", { href: REPO_URL, target: "_blank", rel: "noreferrer" }, "Source code (MIT)"),
-    ),
-    vaultCard(exists, unlocked),
-    billingCard(licence, settings.senders.length),
-    h("h2", {}, "Sending addresses"),
-    ...settings.senders.map((sender) => senderCard(sender, unlocked)),
-    h(
-      "div",
-      { class: "row" },
+    ...[
+      h("h1", {}, "Advanced settings"),
+      account
+        ? h(
+            "div",
+            { class: "card row" },
+            h(
+              "div",
+              { class: "grow" },
+              h("strong", {}, `Send As account: ${account.email}`),
+              h("div", { class: "muted small" }, "Your hosted addresses, DNS and billing live on the website."),
+            ),
+            h("a", { href: APP_URL, target: "_blank", rel: "noreferrer" }, "Manage on getsendas.com ↗"),
+          )
+        : null,
       h(
-        "button",
-        {
-          class: "primary",
-          onclick: () => {
-            const allowed = allowedAddresses(licence);
-            if (allowed !== null && settings.senders.length >= allowed) {
-              return void alert(
-                allowed === 0
-                  ? "Add a licence key first (Billing section above): each send-as address is $5 a month."
-                  : `Your licence covers ${allowed} address${allowed === 1 ? "" : "es"}. Increase the quantity in Manage billing, then paste the new licence key.`,
-              );
-            }
-            void openForm();
-          },
-        },
-        "Add a sending address",
+        "p",
+        { class: "muted" },
+        "Manual setup: use your own relay or email provider. Everything below is stored in this browser only; nothing is sent to us. Using the Send As relay? Your addresses are managed at getsendas.com/app.",
       ),
-    ),
-    h("h2", {}, "Preferences"),
-    h(
-      "label",
-      { class: "row", style: "font-weight:400" },
-      h("input", {
-        type: "checkbox",
-        style: "width:auto",
-        ...(settings.rememberLast ? { checked: true } : {}),
-        onchange: async (e: Event) => {
-          const next = await loadSettings(local);
-          next.rememberLast = (e.target as HTMLInputElement).checked;
-          await saveSettings(local, next);
-        },
-      }),
-      "Start new messages with the address I used last",
-    ),
+      h(
+        "p",
+        { class: "small" },
+        h("a", { href: MANUAL_URL, target: "_blank", rel: "noreferrer" }, "Manual setup guide"),
+        " · ",
+        h("a", { href: DOCS_URL, target: "_blank", rel: "noreferrer" }, "Setup basics"),
+        " · ",
+        h("a", { href: REPO_URL, target: "_blank", rel: "noreferrer" }, "Source code (MIT)"),
+      ),
+      vaultCard(exists, unlocked),
+      account ? null : billingCard(licence, settings.senders.length),
+      h("h2", {}, "Sending addresses"),
+      ...settings.senders.map((sender) => senderCard(sender, unlocked)),
+      h(
+        "div",
+        { class: "row" },
+        h(
+          "button",
+          {
+            class: "primary",
+            onclick: () => {
+              const allowed = allowedAddresses(licence);
+              if (allowed !== null && settings.senders.length >= allowed) {
+                return void alert(
+                  allowed === 0
+                    ? "Add a licence key first (Billing section above): each send-as address is $5 a month."
+                    : `Your licence covers ${allowed} address${allowed === 1 ? "" : "es"}. Increase the quantity in Manage billing, then paste the new licence key.`,
+                );
+              }
+              void openForm();
+            },
+          },
+          "Add a sending address",
+        ),
+      ),
+      h("h2", {}, "Preferences"),
+      h(
+        "label",
+        { class: "row", style: "font-weight:400" },
+        h("input", {
+          type: "checkbox",
+          style: "width:auto",
+          ...(settings.rememberLast ? { checked: true } : {}),
+          onchange: async (e: Event) => {
+            const next = await loadSettings(local);
+            next.rememberLast = (e.target as HTMLInputElement).checked;
+            await saveSettings(local, next);
+          },
+        }),
+        "Start new messages with the address I used last",
+      ),
+    ].filter((n): n is HTMLElement => !!n),
   );
 }
 

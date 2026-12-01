@@ -20,12 +20,22 @@ export interface AddressRow {
   createdAt: number;
 }
 
+export interface CreditRow {
+  userId: string;
+  amountCents: number;
+  stripeCustomer: string | null;
+  stripeCoupon: string | null;
+  appliedAt: number | null;
+  createdAt: number;
+}
+
 /** Everything the Worker persists. No message content. */
 export interface Store {
   upsertUser(id: string, email: string, now: number): Promise<void>;
   getDomain(domain: string): Promise<DomainRow | null>;
   listDomains(userId: string): Promise<DomainRow[]>;
   putDomain(row: DomainRow): Promise<void>;
+  deleteDomain(domain: string): Promise<void>;
   /** The account's send-as addresses, oldest first. */
   listAddresses(userId: string): Promise<AddressRow[]>;
   /** Adds the address, or updates its display name. */
@@ -33,6 +43,8 @@ export interface Store {
   deleteAddress(userId: string, email: string): Promise<void>;
   getSubscription(userId: string): Promise<SubscriptionRow | null>;
   putSubscription(row: SubscriptionRow): Promise<void>;
+  getCredit(userId: string): Promise<CreditRow | null>;
+  putCredit(row: CreditRow): Promise<void>;
   /** Adds one send to today's count and returns the new total. */
   bumpUsage(userId: string, day: string): Promise<number>;
 }
@@ -67,6 +79,9 @@ export class D1Store implements Store {
       )
       .bind(row.domain, row.userId, row.resendId, row.status)
       .run();
+  }
+  async deleteDomain(domain: string) {
+    await this.db.prepare("DELETE FROM domains WHERE domain = ?1").bind(domain).run();
   }
   async listAddresses(userId: string) {
     const { results } = await this.db
@@ -115,6 +130,39 @@ export class D1Store implements Store {
       .bind(row.userId, row.customer, row.subscription, row.quantity, row.status)
       .run();
   }
+  async getCredit(userId: string) {
+    const r = await this.db
+      .prepare(
+        "SELECT user_id, amount_cents, stripe_customer, stripe_coupon, applied_at, created_at FROM credits WHERE user_id = ?1",
+      )
+      .bind(userId)
+      .first<{
+        user_id: string;
+        amount_cents: number;
+        stripe_customer: string | null;
+        stripe_coupon: string | null;
+        applied_at: number | null;
+        created_at: number;
+      }>();
+    return r
+      ? {
+          userId: r.user_id,
+          amountCents: r.amount_cents,
+          stripeCustomer: r.stripe_customer,
+          stripeCoupon: r.stripe_coupon,
+          appliedAt: r.applied_at,
+          createdAt: r.created_at,
+        }
+      : null;
+  }
+  async putCredit(row: CreditRow) {
+    await this.db
+      .prepare(
+        "INSERT INTO credits (user_id, amount_cents, stripe_customer, stripe_coupon, applied_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(user_id) DO UPDATE SET amount_cents = ?2, stripe_customer = ?3, stripe_coupon = ?4, applied_at = ?5",
+      )
+      .bind(row.userId, row.amountCents, row.stripeCustomer, row.stripeCoupon, row.appliedAt, row.createdAt)
+      .run();
+  }
   async bumpUsage(userId: string, day: string) {
     const r = await this.db
       .prepare(
@@ -132,6 +180,7 @@ export class MemoryStore implements Store {
   domains = new Map<string, DomainRow>();
   addresses = new Map<string, AddressRow>();
   subs = new Map<string, SubscriptionRow>();
+  credits = new Map<string, CreditRow>();
   usage = new Map<string, number>();
   async upsertUser(id: string, email: string) {
     this.users.set(id, email);
@@ -144,6 +193,9 @@ export class MemoryStore implements Store {
   }
   async putDomain(row: DomainRow) {
     this.domains.set(row.domain, row);
+  }
+  async deleteDomain(domain: string) {
+    this.domains.delete(domain);
   }
   async listAddresses(userId: string) {
     return [...this.addresses.values()].filter((a) => a.userId === userId);
@@ -161,6 +213,12 @@ export class MemoryStore implements Store {
   }
   async putSubscription(row: SubscriptionRow) {
     this.subs.set(row.userId, row);
+  }
+  async getCredit(userId: string) {
+    return this.credits.get(userId) ?? null;
+  }
+  async putCredit(row: CreditRow) {
+    this.credits.set(row.userId, row);
   }
   async bumpUsage(userId: string, day: string) {
     const key = `${userId}|${day}`;

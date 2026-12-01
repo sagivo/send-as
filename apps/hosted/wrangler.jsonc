@@ -10,7 +10,7 @@
   // Secrets (wrangler secret put):
   //   SESSION_SECRET         random, 32+ chars; signs session tokens
   //   RESEND_API_KEY         our upstream sending account
-  //   STRIPE_SECRET_KEY      restricted key: Checkout Sessions write, Customer portal write, Subscriptions read
+  //   STRIPE_SECRET_KEY      restricted key: Checkout Sessions read/write, Coupons write (unless STRIPE_CREDIT_COUPON_ID is set), Customer portal write, Subscriptions read
   //   STRIPE_WEBHOOK_SECRET  whsec_… of POST /stripe/webhook
   "name": "send-as-hosted",
   "main": "src/index.ts",
@@ -19,7 +19,9 @@
   "workers_dev": true,
   "routes": [{ "pattern": "relay.getsendas.com", "custom_domain": true }],
   "preview_urls": false,
-  "d1_databases": [{ "binding": "DB", "database_name": "send-as-hosted", "database_id": "74453d45-b3f5-4095-a82b-017ac147d5b3" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "send-as-hosted", "database_id": "74453d45-b3f5-4095-a82b-017ac147d5b3" },
+  ],
   "vars": {
     // Google OAuth client ID (type "Web application"). Authorized redirect URIs:
     // https://<extension-id>.chromiumapp.org/ (the extension's login) and https://getsendas.com/app (the website).
@@ -30,6 +32,8 @@
     // billing-portal configuration. Test-mode equivalents live in the "send as" account (see git history).
     "STRIPE_PRICE_ID": "price_1UhwqL0J0X6flaOkmdgxaUky",
     "STRIPE_PORTAL_CONFIG_ID": "bpc_1UhwqM0J0X6flaOkG08bAR7G",
+    // First-time checkout credit: "first_month" gives a $0 first charge covering the user's first month.
+    "WELCOME_CREDIT_CENTS": "first_month",
     // The website's account page: Stripe Checkout and the billing portal return here.
     "APP_URL": "https://getsendas.com/app",
     // Origins allowed to call the API from a browser (the website). Extensions are always allowed.

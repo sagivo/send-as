@@ -19,6 +19,10 @@ export interface Env {
   STRIPE_PRICE_ID: string;
   /** Stripe Customer Portal configuration (bpc_…) for Send As. Needed when the Stripe account hosts other products. */
   STRIPE_PORTAL_CONFIG_ID?: string;
+  /** Optional pre-created Stripe coupon ID for the welcome credit; if unset, a single-use coupon is created per user. */
+  STRIPE_CREDIT_COUPON_ID?: string;
+  /** Welcome credit policy: "first_month" (default, $0 first checkout), an integer in cents (e.g. "500"), or "0" to disable. */
+  WELCOME_CREDIT_CENTS?: string;
   GOOGLE_CLIENT_ID: string;
   BILLING_ENFORCED: string;
   /** The account page on the website (Stripe returns here). */
@@ -34,12 +38,33 @@ export interface Deps {
   jwks?: Jwks;
 }
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const MAX_RECIPIENTS = 50;
 export const DAILY_SEND_LIMIT = 500;
+export const PRICE_PER_ADDRESS_CENTS = 500;
 const EMAIL_RE = /^[\x21-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+const CHECKOUT_SESSION_RE = /^cs_[a-zA-Z0-9_]+$/;
 const MAX_BODY_BYTES = 30 * 1024 * 1024;
+
+/** Free consumer webmail domains users don't own DNS for. */
+export const FREE_WEBMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "ymail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "aol.com",
+  "proton.me",
+  "protonmail.com",
+  "pm.me",
+]);
 
 type Json = Record<string, unknown>;
 
@@ -102,9 +127,13 @@ async function sign_in(request: Request, env: Env, deps: Deps, origin: string | 
   const nonce = typeof body?.nonce === "string" ? body.nonce : "";
   let jwks = deps.jwks;
   if (!jwks) {
-    const response = await deps.fetch("https://www.googleapis.com/oauth2/v3/certs");
-    if (!response.ok) return reply({ ok: false, message: "Couldn't reach Google. Try again." }, 502, origin);
-    jwks = (await response.json()) as Jwks;
+    try {
+      const response = await deps.fetch("https://www.googleapis.com/oauth2/v3/certs");
+      if (!response.ok) return reply({ ok: false, message: "Couldn't reach Google. Try again." }, 502, origin);
+      jwks = (await response.json()) as Jwks;
+    } catch {
+      return reply({ ok: false, message: "Couldn't reach Google. Try again." }, 502, origin);
+    }
   }
   const nowSeconds = Math.floor(deps.now / 1000);
   const identity = await verifyGoogleIdToken(idToken, { clientId: env.GOOGLE_CLIENT_ID, nonce, jwks, nowSeconds });
@@ -200,22 +229,31 @@ async function send(env: Env, deps: Deps, userId: string, body: Json, origin: st
     contentBase64?: string;
   }[];
 
-  const response = await resend(env, deps, "/emails", {
-    method: "POST",
-    body: JSON.stringify({
-      from: named({ name: from?.name, email }),
-      to: to.length ? to : undefined,
-      cc: cc.length ? cc : undefined,
-      bcc: bcc.length ? bcc : undefined,
-      subject: String(m.subject ?? "").slice(0, 998),
-      html: String(m.html ?? ""),
-      text: String(m.text ?? ""),
-      headers,
-      attachments: attachments.length
-        ? attachments.map((a) => ({ filename: a.filename, content: a.contentBase64 }))
-        : undefined,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await resend(env, deps, "/emails", {
+      method: "POST",
+      body: JSON.stringify({
+        from: named({ name: from?.name, email }),
+        to: to.length ? to : undefined,
+        cc: cc.length ? cc : undefined,
+        bcc: bcc.length ? bcc : undefined,
+        subject: String(m.subject ?? "").slice(0, 998),
+        html: String(m.html ?? ""),
+        text: String(m.text ?? ""),
+        headers,
+        attachments: attachments.length
+          ? attachments.map((a) => ({ filename: a.filename, content: a.contentBase64 }))
+          : undefined,
+      }),
+    });
+  } catch {
+    return reply(
+      { ok: false, message: "The relay couldn't reach the mail provider. Try again.", retryable: true },
+      502,
+      origin,
+    );
+  }
   if (!response.ok)
     return reply(
       {
@@ -244,11 +282,22 @@ const answer = <T extends object>(o: Outcome<T>, origin: string | null) =>
 /** Registers the domain with the provider on first use; afterwards reports its state. */
 async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string): Promise<Outcome<DomainState>> {
   if (!DOMAIN_RE.test(domain)) return { ok: false, status: 400, message: "Enter a domain like yourbiz.com." };
+  if (FREE_WEBMAIL_DOMAINS.has(domain))
+    return {
+      ok: false,
+      status: 400,
+      message: `Enter your own domain (like you@yourbiz.com), not ${domain} — you can't add DNS records to a free webmail domain.`,
+    };
   const existing = await deps.store.getDomain(domain);
   if (existing && existing.userId !== userId)
     return { ok: false, status: 409, message: "That domain is already registered to another account." };
   if (existing) return domainStatus(env, deps, domain, userId);
-  const created = await resend(env, deps, "/domains", { method: "POST", body: JSON.stringify({ name: domain }) });
+  let created: Response;
+  try {
+    created = await resend(env, deps, "/domains", { method: "POST", body: JSON.stringify({ name: domain }) });
+  } catch {
+    return { ok: false, status: 502, message: "Couldn't reach the mail provider. Try again." };
+  }
   const data = (await created.json().catch(() => ({}))) as ResendDomain;
   if (!created.ok || !data.id)
     return { ok: false, status: 502, message: "Couldn't register that domain. Check the name." };
@@ -260,8 +309,13 @@ async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string
 async function domainStatus(env: Env, deps: Deps, domain: string, userId: string): Promise<Outcome<DomainState>> {
   const row = await deps.store.getDomain(domain);
   if (!row || row.userId !== userId) return { ok: false, status: 404, message: "Unknown domain." };
-  if (row.status !== "verified") await resend(env, deps, `/domains/${row.resendId}/verify`, { method: "POST" });
-  const response = await resend(env, deps, `/domains/${row.resendId}`);
+  let response: Response;
+  try {
+    if (row.status !== "verified") await resend(env, deps, `/domains/${row.resendId}/verify`, { method: "POST" });
+    response = await resend(env, deps, `/domains/${row.resendId}`);
+  } catch {
+    return { ok: false, status: 502, message: "Couldn't check the domain. Try again." };
+  }
   const data = (await response.json().catch(() => ({}))) as ResendDomain;
   if (!response.ok) return { ok: false, status: 502, message: "Couldn't check the domain. Try again." };
   const status = data.status === "verified" ? "verified" : "pending";
@@ -315,7 +369,7 @@ async function addresses(
           ok: false,
           message:
             allowed === MAX_UNPAID_ADDRESSES
-              ? `You can set up ${MAX_UNPAID_ADDRESSES} addresses before paying. Pay for these first, then add more.`
+              ? `You can set up ${MAX_UNPAID_ADDRESSES} addresses before activating. Activate these first, then add more.`
               : `Your plan covers ${plural(allowed)}. Change your plan to add another.`,
           stage: "billing",
         },
@@ -329,10 +383,87 @@ async function addresses(
   }
   const match = /^\/v1\/addresses\/([^/]+)$/.exec(path);
   if (request.method === "DELETE" && match) {
-    await deps.store.deleteAddress(userId, decodeURIComponent(match[1]!).toLowerCase());
+    const email = decodeURIComponent(match[1]!).toLowerCase();
+    await deps.store.deleteAddress(userId, email);
+    // Clean up an orphaned unverified domain so a typo doesn't permanently block another user.
+    const domainName = email.slice(email.lastIndexOf("@") + 1);
+    if (domainName) {
+      const remaining = await deps.store.listAddresses(userId);
+      const stillUsed = remaining.some((a) => a.email.slice(a.email.lastIndexOf("@") + 1) === domainName);
+      if (!stillUsed) {
+        const row = await deps.store.getDomain(domainName);
+        if (row && row.userId === userId && row.status !== "verified") {
+          await deps.store.deleteDomain(domainName);
+          await resend(env, deps, `/domains/${row.resendId}`, { method: "DELETE" }).catch(() => undefined);
+        }
+      }
+    }
     return reply({ ok: true }, 200, origin);
   }
   return reply({ ok: false, message: "Not found" }, 404, origin);
+}
+
+/**
+ * Computes the one-time welcome credit (in cents) for a user's initial checkout.
+ * Default ("first_month" or unset) covers the full first month so initial checkout is a $0 charge.
+ * Can also be set to a fixed integer in cents (e.g. "500") or "0" to disable.
+ */
+export function availableCreditCents(
+  env: Env,
+  quantity: number,
+  sub: { status: string } | null,
+  credit: { appliedAt: number | null } | null,
+): number {
+  if (sub || credit?.appliedAt) return 0;
+  const raw = (env.WELCOME_CREDIT_CENTS ?? "first_month").trim().toLowerCase();
+  if (raw === "0" || raw === "false" || raw === "none") return 0;
+  const monthly = Math.max(1, quantity) * PRICE_PER_ADDRESS_CENTS;
+  if (raw === "" || raw === "first_month") return monthly;
+  const fixed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(fixed) || fixed <= 0) return 0;
+  return quantity > 0 ? Math.min(fixed, monthly) : fixed;
+}
+
+async function markCreditApplied(deps: Deps, userId: string, customer: string | null) {
+  const existing = await deps.store.getCredit(userId);
+  if (existing?.appliedAt) return;
+  await deps.store.putCredit({
+    userId,
+    amountCents: existing?.amountCents ?? 0,
+    stripeCustomer: customer ?? existing?.stripeCustomer ?? null,
+    stripeCoupon: existing?.stripeCoupon ?? null,
+    appliedAt: deps.now,
+    createdAt: existing?.createdAt ?? deps.now,
+  });
+}
+
+async function stripePost<T>(env: Env, deps: Deps, path: string, form: URLSearchParams): Promise<T | null> {
+  try {
+    const response = await deps.fetch(`https://api.stripe.com${path}`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: form,
+    });
+    if (!response.ok) return null;
+    return (await response.json().catch(() => null)) as T | null;
+  } catch {
+    return null;
+  }
+}
+
+async function stripeGet<T>(env: Env, deps: Deps, path: string): Promise<T | null> {
+  try {
+    const response = await deps.fetch(`https://api.stripe.com${path}`, {
+      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+    });
+    if (!response.ok) return null;
+    return (await response.json().catch(() => null)) as T | null;
+  } catch {
+    return null;
+  }
 }
 
 async function billing(
@@ -351,42 +482,131 @@ async function billing(
       409,
       origin,
     );
+  if (existing && (existing.status === "past_due" || existing.status === "unpaid"))
+    return reply(
+      {
+        ok: false,
+        message: "Your subscription has an unpaid invoice. Open Manage billing to update your payment method.",
+        stage: "portal",
+      },
+      409,
+      origin,
+    );
+
+  const credit = await deps.store.getCredit(session.sub);
+  const creditCents = availableCreditCents(env, quantity, existing, credit);
+  const monthlyCents = quantity * PRICE_PER_ADDRESS_CENTS;
+  const dueTodayCents = Math.max(0, monthlyCents - creditCents);
+
+  let couponId: string | null = null;
+  if (creditCents > 0) {
+    if (env.STRIPE_CREDIT_COUPON_ID) {
+      couponId = env.STRIPE_CREDIT_COUPON_ID;
+    } else if (credit && !credit.appliedAt && credit.stripeCoupon && credit.amountCents === creditCents) {
+      couponId = credit.stripeCoupon;
+    } else {
+      const coupon = await stripePost<{ id?: string }>(
+        env,
+        deps,
+        "/v1/coupons",
+        new URLSearchParams({
+          amount_off: String(creditCents),
+          currency: "usd",
+          duration: "once",
+          max_redemptions: "1",
+          name: "Welcome credit",
+        }),
+      );
+      if (!coupon?.id)
+        return reply({ ok: false, message: "Couldn't apply your welcome credit. Try again." }, 502, origin);
+      couponId = coupon.id;
+      await deps.store.putCredit({
+        userId: session.sub,
+        amountCents: creditCents,
+        stripeCustomer: credit?.stripeCustomer ?? existing?.customer ?? null,
+        stripeCoupon: couponId,
+        appliedAt: null,
+        createdAt: credit?.createdAt ?? deps.now,
+      });
+    }
+  }
+
+  const customerId = existing?.customer ?? credit?.stripeCustomer ?? null;
   const form = new URLSearchParams({
     mode: "subscription",
     "line_items[0][price]": env.STRIPE_PRICE_ID,
     "line_items[0][quantity]": String(quantity),
-    customer_email: session.email,
+    ...(customerId ? { customer: customerId } : { customer_email: session.email }),
     client_reference_id: session.sub,
     "subscription_data[metadata][user_id]": session.sub,
-    success_url: `${env.APP_URL}?checkout=success`,
+    // A $0 initial invoice (covered by welcome credit) activates immediately without charging a card today.
+    payment_method_collection: "if_required",
+    ...(couponId ? { "discounts[0][coupon]": couponId } : { allow_promotion_codes: "true" }),
+    success_url: `${env.APP_URL}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${env.APP_URL}?checkout=cancel`,
   });
-  const response = await deps.fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
-    body: form,
+  const data = await stripePost<{ url?: string }>(env, deps, "/v1/checkout/sessions", form);
+  if (!data?.url) return reply({ ok: false, message: "Couldn't start checkout. Try again." }, 502, origin);
+  return reply({ ok: true, url: data.url, creditCents, dueTodayCents }, 200, origin);
+}
+
+interface StripeCheckoutSession {
+  status?: string;
+  client_reference_id?: string | null;
+  customer?: string | null;
+  subscription?: StripeSubscription | string | null;
+}
+
+/** Confirms a completed Stripe Checkout session immediately on return, without waiting on the webhook. */
+async function confirmCheckout(
+  request: Request,
+  env: Env,
+  deps: Deps,
+  session: { sub: string; email: string },
+  origin: string | null,
+): Promise<Response> {
+  const body = await readJson(request);
+  const sessionId = typeof body?.sessionId === "string" ? body.sessionId.trim() : "";
+  if (!CHECKOUT_SESSION_RE.test(sessionId))
+    return reply({ ok: false, message: "Invalid checkout session." }, 400, origin);
+  const cs = await stripeGet<StripeCheckoutSession>(
+    env,
+    deps,
+    `/v1/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=subscription`,
+  );
+  if (!cs) return reply({ ok: false, message: "Couldn't verify your checkout yet. Try again." }, 502, origin);
+  if (cs.client_reference_id !== session.sub) return reply({ ok: false, message: "Forbidden" }, 403, origin);
+  const sub = cs.subscription && typeof cs.subscription === "object" ? cs.subscription : null;
+  if (cs.status !== "complete" || !sub)
+    return reply({ ok: false, message: "Checkout isn't complete yet." }, 409, origin);
+  const quantity = sub.items?.data?.reduce((sum, item) => sum + (item.quantity ?? 0), 0) ?? 0;
+  const customer = typeof sub.customer === "string" ? sub.customer : (cs.customer ?? null);
+  await deps.store.putSubscription({
+    userId: session.sub,
+    customer,
+    subscription: sub.id,
+    quantity,
+    status: sub.status,
   });
-  const data = (await response.json().catch(() => ({}))) as { url?: string };
-  if (!response.ok || !data.url)
-    return reply({ ok: false, message: "Couldn't start checkout. Try again." }, 502, origin);
-  return reply({ ok: true, url: data.url }, 200, origin);
+  if (activeStatus(sub.status)) await markCreditApplied(deps, session.sub, customer);
+  return reply({ ok: true, status: sub.status, quantity }, 200, origin);
 }
 
 /** Stripe's customer portal: change the number of addresses, update the card, cancel. */
 async function portal(env: Env, deps: Deps, userId: string, origin: string | null) {
   const sub = await deps.store.getSubscription(userId);
   if (!sub?.customer) return reply({ ok: false, message: "No subscription yet." }, 404, origin);
-  const response = await deps.fetch("https://api.stripe.com/v1/billing_portal/sessions", {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
+  const data = await stripePost<{ url?: string }>(
+    env,
+    deps,
+    "/v1/billing_portal/sessions",
+    new URLSearchParams({
       customer: sub.customer,
       return_url: env.APP_URL,
       ...(env.STRIPE_PORTAL_CONFIG_ID ? { configuration: env.STRIPE_PORTAL_CONFIG_ID } : {}),
     }),
-  });
-  const data = (await response.json().catch(() => ({}))) as { url?: string };
-  if (!response.ok || !data.url) return reply({ ok: false, message: "Couldn't open billing. Try again." }, 502, origin);
+  );
+  if (!data?.url) return reply({ ok: false, message: "Couldn't open billing. Try again." }, 502, origin);
   return reply({ ok: true, url: data.url }, 200, origin);
 }
 
@@ -420,13 +640,15 @@ async function stripeWebhook(request: Request, env: Env, deps: Deps): Promise<Re
   const userId = sub.metadata?.user_id;
   if (!userId) return reply({ received: true, ignored: "no user" });
   const quantity = sub.items.data.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
+  const status = event.type === "customer.subscription.deleted" ? "canceled" : sub.status;
   await deps.store.putSubscription({
     userId,
     customer: sub.customer,
     subscription: sub.id,
     quantity,
-    status: event.type === "customer.subscription.deleted" ? "canceled" : sub.status,
+    status,
   });
+  if (activeStatus(status)) await markCreditApplied(deps, userId, sub.customer);
   return reply({ received: true });
 }
 
@@ -459,10 +681,16 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
     (url.pathname === "/v1/me" && request.method === "GET") ||
     (url.pathname === "/v1/verify" && request.method === "POST")
   ) {
-    const list = await deps.store.listDomains(session.sub);
-    const sub = await deps.store.getSubscription(session.sub);
+    const [list, sub, configured, credit] = await Promise.all([
+      deps.store.listDomains(session.sub),
+      deps.store.getSubscription(session.sub),
+      deps.store.listAddresses(session.sub),
+      deps.store.getCredit(session.sub),
+    ]);
     const verified = new Set(list.filter((d) => d.status === "verified").map((d) => d.domain));
-    const configured = await deps.store.listAddresses(session.sub);
+    const creditCents = availableCreditCents(env, configured.length, sub, credit);
+    const monthlyCents = configured.length * PRICE_PER_ADDRESS_CENTS;
+    const dueTodayCents = configured.length > 0 ? Math.max(0, monthlyCents - creditCents) : 0;
     return reply(
       {
         ok: true,
@@ -478,6 +706,10 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
           status: sub?.status ?? "none",
           quantity: sub?.quantity ?? 0,
           addresses: configured.length,
+          pricePerAddressCents: PRICE_PER_ADDRESS_CENTS,
+          creditCents,
+          creditApplied: !!credit?.appliedAt,
+          dueTodayCents,
         },
       },
       200,
@@ -488,6 +720,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname.startsWith("/v1/addresses")) return addresses(request, env, deps, session.sub, url.pathname, origin);
   if (request.method !== "POST") return reply({ ok: false, message: "Method not allowed" }, 405, origin);
   if (url.pathname === "/v1/billing/checkout") return billing(env, deps, session, origin);
+  if (url.pathname === "/v1/billing/confirm") return confirmCheckout(request, env, deps, session, origin);
   if (url.pathname === "/v1/billing/portal") return portal(env, deps, session.sub, origin);
   if (url.pathname === "/v1/send") {
     const body = await readJson(request);

@@ -11,7 +11,7 @@ export const hero = {
   title: "Keep sending as you@yourbiz.com from Gmail",
   highlight: "you@yourbiz.com",
   subtitle:
-    "Sign in here, add your addresses, verify your domain and pay. A small open-source extension then adds a From picker back to Gmail. About 5 minutes. Prefer to run it all yourself? Manual setup is free.",
+    "Sign in here, add your addresses, verify your domain and activate with your welcome credit ($0 today). A small open-source extension then adds a From picker back to Gmail. About 5 minutes. Prefer to run it all yourself? Manual setup is free.",
   primaryCta: { label: "Get started", href: "/app" },
   secondaryCta: { label: "What's changing in Gmail?", href: "/gmail-send-as-removed-2027" },
   note: { text: "Google's notice", href: GOOGLE_NOTICE_URL },
@@ -76,7 +76,7 @@ export const steps = {
   items: [
     {
       title: "Set up your addresses here",
-      text: "Sign in with Google, choose how many addresses you want, and add the DNS records we show you. Then pay $5 per address per month.",
+      text: "Sign in with Google, add your custom domain addresses and DNS records, and activate with your first-month welcome credit ($0 today, then $5 per address per month).",
     },
     {
       title: "Install the extension",

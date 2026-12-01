@@ -17,11 +17,10 @@ The Send As relay is the default way to send. You don't deploy anything and you 
 Everything except the Gmail part happens [on this website](/app):
 
 1. **Sign in** with Google. Google tells us which account you are. We don't get access to your Gmail.
-2. Choose **how many addresses** you want. Each is $5 a month, for example `you@yourbiz.com` and `sales@yourbiz.com` are two.
-3. **Set up each address**: enter it and the name people see. The first time for a domain, we show the DNS records to add at your domain host (see [below](#adding-the-dns-records)) and check them automatically.
-4. **Pay** on Stripe for the addresses you set up. You come straight back to the same page. Addresses still waiting for DNS start sending as soon as their records are verified.
-5. **Install the extension** ([how](/install)), click its icon and choose **Log in with Google** with the same account. The first time it asks for a **passphrase**, which encrypts your sign-in on that computer (we can't reset it). Your addresses appear by themselves.
-6. Open Gmail, start a message and pick your address in the new **From** bar.
+2. **Add your addresses**: enter each custom domain address (`you@yourbiz.com`, `sales@yourbiz.com`, etc.) and the name people see. The first time for a domain, we show the DNS records to add at your domain host (see [below](#adding-the-dns-records)) with copy buttons for both Name and Value, and check them automatically.
+3. **Activate ($0 today with your welcome credit)**: confirm your plan on Stripe. Your first month is covered by a welcome credit ($0 due today; $5 per address per month after that, cancel any time). You come straight back to the same page. Addresses still waiting for DNS start sending as soon as their records are verified.
+4. **Install the extension** ([how](/install)), click its icon and choose **Log in with Google** with the same account. The first time it asks for a **passphrase**, which encrypts your sign-in on that computer (we can't reset it). Your addresses appear by themselves.
+5. Open Gmail, start a message and pick your address in the new **From** bar.
 
 To add or remove addresses, change your plan, or cancel, go to [your account](/app). The extension picks up changes within a few minutes, or right away when you click its icon.
 

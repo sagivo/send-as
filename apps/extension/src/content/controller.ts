@@ -184,6 +184,15 @@ export function startContent(
         ? state.lastSenderId
         : null;
 
+    const showLockHint = (selectedId: string | null) => {
+      if (state.locked && selectedId) {
+        entry.picker.setStatus("Send As is locked.", "info", {
+          label: "Unlock",
+          run: () => void api.openUnlock(),
+        });
+      }
+    };
+
     const entry: Active = {
       handle,
       attemptId: crypto.randomUUID(),
@@ -193,7 +202,7 @@ export function startContent(
         senders,
         defaultLabel: "Gmail address (default)",
         selectedId: initial,
-        onChange: () => {},
+        onChange: (id) => showLockHint(id),
         onUnlock: () => void api.openUnlock(),
       }),
     };
@@ -210,7 +219,7 @@ export function startContent(
         run: () => void api.openSettings(),
       });
     } else if (state.locked) {
-      entry.picker.setStatus("", "info");
+      showLockHint(initial);
     }
     active.push(entry);
   };

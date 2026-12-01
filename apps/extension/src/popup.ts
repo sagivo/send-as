@@ -16,7 +16,10 @@ const app = $("#app");
 
 const openTab = (url: string) => void chrome.tabs.create({ url }).then(() => window.close());
 const openOptions = () => void chrome.runtime.openOptionsPage().then(() => window.close());
+const NEEDED_PERMS = { permissions: ["identity" as const], origins: [`${new URL(HOSTED_URL).origin}/*`] };
 let synced = false;
+let hasGooglePerm = false;
+let planWarning = "";
 
 function header(): HTMLElement {
   return h(
@@ -72,11 +75,13 @@ function vaultControls(unlocked: boolean): HTMLElement {
 
 const errorLine = (message: string) => (message ? h("p", { class: "error small", role: "alert" }, message) : null);
 
-/** Google sign-in. The permission prompt must come first, straight from the click. */
+/** Google sign-in. Only prompts for permissions when not yet granted (avoids Chrome closing the popup unnecessarily). */
 async function login(prepare?: () => Promise<void>): Promise<string> {
-  const needed = { permissions: ["identity" as const], origins: [`${new URL(HOSTED_URL).origin}/*`] };
-  if (chrome.permissions && !(await chrome.permissions.request(needed)))
-    return "Send As needs permission for Google sign-in. Try again and choose Allow.";
+  if (chrome.permissions && !hasGooglePerm) {
+    if (!(await chrome.permissions.request(NEEDED_PERMS)))
+      return "Send As needs permission for Google sign-in. Try again and choose Allow.";
+    hasGooglePerm = true;
+  }
   await prepare?.();
   // The sign-in runs in the background, so it finishes even if this popup closes while Google's window is open.
   const result = (await chrome.runtime.sendMessage({ type: "signIn" })) as { ok: boolean; message?: string };
@@ -188,6 +193,7 @@ function signedIn(
   unlocked: boolean,
   message: string,
 ): Node[] {
+  const readyCount = addresses.filter((a) => a.ready).length;
   const list = addresses.length
     ? h(
         "ul",
@@ -198,7 +204,7 @@ function signedIn(
             {},
             h("span", { class: a.ready ? "pass" : "warn", "aria-hidden": "true" }, a.ready ? "✓" : "…"),
             ` ${a.email}`,
-            a.ready ? null : h("span", { class: "muted small" }, " (waiting for DNS)"),
+            a.ready ? null : h("span", { class: "muted small" }, " (DNS needed)"),
           ),
         ),
       )
@@ -207,6 +213,22 @@ function signedIn(
   const unlock = unlocked
     ? null
     : h("div", {}, h("p", { class: "warn small" }, "Locked: unlock to send from Gmail."), vaultControls(false));
+
+  const billingAlert = planWarning ? h("p", { class: "error small", role: "alert" }, planWarning) : null;
+
+  const refreshBtn = unlocked
+    ? h(
+        "button",
+        {
+          class: "link-btn",
+          onclick: async () => {
+            synced = false;
+            await render();
+          },
+        },
+        "Refresh",
+      )
+    : null;
 
   return [
     header(),
@@ -220,13 +242,18 @@ function signedIn(
         h("strong", { class: "user" }, email),
         h("div", { class: "muted small" }, "Signed in"),
       ),
+      refreshBtn,
     ),
     errorLine(message),
+    billingAlert,
     unlock,
     list,
+    readyCount > 0
+      ? h("button", { class: "primary block", onclick: () => openTab("https://mail.google.com/") }, "Open Gmail ↗")
+      : null,
     h(
       "button",
-      { class: "primary block", onclick: () => openTab(APP_URL) },
+      { class: readyCount > 0 ? "block" : "primary block", onclick: () => openTab(APP_URL) },
       addresses.length ? "Manage addresses and billing ↗" : "Set up your addresses ↗",
     ),
     h(
@@ -237,6 +264,7 @@ function signedIn(
         {
           class: "link-btn",
           onclick: async () => {
+            planWarning = "";
             await chrome.runtime.sendMessage({ type: "signOut" });
             await render();
           },
@@ -250,13 +278,15 @@ function signedIn(
 }
 
 async function render(message = "") {
-  const [settings, account, exists, unlocked, health] = await Promise.all([
+  const [settings, account, exists, unlocked, health, perm] = await Promise.all([
     loadSettings(local),
     loadAccount(local),
     vault.exists(),
     vault.isUnlocked(),
     local.get<HealthRecord>("health"),
+    chrome.permissions?.contains(NEEDED_PERMS).catch(() => false) ?? Promise.resolve(true),
   ]);
+  hasGooglePerm = perm;
   const status = gmailStatus(health);
   if (!account) {
     const manual = settings.senders.filter((s) => s.transport.kind !== "hosted").length;
@@ -272,8 +302,13 @@ async function render(message = "") {
   if (unlocked && !synced) {
     synced = true;
     const result = (await chrome.runtime.sendMessage({ type: "sync" })) as SyncResult;
-    if (result.ok) await render(message);
-    else if (result.code === "expired") await render(result.message ?? "Please log in again.");
+    if (result.ok) {
+      planWarning =
+        result.plan.status === "past_due" || result.plan.status === "unpaid"
+          ? "Billing needs attention — update your payment method on getsendas.com/app."
+          : "";
+      await render(message);
+    } else if (result.code === "expired") await render(result.message ?? "Please log in again.");
     else if (result.code === "offline")
       await render(message || "Couldn't reach Send As. Showing the last known addresses.");
   }

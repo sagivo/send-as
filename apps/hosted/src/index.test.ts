@@ -72,6 +72,19 @@ function setup(over: Partial<Env> = {}, handler?: (c: Call) => Response) {
     if (url.endsWith("/domains")) return Response.json({ id: "d1", status: "not_started", records: [{ type: "TXT" }] });
     if (url.includes("/verify")) return Response.json({ id: "d1" });
     if (url.includes("/domains/")) return Response.json({ id: "d1", status: "verified", records: [] });
+    if (url.endsWith("/coupons")) return Response.json({ id: "cpn_welcome_1" });
+    if (url.includes("/checkout/sessions/cs_"))
+      return Response.json({
+        status: "complete",
+        client_reference_id: "g-1",
+        customer: "cus_confirm_1",
+        subscription: {
+          id: "sub_confirm_1",
+          status: "active",
+          customer: "cus_confirm_1",
+          items: { data: [{ quantity: 3 }] },
+        },
+      });
     if (url.includes("checkout") || url.includes("billing_portal")) return Response.json({ url: "https://checkout/x" });
     return Response.json({ id: "em1" });
   }) as unknown as typeof fetch;
@@ -242,13 +255,26 @@ describe("addresses (set up on the website, read by the extension)", () => {
     await s.call("/v1/addresses", post({ email: "sales@biz.com", name: "" }), s.token);
     expect((await me(s)).addresses.map((a) => a.status)).toEqual(["verified", "verified"]);
   });
-  test("removing an address frees it; bad input and foreign domains are refused", async () => {
+  test("removing an address frees it; bad input, free webmail, and foreign domains are refused", async () => {
     const s = await withVerifiedDomain();
     expect((await s.call("/v1/addresses/me%40biz.com", { method: "DELETE" }, s.token)).status).toBe(200);
     expect((await me(s)).addresses).toEqual([]);
     expect((await s.call("/v1/addresses", post({ email: "nope" }), s.token)).status).toBe(400);
+    // Free webmail domains can't be verified via DNS and are rejected cleanly.
+    const webmail = await s.call("/v1/addresses", post({ email: "me@gmail.com" }), s.token);
+    expect(webmail.status).toBe(400);
+    expect((await webmail.json()) as { message: string }).toMatchObject({
+      message: expect.stringContaining("gmail.com"),
+    });
     await s.store.putDomain({ domain: "taken.com", userId: "someone-else", resendId: "x", status: "verified" });
     expect((await s.call("/v1/addresses", post({ email: "a@taken.com" }), s.token)).status).toBe(409);
+  });
+  test("removing the last address on a pending domain cleans up the orphaned pending domain", async () => {
+    const s = await signedIn();
+    await s.call("/v1/addresses", post({ email: "typo@newbiz.com" }), s.token);
+    expect(await s.store.getDomain("newbiz.com")).not.toBeNull();
+    expect((await s.call("/v1/addresses/typo%40newbiz.com", { method: "DELETE" }, s.token)).status).toBe(200);
+    expect(await s.store.getDomain("newbiz.com")).toBeNull();
   });
   test("before paying you can set up a capped number; after paying, the plan is the limit", async () => {
     const s = await signedIn();
@@ -296,22 +322,92 @@ describe("billing", () => {
     await s.store.putSubscription({ userId: "g-1", customer: "c", subscription: "s", quantity: 2, status: "active" });
     expect((await s.call("/v1/send", post(message("other@biz.com")), s.token)).status).toBe(200);
   });
-  test("checkout bills for the addresses set up and returns to the website", async () => {
+  test("checkout gives new users a welcome credit ($0 charge today) and returns to the website", async () => {
     const s = await signedIn();
     expect((await s.call("/v1/billing/checkout", post({}), s.token)).status).toBe(400);
     for (const email of ["a@biz.com", "b@biz.com", "c@biz.com"])
       await s.call("/v1/addresses", post({ email }), s.token);
+    const info = (await (await s.call("/v1/me", {}, s.token)).json()) as {
+      billing: { creditCents: number; dueTodayCents: number; creditApplied: boolean };
+    };
+    expect(info.billing).toMatchObject({ creditCents: 1500, dueTodayCents: 0, creditApplied: false });
     const res = await s.call("/v1/billing/checkout", post({ quantity: 1 }), s.token);
-    expect(((await res.json()) as { url: string }).url).toBe("https://checkout/x");
+    expect((await res.json()) as { url: string; creditCents: number; dueTodayCents: number }).toMatchObject({
+      url: "https://checkout/x",
+      creditCents: 1500,
+      dueTodayCents: 0,
+    });
+    const couponCall = s.calls.find((c) => c.url.endsWith("/coupons"))!;
+    expect(decodeURIComponent(String(couponCall.init!.body))).toContain("amount_off=1500");
+    expect(decodeURIComponent(String(couponCall.init!.body))).toContain("duration=once");
     const body = decodeURIComponent(String(s.calls.at(-1)!.init!.body));
     expect(body).toContain("line_items[0][quantity]=3");
     expect(body).toContain("client_reference_id=g-1");
-    expect(body).toContain("success_url=https://site.test/app?checkout=success");
+    expect(body).toContain("payment_method_collection=if_required");
+    expect(body).toContain("discounts[0][coupon]=cpn_welcome_1");
+    expect(body).not.toContain("allow_promotion_codes");
+    expect(body).toContain("success_url=https://site.test/app?checkout=success&session_id={CHECKOUT_SESSION_ID}");
     expect(body).toContain("cancel_url=https://site.test/app?checkout=cancel");
   });
-  test("a second checkout is refused while a plan is active; the portal handles changes", async () => {
+  test("checkout confirms immediately on return and marks the welcome credit as used", async () => {
+    const s = await signedIn();
+    await s.call("/v1/addresses", post({ email: "a@biz.com" }), s.token);
+    await s.call("/v1/billing/checkout", post({}), s.token);
+    const confirmed = await s.call("/v1/billing/confirm", post({ sessionId: "cs_test_123" }), s.token);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({ ok: true, status: "active", quantity: 3 });
+    expect(await s.store.getSubscription("g-1")).toMatchObject({
+      customer: "cus_confirm_1",
+      subscription: "sub_confirm_1",
+      quantity: 3,
+      status: "active",
+    });
+    expect((await s.store.getCredit("g-1"))?.appliedAt).toBe(NOW);
+    // Once canceled, a returning user reuses their customer and does not receive a second welcome credit.
+    await s.store.putSubscription({
+      userId: "g-1",
+      customer: "cus_confirm_1",
+      subscription: "sub_confirm_1",
+      quantity: 3,
+      status: "canceled",
+    });
+    const retry = await s.call("/v1/billing/checkout", post({}), s.token);
+    expect(await retry.json()).toMatchObject({ ok: true, creditCents: 0, dueTodayCents: 500 });
+    const retryBody = decodeURIComponent(String(s.calls.at(-1)!.init!.body));
+    expect(retryBody).toContain("customer=cus_confirm_1");
+    expect(retryBody).not.toContain("customer_email=");
+    expect(retryBody).toContain("allow_promotion_codes=true");
+  });
+  test("checkout supports fixed credit, disabled credit, and preconfigured coupon ID", async () => {
+    const fixed = await signedIn({ WELCOME_CREDIT_CENTS: "500" });
+    for (const email of ["a@biz.com", "b@biz.com"]) await fixed.call("/v1/addresses", post({ email }), fixed.token);
+    const res = await fixed.call("/v1/billing/checkout", post({}), fixed.token);
+    expect(await res.json()).toMatchObject({ ok: true, creditCents: 500, dueTodayCents: 500 });
+
+    const pre = await signedIn({ STRIPE_CREDIT_COUPON_ID: "cpn_pre" });
+    await pre.call("/v1/addresses", post({ email: "a@biz.com" }), pre.token);
+    await pre.call("/v1/billing/checkout", post({}), pre.token);
+    expect(pre.calls.some((c) => c.url.endsWith("/coupons"))).toBe(false);
+    expect(decodeURIComponent(String(pre.calls.at(-1)!.init!.body))).toContain("discounts[0][coupon]=cpn_pre");
+
+    const none = await signedIn({ WELCOME_CREDIT_CENTS: "0" });
+    await none.call("/v1/addresses", post({ email: "a@biz.com" }), none.token);
+    const resNone = await none.call("/v1/billing/checkout", post({}), none.token);
+    expect(await resNone.json()).toMatchObject({ ok: true, creditCents: 0, dueTodayCents: 500 });
+  });
+  test("a second checkout is refused while active or past_due; the portal handles changes", async () => {
     const s = await withVerifiedDomain();
     expect((await s.call("/v1/billing/portal", post({}), s.token)).status).toBe(404);
+    await s.store.putSubscription({
+      userId: "g-1",
+      customer: "cus_1",
+      subscription: "s",
+      quantity: 1,
+      status: "past_due",
+    });
+    const pastDue = await s.call("/v1/billing/checkout", post({}), s.token);
+    expect(pastDue.status).toBe(409);
+    expect(await pastDue.json()).toMatchObject({ stage: "portal" });
     await s.store.putSubscription({
       userId: "g-1",
       customer: "cus_1",

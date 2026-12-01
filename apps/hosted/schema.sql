@@ -12,4 +12,13 @@ CREATE TABLE IF NOT EXISTS addresses (
 CREATE TABLE IF NOT EXISTS subscriptions (
   user_id TEXT PRIMARY KEY, customer TEXT, subscription TEXT, quantity INTEGER NOT NULL, status TEXT NOT NULL
 );
+-- One-time welcome credit per account so initial checkout is a $0 charge.
+CREATE TABLE IF NOT EXISTS credits (
+  user_id TEXT PRIMARY KEY,
+  amount_cents INTEGER NOT NULL,
+  stripe_customer TEXT,
+  stripe_coupon TEXT,
+  applied_at INTEGER,
+  created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, day TEXT NOT NULL, sends INTEGER NOT NULL, PRIMARY KEY (user_id, day));

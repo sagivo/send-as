@@ -1,18 +1,30 @@
 import { PUBLIC_GOOGLE_CLIENT_ID, PUBLIC_HOSTED_URL } from "astro:env/client";
 import { formatUsd, monthlyCost, pricing } from "../../config/pricing";
 import { toast } from "../toast";
-import { ApiError, createApi, domainOf, recordValue, type Address, type DomainState, type Me } from "./api";
+import {
+  ApiError,
+  createApi,
+  domainOf,
+  formatCents,
+  gmailFilterLink,
+  isFreeWebmail,
+  isPastDue,
+  isSubscribed,
+  recordName,
+  type Address,
+  type DomainState,
+  type Me,
+} from "./api";
 import { h } from "./dom";
-import { clampTarget, STEPS, stepOf, viewFor, type View } from "./flow";
+import { STEPS, stepOf, viewFor, type View } from "./flow";
 import { googleAuthUrl, readRedirect } from "./google";
 
 /**
- * The account app at /app: sign in → how many → set up → pay → install the extension.
+ * The account app at /app: sign in → add addresses & DNS → activate ($0 today with credit) → install.
  * The session token lives in this browser's localStorage (this page loads no analytics or third-party scripts).
  */
 
 const SESSION_KEY = "sendas.session";
-const TARGET_KEY = "sendas.target";
 const OAUTH_KEY = "sendas.oauth";
 
 interface Session {
@@ -28,27 +40,39 @@ const read = <T>(store: Storage, key: string): T | null => {
     return null;
   }
 };
+
 let session = read<Session>(localStorage, SESSION_KEY);
-let target = read<number>(localStorage, TARGET_KEY);
 let me: Me | null = null;
+let readyToActivate = false;
 let awaitingPayment = false;
+let addingInDone = false;
+let editingEmail: string | null = null;
+let confirmingRemove: string | null = null;
 let timers: ReturnType<typeof setInterval>[] = [];
+const domainCache = new Map<string, DomainState>();
 
 const api = createApi(PUBLIC_HOSTED_URL, () => session?.token ?? null);
 const usd = (addresses: number) => formatUsd(monthlyCost(addresses));
 const plural = (n: number) => `${n} address${n === 1 ? "" : "es"}`;
 
-function setTarget(n: number | null) {
-  target = n === null ? null : clampTarget(n);
-  if (target === null) localStorage.removeItem(TARGET_KEY);
-  else localStorage.setItem(TARGET_KEY, JSON.stringify(target));
+function billingNumbers(m: Me, count = m.addresses.length) {
+  const unitCents = m.billing.pricePerAddressCents ?? pricing.pricePerAddress * 100;
+  const monthlyCents = count * unitCents;
+  const creditCents = m.billing.creditCents ?? 0;
+  const appliedCredit = count > 0 ? Math.min(creditCents, monthlyCents) : creditCents;
+  const dueTodayCents = count > 0 ? (m.billing.dueTodayCents ?? Math.max(0, monthlyCents - appliedCredit)) : 0;
+  return { unitCents, monthlyCents, creditCents: appliedCredit, dueTodayCents };
 }
 
 function signOut() {
   session = null;
   me = null;
+  readyToActivate = false;
+  addingInDone = false;
+  editingEmail = null;
+  confirmingRemove = null;
+  domainCache.clear();
   localStorage.removeItem(SESSION_KEY);
-  setTarget(null);
 }
 
 // ---- building blocks ------------------------------------------------------------------------
@@ -57,10 +81,25 @@ function progress(view: View): HTMLElement {
   const current = stepOf(view);
   return h(
     "ol",
-    { class: "mb-8 grid grid-cols-5 gap-2 text-xs sm:text-sm", "aria-label": "Progress" },
+    { class: "mb-8 grid grid-cols-4 gap-2 text-xs sm:text-sm", "aria-label": "Progress" },
     ...STEPS.map((label, i) => {
       const n = i + 1;
       const state = n < current ? "done" : n === current ? "current" : "todo";
+      const canJumpToSetup = n === 2 && view === "pay";
+      const content = canJumpToSetup
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "text-left underline-offset-4 hover:underline",
+              onclick: () => {
+                readyToActivate = false;
+                render();
+              },
+            },
+            label,
+          )
+        : label;
       return h(
         "li",
         {
@@ -68,7 +107,7 @@ function progress(view: View): HTMLElement {
           "aria-current": state === "current" ? "step" : undefined,
         },
         h("span", { class: "sr-only" }, state === "done" ? "Done: " : state === "current" ? "Current: " : ""),
-        label,
+        content,
       );
     }),
   );
@@ -81,11 +120,11 @@ const heading = (eyebrow: string | null, title: string, lead?: string) => [
     { class: "text-3xl font-semibold tracking-tight text-balance outline-none sm:text-4xl", tabindex: "-1" },
     title,
   ),
-  lead ? h("p", { class: "mt-3 text-lg text-muted-foreground text-pretty" }, lead) : null,
+  lead ? h("p", { class: "mt-3 text-base text-muted-foreground text-pretty sm:text-lg" }, lead) : null,
 ];
 
 function card(...children: (Node | null)[]) {
-  return h("div", { class: "card mt-6 p-5 sm:p-8" }, ...children);
+  return h("div", { class: "card mt-6 p-5 sm:p-7" }, ...children);
 }
 
 function button(label: string, onClick: (b: HTMLButtonElement) => Promise<void> | void, cls = "btn btn-primary") {
@@ -109,21 +148,93 @@ function button(label: string, onClick: (b: HTMLButtonElement) => Promise<void> 
   return b;
 }
 
-function statusBadge(a: Pick<Address, "status">) {
-  return a.status === "verified"
-    ? h("span", { class: "badge bg-success-soft text-success" }, "Ready")
-    : h("span", { class: "badge bg-warning-soft text-warning" }, "Waiting for DNS");
+function copyButton(value: string, ariaLabel: string) {
+  const b = h("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": ariaLabel }, "Copy");
+  let resetTimer: ReturnType<typeof setTimeout> | null = null;
+  b.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      b.textContent = "Copied ✓";
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        if (b.isConnected) b.textContent = "Copy";
+      }, 1800);
+    } catch {
+      toast("Couldn't copy automatically — select and copy the text manually.", "error");
+    }
+  });
+  return b;
 }
 
-function addressList(addresses: Address[], removable: boolean) {
+function statusBadge(a: Pick<Address, "status">) {
+  return a.status === "verified"
+    ? h("span", { class: "badge bg-success-soft text-success" }, "✓ Ready")
+    : h("span", { class: "badge bg-warning-soft text-warning" }, "DNS needed");
+}
+
+function addressList(addresses: Address[], editable: boolean) {
   if (!addresses.length) return null;
   return h(
     "ul",
-    { class: "mt-6 divide-y rounded-xl border" },
-    ...addresses.map((a) =>
-      h(
+    { class: "mt-5 divide-y rounded-xl border" },
+    ...addresses.map((a) => {
+      const isEditing = editingEmail === a.email;
+      const isConfirming = confirmingRemove === a.email;
+
+      if (isEditing) {
+        const nameInput = h("input", {
+          class: "input",
+          type: "text",
+          value: a.name,
+          placeholder: "Your name or business",
+          "aria-label": `Display name for ${a.email}`,
+        });
+        const saveName = button(
+          "Save",
+          async () => {
+            await api.addAddress(a.email, nameInput.value.trim());
+            editingEmail = null;
+            toast("Display name updated.");
+            await refresh();
+          },
+          "btn btn-primary btn-sm",
+        );
+        nameInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") saveName.click();
+          if (e.key === "Escape") {
+            editingEmail = null;
+            render();
+          }
+        });
+        queueMicrotask(() => nameInput.focus());
+        return h(
+          "li",
+          { class: "space-y-2.5 px-4 py-3" },
+          h("p", { class: "truncate text-sm font-medium" }, a.email),
+          h(
+            "div",
+            { class: "flex flex-wrap items-center gap-2" },
+            h("div", { class: "min-w-44 flex-1" }, nameInput),
+            saveName,
+            h(
+              "button",
+              {
+                type: "button",
+                class: "btn btn-ghost btn-sm",
+                onclick: () => {
+                  editingEmail = null;
+                  render();
+                },
+              },
+              "Cancel",
+            ),
+          ),
+        );
+      }
+
+      return h(
         "li",
-        { class: "flex flex-wrap items-center gap-3 px-4 py-3" },
+        { class: "flex flex-wrap items-center gap-3 px-4 py-3", "data-address-domain": domainOf(a.email) },
         h(
           "div",
           { class: "min-w-0 flex-1" },
@@ -131,116 +242,225 @@ function addressList(addresses: Address[], removable: boolean) {
           h("p", { class: "text-sm text-muted-foreground" }, a.name || "No display name"),
         ),
         statusBadge(a),
-        removable
-          ? button(
-              "Remove",
-              async () => {
-                if (!confirm(`Remove ${a.email}?`)) return;
-                await api.removeAddress(a.email);
-                if (target && target > 1 && !isPaid()) setTarget(target - 1);
-                await refresh();
-              },
-              "btn btn-ghost btn-sm text-danger",
-            )
+        editable
+          ? isConfirming
+            ? h(
+                "div",
+                { class: "flex items-center gap-1.5" },
+                button(
+                  "Remove",
+                  async () => {
+                    await api.removeAddress(a.email);
+                    confirmingRemove = null;
+                    toast(`Removed ${a.email}.`, "info");
+                    await refresh();
+                  },
+                  "btn btn-danger btn-sm",
+                ),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "btn btn-ghost btn-sm",
+                    onclick: () => {
+                      confirmingRemove = null;
+                      render();
+                    },
+                  },
+                  "Keep",
+                ),
+              )
+            : h(
+                "div",
+                { class: "flex items-center gap-1" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "btn btn-ghost btn-sm",
+                    onclick: () => {
+                      editingEmail = a.email;
+                      confirmingRemove = null;
+                      render();
+                    },
+                  },
+                  "Edit",
+                ),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "btn btn-ghost btn-sm text-danger",
+                    onclick: () => {
+                      confirmingRemove = a.email;
+                      editingEmail = null;
+                      render();
+                    },
+                  },
+                  "Remove",
+                ),
+              )
           : null,
-      ),
-    ),
+      );
+    }),
   );
 }
 
-/** DNS records for one domain, with copy buttons and an automatic re-check. */
-function dnsPanel(domain: string, initial?: DomainState): HTMLElement {
-  const body = h("div", {}, h("p", { class: "skeleton h-6 w-1/2" }));
+/** DNS records for one domain, with Name + Value copy buttons, per-record status, and focus-safe polling. */
+function dnsPanel(domain: string): HTMLElement {
+  const cached = domainCache.get(domain);
+  const body = h("div", {}, h("p", { class: "skeleton mt-4 h-6 w-1/2" }));
   const status = h("p", { class: "hint", "aria-live": "polite" });
   const panel = h(
     "section",
     {
-      class: "mt-6 rounded-xl border border-warning/30 bg-warning-soft/40 p-4 sm:p-5",
+      class: "mt-6 rounded-2xl border border-warning/30 bg-warning-soft/40 p-4 sm:p-5",
       "aria-label": `DNS for ${domain}`,
     },
-    h("h2", { class: "text-lg font-semibold" }, `Prove you own ${domain}`),
+    h("h2", { class: "text-lg font-semibold" }, `Verify ${domain}`),
     h(
       "p",
       { class: "mt-1 text-sm text-muted-foreground" },
-      `Add these records where you manage ${domain} (GoDaddy, Cloudflare, Namecheap, your hosting panel…). It takes about two minutes, and DNS can take a few more to show up.`,
+      `Add these DNS records where you manage ${domain} (Cloudflare, GoDaddy, Namecheap, cPanel…). Takes ~2 minutes; we check automatically.`,
     ),
     body,
     status,
   );
+
   const show = (state: DomainState) => {
+    domainCache.set(domain, state);
     if (state.status === "verified") {
-      toast(`${domain} is verified.`);
+      toast(`${domain} is verified and ready to send!`);
+      // If the user is actively typing in a form input, update in-place so we don't wipe their text.
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement && root.contains(active)) {
+        panel.className = "mt-6 rounded-2xl border border-success/30 bg-success-soft/40 p-4 sm:p-5";
+        body.replaceChildren(
+          h("p", { class: "mt-3 text-sm font-medium text-success" }, `✓ ${domain} is verified and ready to send.`),
+        );
+        status.textContent = "";
+        for (const li of root.querySelectorAll<HTMLElement>(`li[data-address-domain="${CSS.escape(domain)}"]`)) {
+          const badge = li.querySelector(".badge");
+          if (badge) {
+            badge.className = "badge bg-success-soft text-success";
+            badge.textContent = "✓ Ready";
+          }
+        }
+        return;
+      }
       void refresh();
       return;
     }
-    const rows = state.records
-      .filter((r) => r.status !== "verified")
-      .map((r) =>
+
+    const total = state.records.length;
+    const verifiedCount = state.records.filter((r) => r.status === "verified").length;
+    const cards = state.records.map((r) => {
+      const done = r.status === "verified";
+      const name = recordName(r);
+      const val = r.value ?? "";
+      return h(
+        "div",
+        {
+          class: `rounded-xl border p-3.5 text-sm ${done ? "border-success/30 bg-card/70" : "bg-card"}`,
+        },
         h(
-          "tr",
-          { class: "border-t align-top" },
-          h("td", { class: "py-2 pr-3 font-medium" }, r.type ?? ""),
-          h("td", { class: "py-2 pr-3" }, h("code", { class: "break-all" }, r.name ?? "")),
-          h("td", { class: "py-2 pr-3" }, h("code", { class: "break-all" }, recordValue(r))),
+          "div",
+          { class: "flex flex-wrap items-center justify-between gap-2" },
           h(
-            "td",
-            { class: "py-2 text-right" },
-            button(
-              "Copy",
-              async (b) => {
-                await navigator.clipboard.writeText(r.value ?? "");
-                toast("Copied", "info", 1500);
-                b.blur();
-              },
-              "btn btn-secondary btn-sm",
+            "div",
+            { class: "flex items-center gap-2" },
+            h("span", { class: "badge border bg-muted font-mono font-semibold text-foreground" }, r.type ?? "TXT"),
+            r.priority != null
+              ? h("span", { class: "badge border bg-muted text-muted-foreground" }, `Priority ${r.priority}`)
+              : null,
+          ),
+          done
+            ? h("span", { class: "badge bg-success-soft text-success" }, "✓ Verified")
+            : h("span", { class: "badge bg-warning-soft text-warning" }, "Pending"),
+        ),
+        h(
+          "div",
+          { class: "mt-3 grid gap-2.5" },
+          h(
+            "div",
+            { class: "flex items-center justify-between gap-2" },
+            h(
+              "div",
+              { class: "min-w-0 flex-1" },
+              h("span", { class: "block text-xs font-medium text-muted-foreground" }, "Name / Host"),
+              h("code", { class: "mt-0.5 block break-all font-mono text-xs sm:text-sm" }, name),
             ),
+            done ? null : copyButton(name, `Copy DNS name ${name}`),
+          ),
+          h(
+            "div",
+            { class: "flex items-center justify-between gap-2 border-t pt-2.5" },
+            h(
+              "div",
+              { class: "min-w-0 flex-1" },
+              h("span", { class: "block text-xs font-medium text-muted-foreground" }, "Value"),
+              h("code", { class: "mt-0.5 block break-all font-mono text-xs sm:text-sm" }, val),
+            ),
+            done ? null : copyButton(val, `Copy DNS value for ${name}`),
           ),
         ),
       );
+    });
+
     body.replaceChildren(
-      h(
-        "div",
-        { class: "mt-4 overflow-x-auto" },
-        h(
-          "table",
-          { class: "w-full text-left text-sm" },
+      ...(
+        [
+          total > 0 && verifiedCount > 0
+            ? h(
+                "p",
+                { class: "mt-3 text-sm font-medium text-success" },
+                `${verifiedCount} of ${total} records verified so far.`,
+              )
+            : null,
+          h("div", { class: "mt-4 grid gap-3" }, ...cards),
           h(
-            "thead",
-            {},
+            "div",
+            { class: "mt-4 flex flex-wrap items-center gap-3" },
+            button("Check DNS now", () => check(true), "btn btn-primary"),
             h(
-              "tr",
-              { class: "text-muted-foreground" },
-              h("th", { class: "pb-2 font-medium" }, "Type"),
-              h("th", { class: "pb-2 font-medium" }, "Name"),
-              h("th", { class: "pb-2 font-medium" }, "Value"),
-              h("th", {}, h("span", { class: "sr-only" }, "Copy")),
+              "a",
+              {
+                class: "link text-sm",
+                href: "/docs/hosted#adding-the-dns-records",
+                target: "_blank",
+                rel: "noreferrer",
+              },
+              "Where do I add DNS records? ↗",
             ),
           ),
-          h("tbody", {}, ...rows),
-        ),
-      ),
-      h(
-        "div",
-        { class: "mt-4 flex flex-wrap items-center gap-3" },
-        button("I've added them, check now", () => check(true), "btn btn-primary"),
-        h("a", { class: "link text-sm", href: "/docs/hosted#adding-the-dns-records" }, "Where do I add DNS records?"),
-      ),
+        ] as (Node | null)[]
+      ).filter((n): n is Node => !!n),
     );
   };
+
   const check = async (manual = false) => {
     try {
       const state = await api.checkDomain(domain);
       show(state);
       if (state.status !== "verified")
-        status.textContent = `${manual ? "Not visible yet. " : ""}Checked at ${new Date().toLocaleTimeString()}. We keep checking while this page is open.`;
+        status.textContent = `${manual ? "Not visible yet — DNS can take a few minutes. " : ""}Checked at ${new Date().toLocaleTimeString()}. Auto-checking while this page is open.`;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return handleError(error);
-      status.textContent = "Couldn't check just now. We'll try again.";
+      status.textContent = "Couldn't check just now. We'll try again shortly.";
     }
   };
-  if (initial) show(initial);
-  else void check();
-  timers.push(setInterval(() => void check(), 15_000));
+
+  if (cached) {
+    show(cached);
+    status.textContent = "Auto-checking every 15s while this page is open.";
+  } else {
+    void check();
+  }
+  timers.push(
+    setInterval(() => {
+      if (!document.hidden && panel.isConnected) void check();
+    }, 15_000),
+  );
   return panel;
 }
 
@@ -248,9 +468,144 @@ function pendingDomains(addresses: Address[]): string[] {
   return [...new Set(addresses.filter((a) => a.status === "pending").map((a) => domainOf(a.email)))];
 }
 
-const isPaid = () => !!me && viewFor({ signedIn: true, me, target, awaitingPayment: false }) === "done";
+/** Shared add-address form used in Step 2 (setup) and inline in Step 4 (done). */
+function addAddressForm(options: {
+  ctaLabel: string;
+  ctaClass: string;
+  onAdded?: (address: string, domain: DomainState) => Promise<void> | void;
+  onCancel?: () => void;
+}) {
+  const email = h("input", {
+    id: "add-email",
+    class: "input",
+    type: "email",
+    required: true,
+    autocomplete: "off",
+    placeholder: "you@yourbiz.com",
+  });
+  const name = h("input", {
+    id: "add-name",
+    class: "input",
+    type: "text",
+    autocomplete: "name",
+    placeholder: "Your name or business (optional)",
+  });
+  const error = h("p", { class: "mt-2 text-sm text-danger empty:hidden", role: "alert" });
+  email.addEventListener("input", () => {
+    email.removeAttribute("aria-invalid");
+    error.textContent = "";
+  });
+
+  const submit = async () => {
+    error.textContent = "";
+    const address = email.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(address)) {
+      email.setAttribute("aria-invalid", "true");
+      error.textContent = "Enter the address you want to send from, like you@yourbiz.com.";
+      return email.focus();
+    }
+    if (isFreeWebmail(address)) {
+      email.setAttribute("aria-invalid", "true");
+      error.textContent = `Enter your custom domain address (like you@yourbiz.com), not ${domainOf(address)} — you can't add DNS records to a free webmail domain.`;
+      return email.focus();
+    }
+    try {
+      const { domain } = await api.addAddress(address, name.value.trim());
+      domainCache.set(domain.domain, domain);
+      toast(
+        domain.status === "verified"
+          ? `${address} is ready to send.`
+          : `${address} added. Add the DNS records below to verify ${domain.domain}.`,
+      );
+      if (options.onAdded) await options.onAdded(address, domain);
+      else await refresh();
+    } catch (e) {
+      if (e instanceof ApiError && e.status !== 401) error.textContent = e.message;
+      else throw e;
+    }
+  };
+
+  const addBtn = button(options.ctaLabel, submit, options.ctaClass);
+  email.addEventListener("keydown", (e) => e.key === "Enter" && addBtn.click());
+  name.addEventListener("keydown", (e) => e.key === "Enter" && addBtn.click());
+
+  return h(
+    "div",
+    { class: "space-y-4" },
+    h(
+      "div",
+      { class: "grid gap-4 sm:grid-cols-2" },
+      h("div", {}, h("label", { class: "label", for: "add-email" }, "Send-as address"), email),
+      h("div", {}, h("label", { class: "label", for: "add-name" }, "Display name"), name),
+    ),
+    h(
+      "p",
+      { class: "hint !mt-1" },
+      "Shown to recipients as “Name <you@yourbiz.com>”. Replies keep coming to your usual inbox.",
+    ),
+    error,
+    h(
+      "div",
+      { class: "flex flex-wrap items-center gap-3 pt-1" },
+      addBtn,
+      options.onCancel
+        ? h("button", { type: "button", class: "btn btn-ghost", onclick: options.onCancel }, "Cancel")
+        : null,
+    ),
+  );
+}
+
+/** Transparent pricing + welcome credit breakdown box. */
+function orderSummary(m: Me): HTMLElement {
+  const count = m.addresses.length;
+  const { monthlyCents, creditCents, dueTodayCents } = billingNumbers(m, count);
+  return h(
+    "div",
+    { class: "mt-6 rounded-xl border bg-muted/40 p-4 text-sm" },
+    h(
+      "div",
+      { class: "flex items-center justify-between gap-2" },
+      h("span", { class: "text-muted-foreground" }, `${plural(count)} × ${formatUsd(pricing.pricePerAddress)}/month`),
+      h("span", { class: "font-medium tabular-nums" }, `${formatCents(monthlyCents)}/mo`),
+    ),
+    creditCents > 0
+      ? h(
+          "div",
+          { class: "mt-2 flex items-center justify-between gap-2 text-success" },
+          h("span", { class: "font-medium" }, "Welcome credit (first month)"),
+          h("span", { class: "font-semibold tabular-nums" }, `−${formatCents(creditCents)}`),
+        )
+      : null,
+    h(
+      "div",
+      { class: "mt-3 flex items-baseline justify-between gap-2 border-t pt-3" },
+      h("span", { class: "font-semibold text-foreground" }, "Due today"),
+      h("span", { class: "text-xl font-bold tabular-nums text-foreground" }, formatCents(dueTodayCents)),
+    ),
+    h(
+      "p",
+      { class: "mt-1.5 text-xs text-muted-foreground" },
+      dueTodayCents === 0
+        ? `No charge today — your first month is covered by your welcome credit. Renews at ${formatCents(monthlyCents)}/month afterwards; cancel any time.`
+        : `Billed monthly at ${formatCents(monthlyCents)}/month. Cancel any time.`,
+    ),
+  );
+}
 
 // ---- views ----------------------------------------------------------------------------------
+
+function signingInView(): (Node | null)[] {
+  return [
+    ...heading("Signing in", "Connecting your Google account…", "Just a moment while we verify your sign-in."),
+    card(
+      h(
+        "div",
+        { class: "flex justify-center py-4 text-3xl text-brand" },
+        h("span", { class: "spinner", "aria-hidden": "true" }),
+      ),
+    ),
+  ];
+}
 
 function signInView(): (Node | null)[] {
   const start = () => {
@@ -265,182 +620,126 @@ function signInView(): (Node | null)[] {
     ...heading(
       "Get started",
       "Send from your own address in Gmail",
-      "Sign in, choose your addresses, verify your domain and pay. Then install the extension and you're sending. About five minutes.",
+      "Sign in with Google, add your custom domain addresses, activate with your welcome credit ($0 today), and install the extension.",
     ),
     card(
+      h(
+        "div",
+        { class: "mb-5 flex flex-wrap gap-2" },
+        h("span", { class: "badge bg-success-soft text-success" }, "First month credited · $0 today"),
+        h("span", { class: "badge border bg-muted text-muted-foreground" }, "$5/address/mo after · Cancel any time"),
+      ),
       button("Continue with Google", start, "btn btn-primary btn-lg w-full"),
       h(
         "p",
         { class: "hint text-center" },
-        "Google only tells us which account you are. We never see your inbox and can't read, send or change anything in Gmail.",
+        "Identity only — Google only tells us which account you are. We never see your inbox and can't read, send or change anything in Gmail.",
       ),
     ),
     h(
       "p",
-      { class: "mt-6 text-center text-muted-foreground" },
+      { class: "mt-6 text-center text-sm text-muted-foreground" },
       "Rather run everything yourself, free and with no account? ",
       h("a", { class: "link", href: "/docs/manual" }, "Manual setup"),
     ),
   ];
 }
 
-function countView(): (Node | null)[] {
-  let n = target ?? 1;
-  const value = h("output", { class: "block text-6xl font-bold tabular-nums", "aria-live": "polite" }, String(n));
-  const total = h("p", { class: "mt-2 text-center text-lg" });
-  const sync = () => {
-    value.textContent = String(n);
-    total.replaceChildren(h("strong", {}, `${usd(n)} per month`), ` for ${plural(n)}`);
-  };
-  const step = (delta: number) => () => {
-    n = clampTarget(n + delta);
-    sync();
-  };
-  sync();
-  return [
-    ...heading(
-      null,
-      "How many addresses do you want to send from?",
-      `Each one is ${formatUsd(pricing.pricePerAddress)} a month. For example you@yourbiz.com and sales@yourbiz.com are two. You can change this later.`,
-    ),
-    card(
-      h(
-        "div",
-        { class: "flex items-center justify-center gap-8" },
-        h(
-          "button",
-          {
-            type: "button",
-            class: "btn btn-secondary btn-icon text-2xl",
-            "aria-label": "One fewer",
-            onclick: step(-1),
-          },
-          "−",
-        ),
-        h(
-          "div",
-          { class: "min-w-24 text-center" },
-          value,
-          h("span", { class: "text-sm text-muted-foreground" }, "addresses"),
-        ),
-        h(
-          "button",
-          { type: "button", class: "btn btn-secondary btn-icon text-2xl", "aria-label": "One more", onclick: step(1) },
-          "+",
-        ),
-      ),
-      total,
-      h(
-        "div",
-        { class: "mt-6" },
-        button(
-          "Continue",
-          () => {
-            setTarget(n);
-            render();
-          },
-          "btn btn-primary btn-lg w-full",
-        ),
-      ),
-      h("p", { class: "hint text-center" }, "You set them up next, and pay only after that."),
-    ),
-  ];
-}
-
 function setupView(m: Me): (Node | null)[] {
-  const index = m.addresses.length + 1;
-  const goal = target ?? index;
-  const email = h("input", {
-    id: "email",
-    class: "input",
-    type: "email",
-    required: true,
-    autocomplete: "off",
-    placeholder: "you@yourbiz.com",
-  });
-  const name = h("input", {
-    id: "name",
-    class: "input",
-    type: "text",
-    autocomplete: "name",
-    placeholder: "Your name or business",
-  });
-  const error = h("p", { class: "mt-3 text-sm text-danger", role: "alert" });
-  const submit = async () => {
-    error.textContent = "";
-    const address = email.value.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(address)) {
-      email.setAttribute("aria-invalid", "true");
-      error.textContent = "Enter the address you want to send from, like you@yourbiz.com.";
-      return email.focus();
-    }
-    try {
-      const { domain } = await api.addAddress(address, name.value.trim());
-      toast(
-        domain.status === "verified"
-          ? `${address} is ready.`
-          : `${address} added. Verify ${domain.domain} below or later.`,
-      );
-      await refresh();
-    } catch (e) {
-      if (e instanceof ApiError && e.status !== 401) error.textContent = e.message;
-      else throw e;
-    }
-  };
-  const add = button("Add address", submit, "btn btn-primary btn-lg w-full");
-  email.addEventListener("keydown", (e) => e.key === "Enter" && add.click());
-  name.addEventListener("keydown", (e) => e.key === "Enter" && add.click());
+  const count = m.addresses.length;
+  const { creditCents, dueTodayCents } = billingNumbers(m, Math.max(1, count));
+  const pending = pendingDomains(m.addresses);
+
   return [
     ...heading(
-      `Address ${index} of ${goal}`,
-      "Which address do you want to send from?",
-      "Mail will arrive from this address. Replies keep coming to your usual inbox.",
+      "Step 2 of 4",
+      count ? "Your send-as addresses" : "Which address do you want to send from?",
+      count
+        ? "Add as many addresses as you need, or continue to activate your account."
+        : `Enter your custom domain email (like you@yourbiz.com). ${formatUsd(pricing.pricePerAddress)}/address/month${creditCents > 0 ? " — your first month is credited ($0 today)." : "."}`,
     ),
     card(
-      h("label", { class: "label", for: "email" }, "Email address"),
-      email,
-      h("label", { class: "label mt-5", for: "name" }, "Name people see"),
-      name,
-      h("p", { class: "hint" }, "Shown as “Name <you@yourbiz.com>”. Leave it blank to show only the address."),
-      error,
-      h("div", { class: "mt-6" }, add),
+      addAddressForm({
+        ctaLabel: count ? "Add another address" : "Add address",
+        ctaClass: count ? "btn btn-secondary w-full sm:w-auto" : "btn btn-primary btn-lg w-full",
+      }),
       addressList(m.addresses, true),
-      ...pendingDomains(m.addresses).map((d) => dnsPanel(d)),
-      h(
-        "div",
-        { class: "mt-6 flex flex-wrap gap-3 text-sm" },
-        h("button", { type: "button", class: "link", onclick: () => (setTarget(null), render()) }, "Change how many"),
-        m.addresses.length
-          ? h(
-              "button",
-              { type: "button", class: "link", onclick: () => (setTarget(m.addresses.length), render()) },
-              `Skip the rest and pay for ${plural(m.addresses.length)}`,
-            )
-          : null,
-      ),
+      count
+        ? h(
+            "div",
+            {},
+            orderSummary(m),
+            h(
+              "div",
+              { class: "mt-4" },
+              button(
+                dueTodayCents === 0 ? "Continue — $0 due today" : `Continue — ${formatCents(dueTodayCents)} today`,
+                () => {
+                  readyToActivate = true;
+                  render();
+                },
+                "btn btn-primary btn-lg w-full",
+              ),
+            ),
+          )
+        : null,
     ),
+    ...pending.map((d) => dnsPanel(d)),
   ];
 }
 
 function payView(m: Me): (Node | null)[] {
   const count = m.addresses.length;
   const pending = pendingDomains(m.addresses);
+  const { dueTodayCents } = billingNumbers(m, count);
+
+  if (isPastDue(m)) {
+    return [
+      ...heading(
+        "Billing attention needed",
+        "Update your payment method",
+        "Your subscription has an unpaid invoice. Update your card in the billing portal to resume sending.",
+      ),
+      card(
+        h("p", { class: "alert alert-danger" }, "Sending is paused until your latest invoice is paid."),
+        addressList(m.addresses, false),
+        h(
+          "div",
+          { class: "mt-6" },
+          button(
+            "Update payment method",
+            async () => {
+              const { url } = await api.portal();
+              location.assign(url);
+            },
+            "btn btn-primary btn-lg w-full",
+          ),
+        ),
+      ),
+    ];
+  }
+
   return [
-    ...heading(null, "Review and pay", `${plural(count)} · ${usd(count)} per month. Cancel any time.`),
+    ...heading(
+      "Step 3 of 4",
+      dueTodayCents === 0 ? "Activate your account ($0 today)" : "Review and pay",
+      `${plural(count)} · ${usd(count)} per month after your first month. Cancel any time.`,
+    ),
     card(
       addressList(m.addresses, true),
+      orderSummary(m),
       pending.length
         ? h(
             "p",
-            { class: "alert alert-warning mt-6" },
-            `Still waiting for DNS on ${pending.join(", ")}. You can pay now and finish it afterwards; those addresses start sending as soon as they're verified.`,
+            { class: "alert alert-warning mt-5" },
+            `DNS is still pending for ${pending.join(", ")}. You can activate now and finish DNS right after — addresses start sending as soon as they verify.`,
           )
         : null,
       h(
         "div",
         { class: "mt-6 grid gap-3" },
         button(
-          `Pay ${usd(count)} per month`,
+          dueTodayCents === 0 ? "Activate plan — $0 today" : `Pay ${formatCents(dueTodayCents)} today`,
           async () => {
             const { url } = await api.checkout();
             location.assign(url);
@@ -449,11 +748,24 @@ function payView(m: Me): (Node | null)[] {
         ),
         h(
           "button",
-          { type: "button", class: "btn btn-secondary w-full", onclick: () => (setTarget(count + 1), render()) },
+          {
+            type: "button",
+            class: "btn btn-secondary w-full",
+            onclick: () => {
+              readyToActivate = false;
+              render();
+            },
+          },
           "Add another address",
         ),
       ),
-      h("p", { class: "hint text-center" }, "Secure payment by Stripe. You come straight back here afterwards."),
+      h(
+        "p",
+        { class: "hint text-center" },
+        dueTodayCents === 0
+          ? "Confirmed via Stripe at $0 today. You come straight back here afterwards."
+          : "Secure payment by Stripe. You come straight back here afterwards.",
+      ),
     ),
     ...pending.map((d) => dnsPanel(d)),
   ];
@@ -461,30 +773,97 @@ function payView(m: Me): (Node | null)[] {
 
 function confirmingView(): (Node | null)[] {
   return [
-    ...heading(null, "Confirming your payment…", "This usually takes a few seconds."),
+    ...heading(
+      "Step 3 of 4",
+      "Activating your account…",
+      "Confirming your checkout with Stripe — usually takes a second.",
+    ),
     card(
       h(
         "div",
-        { class: "flex justify-center text-3xl text-brand" },
+        { class: "flex justify-center py-4 text-3xl text-brand" },
         h("span", { class: "spinner", "aria-hidden": "true" }),
       ),
     ),
   ];
 }
 
+function gmailFilterHelper(addresses: Address[]): HTMLElement | null {
+  if (!addresses.length) return null;
+  return h(
+    "details",
+    { class: "mt-5 rounded-xl border bg-muted/30 px-4 py-3 text-sm" },
+    h("summary", { class: "cursor-pointer font-medium" }, "Keep sent copies out of your Gmail inbox (optional, 30s)"),
+    h(
+      "p",
+      { class: "mt-2 text-muted-foreground" },
+      "Send As BCCs a copy of each email to your Gmail so it stays in the thread. Create a one-time filter to auto-label and archive it:",
+    ),
+    h(
+      "ul",
+      { class: "mt-3 space-y-2" },
+      ...addresses.map((a) =>
+        h(
+          "li",
+          { class: "flex flex-wrap items-center justify-between gap-2" },
+          h("code", { class: "text-xs sm:text-sm" }, a.email),
+          h(
+            "a",
+            {
+              class: "btn btn-secondary btn-sm",
+              href: gmailFilterLink(a.email),
+              target: "_blank",
+              rel: "noreferrer",
+            },
+            "Create Gmail filter ↗",
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 function doneView(m: Me): (Node | null)[] {
   const free = m.billing.quantity - m.addresses.length;
+  const overLimit = m.addresses.length - m.billing.quantity;
   const pending = pendingDomains(m.addresses);
+  const readyCount = m.addresses.filter((a) => a.status === "verified").length;
+
   return [
     ...heading(
-      "Last step",
-      "Install the extension",
-      "It adds a “From” picker to Gmail's compose window. Everything else is managed here.",
+      "You're all set",
+      readyCount ? "Install the extension and send" : "Finish DNS, then install the extension",
+      "The extension adds a “From” picker to Gmail's compose window. Everything else stays managed here.",
     ),
+    overLimit > 0
+      ? h(
+          "div",
+          {
+            class: "alert alert-danger mt-6 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+            role: "alert",
+          },
+          h(
+            "p",
+            {},
+            `Your plan covers ${plural(m.billing.quantity)}, but ${plural(m.addresses.length)} are set up. Remove ${plural(overLimit)} or increase your plan to keep sending.`,
+          ),
+          button(
+            "Increase plan",
+            async () => {
+              const { url } = await api.portal();
+              location.assign(url);
+            },
+            "btn btn-danger btn-sm shrink-0",
+          ),
+        )
+      : null,
+    // Surface pending DNS panels first so users immediately see what's needed before sending.
+    ...pending.map((d) => dnsPanel(d)),
     card(
+      h("h2", { class: "text-xl font-semibold" }, "Connect Gmail"),
       h(
         "ol",
-        { class: "grid list-decimal gap-3 pl-5 text-pretty" },
+        { class: "mt-4 grid list-decimal gap-3 pl-5 text-pretty" },
         h("li", {}, h("a", { class: "link", href: "/install" }, "Install Send As"), " for Chrome or Firefox."),
         h(
           "li",
@@ -497,39 +876,108 @@ function doneView(m: Me): (Node | null)[] {
       ),
       h(
         "div",
-        { class: "mt-6" },
-        h("a", { class: "btn btn-primary btn-lg w-full", href: "/install" }, "Get the extension"),
+        { class: "mt-6 flex flex-wrap gap-3" },
+        h("a", { class: "btn btn-primary btn-lg flex-1", href: "/install" }, "Get the extension"),
+        h(
+          "a",
+          {
+            class: "btn btn-secondary btn-lg",
+            href: "https://mail.google.com/",
+            target: "_blank",
+            rel: "noreferrer",
+          },
+          "Open Gmail ↗",
+        ),
       ),
+      gmailFilterHelper(m.addresses),
     ),
     card(
-      h("h2", { class: "text-xl font-semibold" }, "Your addresses"),
+      h(
+        "div",
+        { class: "flex flex-wrap items-center justify-between gap-2" },
+        h("h2", { class: "text-xl font-semibold" }, "Your addresses"),
+        h("span", { class: "text-sm text-muted-foreground" }, `${m.addresses.length} of ${m.billing.quantity} used`),
+      ),
       addressList(m.addresses, true),
-      free > 0
+      addingInDone && free > 0
         ? h(
-            "p",
-            { class: "mt-4 text-sm" },
-            `Your plan has room for ${plural(free)} more. `,
-            h(
-              "button",
-              { type: "button", class: "link", onclick: () => (setTarget(m.addresses.length + 1), renderAdd(m)) },
-              "Add one",
-            ),
+            "div",
+            { class: "mt-5 border-t pt-5" },
+            addAddressForm({
+              ctaLabel: "Add address",
+              ctaClass: "btn btn-primary",
+              onAdded: async () => {
+                addingInDone = false;
+                await refresh();
+              },
+              onCancel: () => {
+                addingInDone = false;
+                render();
+              },
+            }),
           )
-        : null,
+        : free > 0
+          ? h(
+              "div",
+              { class: "mt-4 flex flex-wrap items-center justify-between gap-2 text-sm" },
+              h("span", { class: "text-muted-foreground" }, `Your plan has room for ${plural(free)} more.`),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "btn btn-secondary btn-sm",
+                  onclick: () => {
+                    addingInDone = true;
+                    render();
+                  },
+                },
+                "Add address",
+              ),
+            )
+          : overLimit <= 0
+            ? h(
+                "div",
+                { class: "mt-4 flex flex-wrap items-center justify-between gap-2 text-sm" },
+                h(
+                  "span",
+                  { class: "text-muted-foreground" },
+                  "Need another address? Increase your plan quantity first.",
+                ),
+                button(
+                  "Add more slots",
+                  async () => {
+                    const { url } = await api.portal();
+                    location.assign(url);
+                  },
+                  "btn btn-secondary btn-sm",
+                ),
+              )
+            : null,
     ),
-    ...pending.map((d) => dnsPanel(d)),
     card(
-      h("h2", { class: "text-xl font-semibold" }, "Your plan"),
+      h(
+        "div",
+        { class: "flex flex-wrap items-center justify-between gap-2" },
+        h("h2", { class: "text-xl font-semibold" }, "Your plan"),
+        h(
+          "span",
+          { class: "badge bg-success-soft text-success" },
+          m.billing.status === "trialing" ? "Trialing" : "Active",
+        ),
+      ),
       h(
         "p",
         { class: "mt-2 text-muted-foreground" },
         `${plural(m.billing.quantity)} · ${usd(m.billing.quantity)} per month · ${m.email}`,
       ),
+      m.billing.creditApplied
+        ? h("p", { class: "mt-1 text-sm text-success" }, "✓ Welcome credit applied to your first month.")
+        : null,
       h(
         "div",
         { class: "mt-4 flex flex-wrap gap-3" },
         button(
-          "Change plan or billing",
+          "Manage billing & plan",
           async () => {
             const { url } = await api.portal();
             location.assign(url);
@@ -542,11 +990,6 @@ function doneView(m: Me): (Node | null)[] {
   ];
 }
 
-/** Paid accounts with spare room: the same friendly add form, then back to the overview. */
-function renderAdd(m: Me) {
-  mount("done", setupView({ ...m, billing: { ...m.billing } }));
-}
-
 // ---- routing ----------------------------------------------------------------------------------
 
 function mount(view: View, nodes: (Node | null)[]) {
@@ -557,7 +1000,7 @@ function mount(view: View, nodes: (Node | null)[]) {
         "div",
         { class: "mb-6 flex items-center justify-between gap-3 text-sm text-muted-foreground" },
         h("span", { class: "truncate" }, `Signed in as ${session.email}`),
-        h("button", { type: "button", class: "link", onclick: () => (signOut(), render()) }, "Sign out"),
+        h("button", { type: "button", class: "link shrink-0", onclick: () => (signOut(), render()) }, "Sign out"),
       )
     : null;
   root.replaceChildren(...[header, progress(view), ...nodes].filter((n): n is Node => !!n));
@@ -565,19 +1008,17 @@ function mount(view: View, nodes: (Node | null)[]) {
 }
 
 function render() {
-  const view = viewFor({ signedIn: !!session, me, target, awaitingPayment });
+  const view = viewFor({ signedIn: !!session, me, readyToActivate, awaitingPayment });
   const nodes =
     view === "signin"
       ? signInView()
-      : view === "count"
-        ? countView()
-        : view === "setup"
-          ? setupView(me!)
-          : view === "pay"
-            ? payView(me!)
-            : view === "confirming"
-              ? confirmingView()
-              : doneView(me!);
+      : view === "setup"
+        ? setupView(me!)
+        : view === "pay"
+          ? payView(me!)
+          : view === "confirming"
+            ? confirmingView()
+            : doneView(me!);
   mount(view, nodes);
 }
 
@@ -590,7 +1031,7 @@ function handleError(error: unknown) {
   toast(error instanceof Error ? error.message : "Something went wrong. Try again.", "error");
 }
 
-async function refresh() {
+async function refresh(options: { initial?: boolean } = {}) {
   if (!session) return render();
   try {
     me = await api.me();
@@ -603,29 +1044,40 @@ async function refresh() {
         { class: "alert alert-danger", role: "alert" },
         error instanceof Error ? error.message : "Couldn't load your account.",
       ),
-      h("div", { class: "mt-4" }, button("Try again", refresh, "btn btn-secondary")),
+      h(
+        "div",
+        { class: "mt-4" },
+        button("Try again", () => refresh(options), "btn btn-secondary"),
+      ),
     );
     return;
   }
-  // A paid plan with room left and an open "add" goal stays on the add form until it's used.
-  if (isPaid() && target !== null && me.addresses.length < target && me.addresses.length < me.billing.quantity)
-    return renderAdd(me);
+  // Returning user who already has addresses set up (or a past-due plan) resumes on the Activate / Billing step.
+  if (options.initial && !isSubscribed(me) && (me.addresses.length > 0 || isPastDue(me))) {
+    readyToActivate = true;
+  }
   render();
 }
 
-/** Back from Stripe: the webhook can take a moment, so poll until the plan shows up. */
-async function confirmPayment() {
+/** Back from Stripe: confirm the Checkout Session immediately; fall back to polling if needed. */
+async function confirmPayment(sessionId: string | null) {
   awaitingPayment = true;
   render();
-  for (let i = 0; i < 20; i++) {
+  if (sessionId) {
+    try {
+      await api.confirmCheckout(sessionId);
+    } catch {
+      // Fall back to polling /v1/me in case the webhook finishes just after.
+    }
+  }
+  for (let i = 0; i < 15; i++) {
     me = await api.me().catch(() => me);
-    if (isPaid()) break;
-    await new Promise((r) => setTimeout(r, 2000));
+    if (me && isSubscribed(me)) break;
+    await new Promise((r) => setTimeout(r, 1500));
   }
   awaitingPayment = false;
-  setTarget(null);
-  if (isPaid()) toast("Payment received. Thank you!");
-  else toast("We haven't got the payment confirmation yet. Refresh this page in a minute.", "info", 8000);
+  if (me && isSubscribed(me)) toast("Your account is active! Welcome to Send As.");
+  else toast("We haven't got the confirmation from Stripe yet. Refresh this page in a moment.", "info", 8000);
   render();
 }
 
@@ -638,6 +1090,7 @@ async function start() {
     sessionStorage.removeItem(OAUTH_KEY);
     if ("error" in redirect) toast(redirect.error, "error");
     else {
+      mount("signin", signingInView());
       try {
         session = await api.signIn(redirect.idToken, oauth!.nonce);
         localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -647,8 +1100,9 @@ async function start() {
     }
   }
   const checkout = url.searchParams.get("checkout");
+  const sessionId = url.searchParams.get("session_id");
   const installed = url.searchParams.has("installed"); // opened by the extension right after it was installed
-  if (checkout || installed) history.replaceState(null, "", url.pathname);
+  if (checkout || sessionId || installed) history.replaceState(null, "", url.pathname);
   if (installed)
     toast(
       session
@@ -657,9 +1111,12 @@ async function start() {
       "info",
       8000,
     );
-  if (checkout === "cancel") toast("No payment was made. You can pay whenever you're ready.", "info");
-  if (checkout === "success" && session) return confirmPayment();
-  await refresh();
+  if (checkout === "cancel") {
+    readyToActivate = true;
+    toast("No charge was made. You can activate whenever you're ready.", "info");
+  }
+  if (checkout === "success" && session) return confirmPayment(sessionId);
+  await refresh({ initial: true });
 }
 
 void start();
