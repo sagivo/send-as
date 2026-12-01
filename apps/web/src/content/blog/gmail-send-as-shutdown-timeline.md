@@ -37,7 +37,7 @@ Send from your provider's own site or app, use a desktop mail client with IMAP/S
 
 ## If you want to keep Gmail's interface
 
-That leaves one gap: replying as `you@yourbiz.com` while reading in a free Gmail. You can [move to Workspace](/gmail-send-as-removed-2027), live with two inboxes, or use a free, open-source extension like [SendAs Bridge](/blog/introducing-sendas-bridge) that adds a From picker in Gmail and sends through your own email provider.
+That leaves one gap: replying as `you@yourbiz.com` while reading in a free Gmail. You can [move to Workspace](/gmail-send-as-removed-2027), live with two inboxes, or use a free, open-source extension like [Send As](/blog/introducing-send-as) that adds a From picker in Gmail and sends through your own email provider.
 
 ## Do this before January
 

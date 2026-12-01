@@ -112,7 +112,7 @@ export function createCompose(root: HTMLElement): ComposeHandle {
         };
       if (first(root, SELECTORS.attachments))
         problems.push(
-          "This message has Gmail attachments, which can't be read. Remove them and use “Attach files” in the SendAs Bridge bar, or send with Gmail instead.",
+          "This message has Gmail attachments, which can't be read. Remove them and use “Attach files” in the Send As bar, or send with Gmail instead.",
         );
       if (first(editor, SELECTORS.inlineImages))
         problems.push(
@@ -120,7 +120,7 @@ export function createCompose(root: HTMLElement): ComposeHandle {
         );
 
       const clone = editor.cloneNode(true) as HTMLElement;
-      for (const own of clone.querySelectorAll("[data-sendas-bridge]")) own.remove();
+      for (const own of clone.querySelectorAll("[data-send-as]")) own.remove();
       let subject = subjectEl()?.value.trim() ?? "";
       if (!subject) {
         const thread = first(root.ownerDocument, SELECTORS.threadSubject)?.textContent?.trim();

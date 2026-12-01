@@ -1,5 +1,5 @@
 /**
- * SendAs Bridge relay.
+ * Send As relay.
  *
  * A stateless Worker that you deploy to YOUR OWN Cloudflare account. The browser
  * extension sends it a finished RFC 5322 message; the relay opens an SMTP
@@ -125,7 +125,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
   // Public, information-free health check (confirms the deploy worked).
   if (url.pathname === "/" && request.method === "GET") {
-    return reply({ name: "sendas-bridge-relay", version: VERSION, ok: true }, 200, origin);
+    return reply({ name: "send-as-relay", version: VERSION, ok: true }, 200, origin);
   }
   if (!url.pathname.startsWith("/v1/")) return reply({ ok: false, message: "Not found" }, 404, origin);
 

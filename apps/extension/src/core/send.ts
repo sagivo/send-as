@@ -57,7 +57,7 @@ export async function sendDraft(deps: SendDeps, senderId: string, draft: Draft):
     return {
       ok: false,
       code: "invalid",
-      message: "No licence covers this address. Add a licence in SendAs Bridge settings, or send with Gmail instead.",
+      message: "No licence covers this address. Add a licence in Send As settings, or send with Gmail instead.",
       retryable: false,
     };
   }

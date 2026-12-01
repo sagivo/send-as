@@ -1,14 +1,14 @@
-# SendAs Bridge
+# Send As
 
 > Keep sending from `you@yourbiz.com` in Gmail after Google removes "Send mail as" (January 2027). Open source (MIT). **Nothing goes through us.**
 
-In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't host, plus Gmail's POP fetching and Gmailify ([Google's notice](https://support.google.com/mail/answer/17101213?hl=en)). Forwarding into Gmail keeps working, so reading is fine. SendAs Bridge brings back the sending half:
+In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't host, plus Gmail's POP fetching and Gmailify ([Google's notice](https://support.google.com/mail/answer/17101213?hl=en)). Forwarding into Gmail keeps working, so reading is fine. Send As brings back the sending half:
 
 - a **browser extension** (Chrome MV3 + Firefox) that adds a **From** picker to Gmail's compose window,
 - which sends straight from your browser to **your own provider** (an HTTPS email API such as Resend, Postmark, SendGrid or Mailgun), or through a tiny **relay Worker you deploy to your own Cloudflare account** for SMTP-only hosts (cPanel, GoDaddy…),
 - and keeps a copy in Gmail (BCC + a one-time filter, or IMAP into Sent through your own relay).
 
-There is no SendAs Bridge server, no account and no Google sign-in or Gmail API (so no OAuth scopes and no security assessment). Your credentials are either encrypted in the extension with a passphrase you choose, or live as secrets in your own Cloudflare account.
+There is no Send As server, no account and no Google sign-in or Gmail API (so no OAuth scopes and no security assessment). Your credentials are either encrypted in the extension with a passphrase you choose, or live as secrets in your own Cloudflare account.
 
 | Part                               | What it is                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
@@ -42,7 +42,7 @@ The settings page opens on first install: create a passphrase, add an address (i
 3. **Gmail copy:** the default adds your Gmail as an envelope-only BCC; create the one-time filter the extension shows you. Optional: IMAP APPEND via your relay with a Gmail app password.
 4. **Write in Gmail.** Choose the address in **From**. Replies preselect the address the conversation was sent to. "Send with Gmail instead" is always one click away.
 
-Attachments: use the **Attach files** button in the SendAs Bridge bar (about 14 MB total). Files added with Gmail's own paperclip, and pasted images, can't be read, so the extension refuses and offers "Send with Gmail instead". Replies read the original's Message-ID from Gmail's "Show original" to stay threaded (and warn if they can't). Not supported: Gmail mobile apps, scheduled send, undo send, Outlook.com/Hotmail (needs Microsoft OAuth).
+Attachments: use the **Attach files** button in the Send As bar (about 14 MB total). Files added with Gmail's own paperclip, and pasted images, can't be read, so the extension refuses and offers "Send with Gmail instead". Replies read the original's Message-ID from Gmail's "Show original" to stay threaded (and warn if they can't). Not supported: Gmail mobile apps, scheduled send, undo send, Outlook.com/Hotmail (needs Microsoft OAuth).
 
 ## Pricing and billing
 

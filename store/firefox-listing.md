@@ -1,7 +1,7 @@
 # Firefox Add-ons (AMO) listing
 
-**Name:** SendAs Bridge
-**Add-on id:** `sendas-bridge@sagivo.github.io` (permanent once published)
+**Name:** Send As
+**Add-on id:** `send-as@getsendas.com` (permanent once published)
 **Categories:** Email & Communication (primary), Privacy & Security
 **License:** MIT
 **Minimum Firefox:** 128 (Manifest V3 event page, optional host permissions)
@@ -24,7 +24,7 @@ $5 per send-as address per month, unlimited addresses. **Billing is not live**; 
 
 ## Notes to reviewers
 
-**Source code:** the uploaded `sendas-bridge-source-<version>.zip` contains `extension/` with all sources. The shipped code is bundled (not minified) by `bun build`. To reproduce:
+**Source code:** the uploaded `send-as-source-<version>.zip` contains `extension/` with all sources. The shipped code is bundled (not minified) by `bun build`. To reproduce:
 
 ```sh
 # Requires Bun >= 1.4 (https://bun.sh)

@@ -1,6 +1,6 @@
 ---
-title: "Introducing SendAs Bridge: keep sending as you@yourbiz.com from Gmail"
-description: "Google ends Gmail's “Send mail as” for non-Google addresses in January 2027. SendAs Bridge puts a From picker back in Gmail and sends through your own SMTP server."
+title: "Introducing Send As: keep sending as you@yourbiz.com from Gmail"
+description: "Google ends Gmail's “Send mail as” for non-Google addresses in January 2027. Send As puts a From picker back in Gmail and sends through your own SMTP server."
 pubDate: 2026-12-01
 tags: ["Announcements", "Product"]
 ---
@@ -11,7 +11,7 @@ In January 2027 [Google is removing](https://support.google.com/mail/answer/1710
 
 ## What we built
 
-**SendAs Bridge** puts the missing half back, and it's built so that we are never in the path.
+**Send As** puts the missing half back, and it's built so that we are never in the path.
 
 1. **A browser extension** (Chrome and Firefox) adds a **From** picker to Gmail's compose, reply and forward windows. It preselects the address a conversation was originally sent to.
 2. **The extension sends the message itself.** Either directly to your email provider's HTTPS API with your own key (Resend, Postmark, SendGrid, Mailgun), or, for SMTP-only hosts like cPanel and GoDaddy, through a tiny relay Worker that you deploy to **your own Cloudflare account** with one button.
@@ -22,7 +22,7 @@ Setup takes about five minutes. The extension checks your domain's **SPF, DKIM a
 
 ## Why it works this way
 
-- **No backend, no accounts.** There is no SendAs Bridge server, so there's nothing of ours to breach, rate-limit or shut down. The site you're reading is static.
+- **No backend, no accounts.** There is no Send As server, so there's nothing of ours to breach, rate-limit or shut down. The site you're reading is static.
 - **No Google permissions.** Using Gmail's API to file a copy in Sent needs a restricted scope and an annual security assessment. We skipped it: the extension works on Gmail's page in your browser instead, and the BCC-and-filter copy needs no permission.
 - **Credentials stay with you.** API keys are stored in your browser, encrypted with a passphrase you choose. Relay credentials are secrets on your own Worker.
 - **Open source (MIT).** The extension and the relay are in [the repository](https://github.com/sagivo/sendas-bridge), so you can read and build them yourself.

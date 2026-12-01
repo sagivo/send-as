@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-SendAs Bridge: a browser extension (Chrome MV3 + Firefox) that adds a "From" picker to Gmail's compose window, a user-owned SMTP relay Worker, and a static Astro website. See PLAN.md for the architecture and decisions, README.md for setup.
+Send As: a browser extension (Chrome MV3 + Firefox) that adds a "From" picker to Gmail's compose window, a user-owned SMTP relay Worker, and a static Astro website. See PLAN.md for the architecture and decisions, README.md for setup.
 
 ## Commands
 
@@ -11,7 +11,7 @@ SendAs Bridge: a browser extension (Chrome MV3 + Firefox) that adds a "From" pic
 
 ## Hard rules (privacy architecture)
 
-- **Nothing goes through us.** No backend, API, database, accounts, telemetry or hosted relay. Never add a request from the extension to a SendAs Bridge-operated server. The only network calls: the user's own provider/relay, and DNS-over-HTTPS for the user's domain.
+- **Nothing goes through us.** No backend, API, database, accounts, telemetry or hosted relay. Never add a request from the extension to a server operated by Send As. The only network calls: the user's own provider/relay, and DNS-over-HTTPS for the user's domain.
 - **No Google OAuth, no Gmail API, no scopes.** Gmail is touched only through the compose DOM.
 - **Secrets.** Extension secrets live only in the passphrase vault (`core/vault.ts`). SMTP/IMAP passwords exist only as secrets of the user's own relay Worker. Never log message content or credentials; never put secrets in the repo (`.dev.vars`, `.env` are gitignored).
 - **Permissions stay minimal** (`storage` + `mail.google.com`; other origins optional, one at a time). `test/manifest.test.ts` enforces this; justify any change in `store/permissions.md`.

@@ -16,7 +16,7 @@ export const site = {
   lang: "en",
   /** Matches --background in global.css; used for browser UI color. */
   themeColor: { light: "#ffffff", dark: "#09090b" },
-  author: "The SendAs Bridge Team",
+  author: "The Send As Team",
   /** Social profiles (add once they exist; the footer and JSON-LD skip empty entries). */
   social: {} as { x?: string; github?: string },
   /** Public source repository (MIT). */

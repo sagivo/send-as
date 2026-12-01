@@ -1,17 +1,17 @@
 ---
 layout: ../layouts/ProseLayout.astro
 title: Terms of Use
-description: The terms for using SendAs Bridge, an open-source browser extension, and this website.
+description: The terms for using Send As, an open-source browser extension, and this website.
 updated: December 1, 2026
 ---
 
 > **Draft, pending legal review.** These terms describe how the project is intended to work. They have not yet been reviewed by a lawyer and may change before public launch.
 
-By using SendAs Bridge (the "Software") or this website, you agree to these terms.
+By using Send As (the "Software") or this website, you agree to these terms.
 
 ## What the Software is
 
-SendAs Bridge is an open-source browser extension (with an optional relay you deploy yourself) that lets you send email from an address you own through your own email provider while using Gmail. We don't operate an email service, a relay or accounts. We don't control your email provider, Cloudflare or Gmail.
+Send As is an open-source browser extension (with an optional relay you deploy yourself) that lets you send email from an address you own through your own email provider while using Gmail. We don't operate an email service, a relay or accounts. We don't control your email provider, Cloudflare or Gmail.
 
 ## License
 
@@ -35,7 +35,7 @@ To the maximum extent permitted by law, the authors are not liable for indirect 
 
 ## Pricing
 
-The source code is open source under the MIT license. A paid licence is planned at **$5 per send-as address per month**, for as many addresses as you use, but billing is not live and nothing can be purchased today; until it opens, SendAs Bridge is in beta and every feature works without a licence. Before anyone is charged we'll publish the licence terms, including how to cancel. The licence pays for the store-built extension, updates and support; the open-source code stays under its license.
+The source code is open source under the MIT license. A paid licence is planned at **$5 per send-as address per month**, for as many addresses as you use, but billing is not live and nothing can be purchased today; until it opens, Send As is in beta and every feature works without a licence. Before anyone is charged we'll publish the licence terms, including how to cancel. The licence pays for the store-built extension, updates and support; the open-source code stays under its license.
 
 ## Changes
 
@@ -43,4 +43,4 @@ We may update these terms. If changes are material, we'll update the date above 
 
 ## Contact
 
-Questions? Email [support@sendasbridge.com](mailto:support@sendasbridge.com).
+Questions? Email [support@getsendas.com](mailto:support@getsendas.com).

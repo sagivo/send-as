@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "SendAs Bridge browser extension (Chrome MV3 + Firefox): a From picker for Gmail's compose window that sends through your own provider.",
+  "description": "Send As browser extension (Chrome MV3 + Firefox): a From picker for Gmail's compose window that sends through your own provider.",
   "scripts": {
     "dev": "bun --bun build.ts --watch",
     "build": "bun --bun build.ts",

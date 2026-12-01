@@ -1,13 +1,13 @@
 ---
 layout: ../layouts/GuideLayout.astro
-title: Install the SendAs Bridge extension
+title: Install the Send As extension
 crumb: Install
-description: SendAs Bridge is an open-source extension for Chrome and Firefox. The store listings aren't live yet, so install it from GitHub in a few clicks.
+description: Send As is an open-source extension for Chrome and Firefox. The store listings aren't live yet, so install it from GitHub in a few clicks.
 published: December 1, 2026
 updated: December 1, 2026
 ---
 
-SendAs Bridge is an open-source (MIT) browser extension. There is **no account to create**: you install it, tell it how to send, and a From picker appears in Gmail.
+Send As is an open-source (MIT) browser extension. There is **no account to create**: you install it, tell it how to send, and a From picker appears in Gmail.
 
 > **Not in the stores yet.** The Chrome Web Store and Firefox Add-ons listings are not live. Until they are, install from the [GitHub repository](https://github.com/sagivo/sendas-bridge) as below. This page will link the store listings once they exist.
 
@@ -25,7 +25,7 @@ SendAs Bridge is an open-source (MIT) browser extension. There is **no account t
 2. Unzip it to a folder you will keep, because Chrome loads the extension from there.
 3. Go to `chrome://extensions` and turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the unzipped folder.
-5. Pin the SendAs Bridge icon from the puzzle-piece menu so you can find its settings.
+5. Pin the Send As icon from the puzzle-piece menu so you can find its settings.
 
 Chrome may show a banner about developer-mode extensions when you restart. That is expected for extensions installed this way.
 

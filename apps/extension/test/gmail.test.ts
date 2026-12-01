@@ -45,7 +45,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mount = (html: string) => {
   document.body.innerHTML = html;
 };
-const picker = () => document.querySelector("[data-sendas-bridge]")!.shadowRoot!;
+const picker = () => document.querySelector("[data-send-as]")!.shadowRoot!;
 const select = () => picker().querySelector("select")!;
 const status = () => picker().querySelector(".status")!.textContent;
 
@@ -280,7 +280,7 @@ describe("controller", () => {
 
   test("when Gmail's layout changed it fails open: no picker, health reported", async () => {
     const api = await open(newCompose.replace('name="to" aria-label="To"', 'class="r"'));
-    expect(document.querySelector("[data-sendas-bridge]")).toBeNull();
+    expect(document.querySelector("[data-send-as]")).toBeNull();
     expect(api.reportHealth).toHaveBeenCalledWith(false, ["recipients"]);
     let reached = false;
     document.getElementById("send1")!.addEventListener("click", () => (reached = true));
@@ -292,7 +292,7 @@ describe("controller", () => {
     const api = await open("<div id='host'></div>");
     document.getElementById("host")!.innerHTML = newCompose;
     await tick();
-    expect(document.querySelector("[data-sendas-bridge]")).not.toBeNull();
+    expect(document.querySelector("[data-send-as]")).not.toBeNull();
     expect(api.reportHealth).toHaveBeenCalledWith(true, []);
   });
 });
@@ -304,7 +304,7 @@ describe("attach files and threading", () => {
   });
   const clickSend = (id: string) =>
     document.getElementById(id)!.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
-  const bar = () => document.querySelector("[data-sendas-bridge]")!.shadowRoot!;
+  const bar = () => document.querySelector("[data-send-as]")!.shadowRoot!;
 
   test("the Attach files control appears only for custom addresses and its files go into the draft", async () => {
     const api = fakeApi();

@@ -11,7 +11,7 @@ export type Target = "chrome" | "firefox";
 export function manifest(target: Target, version: string) {
   const base = {
     manifest_version: 3,
-    name: "SendAs Bridge",
+    name: "Send As",
     version,
     description:
       "Send from your own address in Gmail. Adds a From picker to compose and sends through your own provider. Nothing goes through us.",
@@ -23,7 +23,7 @@ export function manifest(target: Target, version: string) {
     content_scripts: [
       { matches: ["https://mail.google.com/*"], js: ["content.js"], run_at: "document_idle", all_frames: false },
     ],
-    action: { default_popup: "popup.html", default_title: "SendAs Bridge" },
+    action: { default_popup: "popup.html", default_title: "Send As" },
     options_ui: { page: "options.html", open_in_tab: true },
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
@@ -36,7 +36,7 @@ export function manifest(target: Target, version: string) {
     browser_specific_settings: {
       gecko: {
         // Permanent once published; change before the first AMO submission if you prefer another.
-        id: "sendas-bridge@sagivo.github.io",
+        id: "send-as@getsendas.com",
         strict_min_version: "128.0",
         // Required by AMO: this extension collects and transmits no data to us.
         data_collection_permissions: { required: ["none"] },

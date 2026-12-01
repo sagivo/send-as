@@ -39,7 +39,7 @@ afterEach(() => setConnector());
 describe("auth", () => {
   test("the health check is public and tells nothing", async () => {
     const response = await call("/", { auth: null });
-    expect(await response.json()).toEqual({ name: "sendas-bridge-relay", version: "0.1.0", ok: true });
+    expect(await response.json()).toEqual({ name: "send-as-relay", version: "0.1.0", ok: true });
   });
   test("every /v1 call needs the secret", async () => {
     for (const auth of [null, "wrong", ""]) expect((await call("/v1/info", { auth })).status).toBe(401);

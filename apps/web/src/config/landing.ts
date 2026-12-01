@@ -45,7 +45,7 @@ export const features = {
     {
       icon: "Network",
       title: "Nothing goes through us",
-      text: "There is no SendAs Bridge server, account or relay. The extension sends from your browser to your own provider, or to a relay you run yourself.",
+      text: "There is no Send As server, account or relay. The extension sends from your browser to your own provider, or to a relay you run yourself.",
     },
     {
       icon: "Plug",
@@ -124,12 +124,12 @@ export const faqs = [
     a: "Google is removing Gmail's “Send mail as” for non-Google addresses, Gmailify, and POP fetching. After that, Gmail can't send from you@yourbiz.com through your own mail server. Forwarding into Gmail, IMAP/POP access to Gmail from other apps, Google Workspace addresses and Gmail-to-Gmail aliases are not affected. Details are in Google's notice.",
   },
   {
-    q: "How does SendAs Bridge work?",
+    q: "How does Send As work?",
     a: "A browser extension adds a From picker to Gmail compose. When you send from a custom address, the extension sends the message itself: directly to your email provider's HTTPS API with your own API key, or to a small relay you deploy to your own Cloudflare account, which sends it over SMTP. Gmail's own send is cancelled for that message, and a copy is filed in Gmail.",
   },
   {
     q: "Do you see my email or my passwords?",
-    a: "No. There is no SendAs Bridge backend, no account and no analytics in the extension. Your credentials are stored in your browser, encrypted with a passphrase you choose. The only servers that handle your message are your own email provider and, for SMTP hosts, your own relay in your own Cloudflare account.",
+    a: "No. There is no Send As backend, no account and no analytics in the extension. Your credentials are stored in your browser, encrypted with a passphrase you choose. The only servers that handle your message are your own email provider and, for SMTP hosts, your own relay in your own Cloudflare account.",
   },
   {
     q: "Does it need Google permissions?",
@@ -165,7 +165,7 @@ export const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "$5 per send-as address per month, for as many addresses as you need (three addresses are $15 a month). Billing isn't live yet: while SendAs Bridge is in beta every feature works without a licence and nothing can be purchased. The code is MIT-licensed. A licence pays for the store-built extension, updates and support, and it's a signed key checked inside the extension, so there's still no account and nothing goes through our servers.",
+    a: "$5 per send-as address per month, for as many addresses as you need (three addresses are $15 a month). Billing isn't live yet: while Send As is in beta every feature works without a licence and nothing can be purchased. The code is MIT-licensed. A licence pays for the store-built extension, updates and support, and it's a signed key checked inside the extension, so there's still no account and nothing goes through our servers.",
   },
   {
     q: "Can I just build it myself?",

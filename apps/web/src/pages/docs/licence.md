@@ -2,20 +2,20 @@
 layout: ../../layouts/GuideLayout.astro
 title: Billing and licence keys
 crumb: Licence
-description: SendAs Bridge costs $5 per send-as address per month, for as many addresses as you need. How the licence key works, how to change the number of addresses, and what we do and don't see. Billing isn't live yet.
+description: Send As costs $5 per send-as address per month, for as many addresses as you need. How the licence key works, how to change the number of addresses, and what we do and don't see. Billing isn't live yet.
 parent:
   name: Docs
   path: /docs
 published: December 1, 2026
 updated: December 1, 2026
 faqs:
-  - q: "How much does SendAs Bridge cost?"
+  - q: "How much does Send As cost?"
     a: "$5 per send-as address per month, for as many addresses as you need: three addresses are $15 a month, ten are $50. Billing isn't live yet, so every feature works without a licence during the beta."
   - q: "What is a licence key?"
     a: "A small signed token that says how many addresses you've paid for and until when. The extension checks it on your device. It contains no email address and no mail data, and checking it makes no network request."
 ---
 
-> **Billing isn't live yet.** Nothing can be purchased today, and every feature works without a licence while SendAs Bridge is in beta. This page describes how it will work so you can plan.
+> **Billing isn't live yet.** Nothing can be purchased today, and every feature works without a licence while Send As is in beta. This page describes how it will work so you can plan.
 
 ## The price
 

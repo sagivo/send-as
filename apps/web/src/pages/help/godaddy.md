@@ -2,7 +2,7 @@
 layout: ../../layouts/GuideLayout.astro
 title: Send as your GoDaddy email address from Gmail
 crumb: GoDaddy
-description: "Send as GoDaddy Workspace Email or Microsoft 365 (bought through GoDaddy) from Gmail with SendAs Bridge: deploy your own relay, keep forwarding into Gmail, and check SPF, DKIM and DMARC."
+description: "Send as GoDaddy Workspace Email or Microsoft 365 (bought through GoDaddy) from Gmail with Send As: deploy your own relay, keep forwarding into Gmail, and check SPF, DKIM and DMARC."
 parent:
   name: Setup guides
   path: /help
@@ -16,7 +16,7 @@ GoDaddy sells more than one kind of business email, and the SMTP server differs.
 
 - A GoDaddy mailbox such as `you@yourbiz.com` and its password.
 - A Gmail address that receives your forwarded mail and holds the copies.
-- The [SendAs Bridge extension](/install) and a free Cloudflare account.
+- The [Send As extension](/install) and a free Cloudflare account.
 
 ## 1. Find your SMTP settings
 
@@ -56,7 +56,7 @@ Some newer GoDaddy mailboxes run on a different platform with its own server nam
 
 In the Email & Office Dashboard open the mailbox and look for **Forwarding** (the exact menu name varies by plan). Forward `you@yourbiz.com` to your Gmail address, and confirm the forwarding address if GoDaddy asks.
 
-SendAs Bridge checks these during setup. GoDaddy manages your DNS if the domain is registered there (**Domains → DNS**):
+Send As checks these during setup. GoDaddy manages your DNS if the domain is registered there (**Domains → DNS**):
 
 - **SPF:** one TXT record (never two) starting `v=spf1` that includes your mail platform, for example `include:secureserver.net` for GoDaddy email or `include:spf.protection.outlook.com` for Microsoft 365, ending in `~all` or `-all`. If you have two SPF records, merge them.
 - **DKIM:** for Microsoft 365 the keys are CNAME records at `selector1._domainkey` and `selector2._domainkey` (we check both). Turn on DKIM signing in the Microsoft 365 admin center. For GoDaddy's own platform, follow GoDaddy's DKIM instructions, then enter your selector in the extension's DNS check if it can't find it.

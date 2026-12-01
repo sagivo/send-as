@@ -17,7 +17,7 @@ faqs:
     a: "Yahoo's help says automatic forwarding requires Yahoo Mail Plus. If the option isn't in your settings, it isn't available."
 ---
 
-Google's notice uses Yahoo and Hotmail as its examples: after **January 2027** you can't send as a Yahoo address from Gmail. This guide explains what's left. SendAs Bridge's main use is custom domains, but its relay can send through Yahoo's own SMTP server, with caveats below.
+Google's notice uses Yahoo and Hotmail as its examples: after **January 2027** you can't send as a Yahoo address from Gmail. This guide explains what's left. The main use of Send As is custom domains, but its relay can send through Yahoo's own SMTP server, with caveats below.
 
 ## Why you can't just swap in another SMTP service
 
@@ -34,12 +34,12 @@ With `p=reject`, a message that says it's from `@yahoo.com` but is sent by Mailg
 
 ## Your options
 
-| Option                               | How                                                                            | Catch                 |
-| ------------------------------------ | ------------------------------------------------------------------------------ | --------------------- |
-| **Yahoo's website or app**           | Send from mail.yahoo.com or the Yahoo Mail app                                 | Two inboxes           |
-| **Desktop mail client**              | Outlook, Thunderbird or Apple Mail with Yahoo's IMAP/SMTP and an app password  | Not Gmail's interface |
-| **Gmail mobile app**                 | Google says third-party accounts keep working there                            | Mobile only           |
-| **SendAs Bridge via your own relay** | Deploy the [relay](/docs/relay) with Yahoo's SMTP settings and an app password | See below             |
+| Option                         | How                                                                            | Catch                 |
+| ------------------------------ | ------------------------------------------------------------------------------ | --------------------- |
+| **Yahoo's website or app**     | Send from mail.yahoo.com or the Yahoo Mail app                                 | Two inboxes           |
+| **Desktop mail client**        | Outlook, Thunderbird or Apple Mail with Yahoo's IMAP/SMTP and an app password  | Not Gmail's interface |
+| **Gmail mobile app**           | Google says third-party accounts keep working there                            | Mobile only           |
+| **Send As via your own relay** | Deploy the [relay](/docs/relay) with Yahoo's SMTP settings and an app password | See below             |
 
 ## Using Yahoo's SMTP through your own relay
 

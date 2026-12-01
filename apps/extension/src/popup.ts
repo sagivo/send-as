@@ -26,7 +26,7 @@ async function render(message = "") {
         );
 
   const children: Node[] = [
-    h("h1", { style: "font-size:16px" }, "SendAs Bridge"),
+    h("h1", { style: "font-size:16px" }, "Send As"),
     h(
       "p",
       { class: "muted small" },

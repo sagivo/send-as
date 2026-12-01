@@ -62,7 +62,7 @@ export async function verifyLicence(token: string, publicKey: string = LICENCE_P
   if (!publicKey) throw new LicenceError("This build can't check licences yet.");
   const [prefix, body, signature, extra] = token.trim().split(".");
   if (prefix !== PREFIX || !body || !signature || extra !== undefined)
-    throw new LicenceError("That doesn't look like a SendAs Bridge licence key.");
+    throw new LicenceError("That doesn't look like a Send As licence key.");
   let valid = false;
   try {
     const key = await crypto.subtle.importKey(

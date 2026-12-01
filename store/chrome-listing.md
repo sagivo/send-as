@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-**Name:** SendAs Bridge: send from your own address in Gmail
+**Name:** Send As: send from your own address in Gmail
 **Category:** Productivity
 **Language:** English
 
@@ -14,7 +14,7 @@ Adds a "From" picker to Gmail's compose window so the user can send a message fr
 
 ## Detailed description
 
-In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't host. SendAs Bridge puts it back, without handing your mail to anyone new.
+In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't host. Send As puts it back, without handing your mail to anyone new.
 
 **What it does**
 • Adds a From picker above the recipients in every new message, reply and forward.
@@ -27,7 +27,7 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 • "Send with Gmail instead" is always one click away.
 
 **Private by design**
-• No SendAs Bridge server exists. Your messages and credentials never pass through us.
+• No Send As server exists. Your messages and credentials never pass through us.
 • No Google sign-in or Gmail API: we don't ask for access to your mailbox.
 • API keys and secrets are encrypted in your browser with a passphrase you choose.
 • No analytics, no tracking, no ads.

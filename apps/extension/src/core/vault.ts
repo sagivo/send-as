@@ -69,7 +69,7 @@ export class WrongPassphraseError extends Error {
 
 export class LockedError extends Error {
   constructor() {
-    super("SendAs Bridge is locked. Enter your passphrase to continue.");
+    super("Send As is locked. Enter your passphrase to continue.");
   }
 }
 
