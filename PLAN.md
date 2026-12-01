@@ -1,182 +1,186 @@
 # SendAs Bridge — plan
 
-> Written 2026-12-01. Google removes Gmail "Send mail as" for non-Google addresses, Gmailify and POP fetching in
-> **January 2027** ([Google's notice](https://support.google.com/mail/answer/17101213?hl=en)). Forwarding _into_ Gmail
-> keeps working. This product puts the "send as you@yourbiz.com" half back: a Chrome extension adds a From picker to
-> Gmail's compose window, and a small backend sends the message through the user's **own** SMTP server and files a
-> copy in Gmail's Sent folder.
+> Originally written 2026-12-01; **revised the same day** for new hard requirements (privacy-first, no Google
+> scopes, open source). Where this file and the first revision (git history) differ, this one wins.
 
-## 1. Scope and non-goals
+In **January 2027** Google removes Gmail's "Send mail as" for addresses it doesn't host, plus Gmailify and POP
+fetching ([Google's notice](https://support.google.com/mail/answer/17101213?hl=en)). Forwarding _into_ Gmail keeps
+working, and so do IMAP/POP access to Gmail and the Gmail API. Owners of a free Gmail + a custom domain (cPanel,
+GoDaddy, Cloudflare Email Routing) lose "send as you@yourbiz.com". SendAs Bridge puts it back.
 
-**MVP (30 days, self-serve)**
+## 1. Hard requirements (from Sagiv) and what they mean
 
-1. MV3 Chrome extension: "From" picker in Gmail compose; intercepts Send for non-default senders.
-2. API Worker: stores SMTP credentials encrypted at rest, relays the message over the user's SMTP server, files a Sent copy.
-3. Incoming mail: unchanged. Users keep forwarding `you@yourbiz.com` → Gmail (docs per host).
-4. Onboarding (~5 min): add address → verify SMTP login → check SPF/DKIM/DMARC over DNS → pick how the Sent copy is filed → send a test → install extension.
-5. Marketing: landing page, SEO page ("Gmail send as removed 2027"), host help pages (cPanel, GoDaddy, Cloudflare).
-6. Pricing in code (Stripe-ready, **not live**): Solo $5/address/mo, Team $15/mo.
-
-**Non-goals for v1:** attachments from the extension (API accepts them; Gmail's DOM doesn't expose file bytes
-reliably), Gmail mobile app, Firefox/Safari, reading mail, a hosted mailbox, scheduled send, tracking pixels.
+| Requirement                                                       | Consequence                                                                                                                                          |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing goes through us; no backend sees content or credentials   | No API, no database, no accounts, no hosted relay. The repo has none. The website is static.                                                         |
+| No Google OAuth / Gmail API scopes                                | No restricted/sensitive scopes → **no verification, no CASA**. Gmail is integrated through the compose DOM only.                                     |
+| Browser extension only: Chrome MV3 + Firefox                      | One codebase, two manifests (service worker vs event page). No Gmail mobile app support (Google's mobile app keeps third-party accounts anyway).     |
+| Browsers can't open SMTP sockets                                  | Two transports: (a) HTTPS email APIs called straight from the extension, (b) a **user-owned relay** Worker for SMTP-only hosts.                      |
+| Credentials: local, passphrase-encrypted, or the user's own infra | API keys/relay secret → extension vault (PBKDF2 600k → AES-256-GCM). SMTP/IMAP passwords → secrets of the user's own Worker, never in the extension. |
+| Open source (MIT) wherever possible                               | Extension, relay and website are all MIT in one public repo. No secrets in the repo.                                                                 |
+| Deploy: site on Sagiv's Cloudflare; extension packaged for stores | Site deployed to Cloudflare Pages. Store zips, listings, privacy policy and permission text prepared; submission needs Sagiv's accounts/keys.        |
 
 ## 2. Architecture
 
 ```
- Chrome (mail.google.com)                          Cloudflare
- ┌──────────────────────────────┐   Bearer token   ┌─────────────────────────────────────────┐
- │ content script               │   (service       │ API Worker (Hono, apps/api)             │
- │  gmail/adapter  ← the ONLY   │    worker fetch) │  /api/ext/senders, /api/ext/send        │
- │  place that knows Gmail DOM  │ ───────────────▶ │  /api/senders/*  (dashboard, cookie)    │
- │  picker UI · send intercept  │                  │  /api/tokens/*   (extension tokens)     │
- ├──────────────────────────────┤                  │                                         │
- │ background service worker    │                  │  smtp.ts  ──cloudflare:sockets──▶ user's │
- │  auth token · API calls      │                  │  imap.ts  ──cloudflare:sockets──▶ SMTP   │
- └──────────────────────────────┘                  │  dns.ts   ──DoH──▶ cloudflare-dns.com   │
-                                                   │  crypto.ts AES-256-GCM (secret key)     │
- Dashboard (Astro, apps/web, same origin /api)     │  D1: sender, api_token, send_log        │
-  addresses · DNS check · extension token · billing└─────────────────────────────────────────┘
+ Chrome / Firefox                                                  User's own provider
+┌────────────────────────────────────────────┐   HTTPS API + key   ┌──────────────────────────┐
+│ content script (mail.google.com)           │ ─────────────────▶  │ Resend · Postmark ·      │
+│  gmail/*  ← the ONLY code that knows       │   (direct, (a))     │ SendGrid · Mailgun       │
+│  Gmail's DOM · From picker · Send intercept│                     └──────────────────────────┘
+├────────────────────────────────────────────┤
+│ background (service worker / event page)   │   HTTPS + bearer     ┌────────────────────────┐   SMTP 465/587   ┌──────────┐
+│  send pipeline · transports · idempotency  │ ─────────────────▶   │ RELAY Worker (b)       │ ───────────────▶ │ cPanel / │
+├────────────────────────────────────────────┤   (per-install       │ in the USER's own      │  cloudflare:     │ GoDaddy… │
+│ options + popup · passphrase vault ·       │    secret)           │ Cloudflare account     │  sockets         └──────────┘
+│ DNS check (DoH from the browser)           │                      │ stateless · no logs    │ ──IMAP APPEND──▶ Gmail Sent (opt-in)
+└────────────────────────────────────────────┘                      └────────────────────────┘
+ Website (apps/web): static Astro on Cloudflare Pages — landing, docs, host help pages, SEO. No API.
 ```
 
-- **One origin rule is kept.** The dashboard calls relative `/api/*`. The extension is the only other client and
-  calls the same API with a bearer token from its service worker (host permissions → no CORS needed, no CORS added).
-- **Extension auth: personal API tokens**, not the session cookie. Tokens are shown once, stored as SHA-256 hashes,
-  revocable, scoped to `/api/ext/*`. Avoids relying on cross-context cookie behaviour in MV3 and keeps the httpOnly
-  session out of the extension entirely.
-- **Sending path:** the extension reads the compose (to/cc/bcc/subject/HTML/text) and POSTs it with a per-attempt
-  `clientMessageId`. The Worker builds the MIME message, opens a TCP socket to the user's SMTP server
-  (`cloudflare:sockets`, ports 465/587/2525; port 25 is blocked by Cloudflare), authenticates, sends, then files the Sent copy.
-  Duplicate `clientMessageId`s return the first result — no double sends on retries.
-- **No message content is stored.** `send_log` keeps only metadata (sender, status, error class, recipient count, size,
-  time) for quotas, support and the dashboard's "recent sends".
-- **Credentials at rest:** SMTP (and optional IMAP app) passwords are encrypted with AES-256-GCM, key from the
-  `CREDENTIAL_ENCRYPTION_KEY` secret (versioned `v1:` envelope for rotation), additional-authenticated-data bound to
-  the row id so ciphertext can't be swapped between rows. Passwords never leave the Worker in any response.
-- **SSRF guardrails:** SMTP host must be a public FQDN (no IP literals, `localhost`, `.local`, `.internal`), port
-  allow-list, short connect/command timeouts, rate-limited verify endpoints.
-- **Sent-copy strategies** sit behind one interface (`SentCopy`): `bcc` (v1 default), `imap` (v1 opt-in), `gmail-insert`
-  (phase 2, after verification). See §3.
-- **Domain checks** use DNS-over-HTTPS (Cloudflare resolver) from the Worker: SPF presence/policy/lookup count and
-  whether the SMTP host's IPs are covered; DKIM across common selectors plus a user-supplied selector; DMARC policy.
-  Results are advice (pass/warn/fail), never a hard block.
+**What each party can see**
 
-### Data model (D1 / Drizzle, additive migration `0005`)
+- **SendAs Bridge (us):** nothing. There is no server of ours in the path. The static website's optional PostHog
+  page-view analytics cover the website only, never the extension.
+- **The user's provider / relay:** the message in transit, which they necessarily handle already.
+- **Gmail:** the draft being composed (it's their UI), as always.
 
-| table       | key columns                                                                                                                                                                       |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sender`    | `id`, `user_id`, `email`, `display_name`, `smtp_host/port/security/username`, `smtp_password_enc`, `gmail_address`, `sent_copy_mode`, `imap_password_enc`, `smtp_verified_at`, `dkim_selector`, timestamps. Unique `(user_id, email)` |
-| `api_token` | `id`, `user_id`, `name`, `token_hash` (unique), `prefix`, `last_used_at`, `revoked_at`                                                                                            |
-| `send_log`  | `id`, `user_id`, `sender_id`, `client_message_id`, `status`, `error`, `recipients`, `bytes`, `created_at`. Unique `(user_id, client_message_id)`                                    |
+**Send pipeline** (`apps/extension/src/core/send.ts`): read draft → validate → fetch secret from the (unlocked) vault →
+build RFC 5322 MIME with a Message-ID in the sender's own domain → hand to the transport → arrange the Sent copy.
+`attemptId` makes retries/double clicks idempotent (background keeps in-flight/completed attempts); failures keep the
+compose open with a one-click "Send with Gmail instead".
 
-### Gmail integration is isolated (risk: Google changes the DOM)
+### Transports
 
-Gmail's markup is obfuscated and changes without notice; there is no supported compose-extension API. Mitigations
-built into the design:
+| Transport                                                    | How                                                                            | Status            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ----------------- |
+| **User relay** (cPanel, GoDaddy, any SMTP; also IMAP APPEND) | `POST /v1/send` raw MIME + envelope to your Worker, which speaks SMTP          | ✅ built, tested  |
+| **Resend**, **Postmark**, **SendGrid**                       | JSON API from the extension, user's API key                                    | ✅ built, tested  |
+| **Mailgun**                                                  | `messages.mime` (raw MIME), US/EU region                                       | ✅ built, tested  |
+| Amazon SES, Fastmail JMAP, Zoho, Cloudflare Email Sending    | SigV4 / JMAP blob+submission / token APIs                                      | planned (M5)      |
+| Microsoft Graph (Outlook.com / M365)                         | Needs OAuth with a Microsoft app registration (not Google) and a redirect flow | planned, deferred |
 
-1. **One adapter module** (`apps/extension/src/gmail/`) is the only code that touches Gmail's DOM. Everything else
-   (picker state, API client, sending) works against a small `ComposeHandle` interface (`getDraft()`, `mountPicker()`,
-   `onSend()`, `showStatus()`, `close()`).
-2. **Semantic selectors first** (`role`, `aria-label`, `name=`, `contenteditable`), never Gmail's generated class
-   names, each with ordered fallbacks, all in one `selectors.ts`.
-3. **Canary / health check:** when a compose opens, the adapter verifies every anchor it needs (subject, body,
-   recipients, Send button). On failure it _fails open_: no interception, the user's normal Gmail send works, and the
-   popup shows "Gmail layout changed — compose hooks unavailable" with the failed anchors.
-4. **Never lose a draft, never double send:** on API failure the compose stays open with an inline error; a send in
-   flight disables the button; idempotency keys protect retries.
-5. **Floating fallback UI:** if the preferred mount point is missing but the compose is readable, the picker is
-   mounted as a fixed-position chip on the compose window.
-6. **Fixture-driven tests** (happy-dom) pin the adapter to captured markup; updating after a Gmail change is one file
-   plus a fixture.
-7. **Ship fast, patch fast:** extension updates are reviewed by the Chrome Web Store (usually 1–3 days). Keep a
-   published selector bump runbook; consider a remote selector config in phase 2 (only if the Web Store policy allows
-   data-only config; code must stay in the package).
-8. Longer-term alternative if the DOM becomes untenable: a standalone compose page/"Compose as…" side panel using
-   the same API (no Gmail DOM at all). The adapter boundary keeps this a UI swap.
+Each transport declares the host permissions it needs; the extension asks for **one origin at a time** (optional host
+permissions) when the user saves an address. Manifest permissions are `storage` + `mail.google.com` only (tested).
 
-**Not verified here:** selectors are written from knowledge of Gmail's current compose structure and tested against a
-hand-built fixture. They have **not** been exercised against a live Gmail session from this environment — manual QA
-in a real Gmail account is a launch gate (M2).
+### The user-owned relay (`apps/relay`)
 
-## 3. Gmail scope choice, restricted scopes and CASA
+A small Worker (no framework): `GET /` health, `GET /v1/info`, `POST /v1/verify`, `/v1/send`, `/v1/append`.
+Constant-time bearer check; `ALLOWED_FROM` allow-list + From-header must match; no CORS for web pages (only
+`chrome-extension://` / `moz-extension://` origins); observability disabled, nothing logged; secrets are Worker
+secrets prompted by the **Deploy to Cloudflare** button (`package.json` → `cloudflare.bindings`). It must stay
+self-contained because the button clones only that directory. Port 25 is blocked on Workers; 465/587/2465/2525 work.
 
-Goal: file a copy of each relayed message into Gmail's **Sent** label with the narrowest possible access.
+## 3. Gmail DOM integration (risk: Google changes the markup)
 
-| Option                                | What it can do                                           | Classification (per [Google's scope list](https://developers.google.com/workspace/gmail/api/auth/scopes)) | Fit                                                                                                                                                        |
-| ------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gmail.insert`                        | `messages.insert` / `import`: write-only into the mailbox | **Restricted**                                                                                            | **Narrowest scope that can place a message in Sent.** Cannot read, modify or delete mail. Preferred end state.                                             |
-| `gmail.modify`                        | read + insert + label + trash                            | **Restricted**                                                                                            | Strictly broader than needed. Rejected (bigger blast radius, harder review).                                                                               |
-| `gmail.compose`                       | drafts + send                                            | **Restricted**                                                                                            | Broader and the wrong tool. Rejected.                                                                                                                       |
-| `gmail.send`                          | send as the Gmail identity via Google's servers          | Sensitive (not restricted)                                                                                | **Not usable**: it can't send as `you@yourbiz.com` (that is the feature being removed), doesn't use the user's SMTP, and doesn't file our copy. Rejected. |
-| `gmail.labels` / `gmail.settings.*`   | labels / filters & settings                              | labels non-sensitive; `settings.basic` **Restricted**                                                     | `labels` alone can't insert. `settings.basic` (auto-creating the filter) is restricted — not worth it.                                                      |
+Gmail has no supported compose-extension API; its markup is obfuscated and changes unannounced. Design:
 
-**Decision: do _not_ launch on a restricted scope.** Restricted scopes (`gmail.insert` included) require (a) Google
-OAuth app verification, (b) an annual third-party security assessment (**CASA**, Cloud Application Security
-Assessment), and (c) a restricted-scope data-handling review. Realistic cost/timeline, from public sources (verify
-before committing money — numbers are not from Google):
+1. **One adapter** (`apps/extension/src/gmail/`): `selectors.ts` (every hook, ordered fallbacks, semantic attributes
+   over generated classes) and `compose.ts` (`ComposeHandle`: health, readDraft, isSendTarget, isReply,
+   threadParticipants, mountPoint, discard). Nothing else touches Gmail's DOM.
+2. **Anchor on the stable thing.** Compose windows are found from the message-body editor
+   (`aria-label="Message Body"`), then the nearest ancestor containing a Send button.
+3. **Fail open.** If a required anchor (body, send, recipients) is missing, no picker is mounted and Gmail's own Send
+   works untouched; the failure is recorded and shown in the popup ("Gmail's layout changed (couldn't find: …)").
+4. **Floating fallback** if the preferred mount point is missing but the compose is readable.
+5. **Never lose a draft / double send:** errors keep the compose open; idempotent attempts; Send is intercepted in the
+   capture phase (click on the button or its label, and Ctrl/Cmd+Enter), and only when a custom From is selected.
+6. **Fixture tests** (happy-dom) pin the adapter; a Gmail change = update selectors + fixture + ship.
+7. **Honest limits:** selectors are written from knowledge of Gmail's compose structure and tested against hand-built
+   fixtures, **not a live Gmail session** (none available to the agent). Manual QA in a real account is a launch gate.
+   Attachments and pasted images are detected and refused with a fallback (Gmail's DOM doesn't expose file bytes).
+   Original Message-IDs aren't in the DOM, so In-Reply-To/References aren't set; replies thread by subject.
+8. Longer term: remote selector config is _not_ planned (store policy: no remote code); instead keep a fast patch
+   runbook and consider a compose side-panel that doesn't depend on Gmail's DOM.
 
-- **CASA Tier 2** via an authorized lab (e.g. TAC Security): a negotiated rate of about **$540/yr** was publicly
-  listed in 2024; other labs and Tier 3 run to low thousands or more. Re-assessed **every 12 months**.
-- **Elapsed time:** brand/domain verification + privacy policy + demo video, then Google review, then CASA scanning
-  and remediation. Plan on **4–8+ weeks end-to-end**, which does not fit a 30-day deadline.
-- Until verified, an app can still run in "Testing" (≤100 named test users, short refresh-token lifetime) or as
-  unverified with a warning screen and a ~100-user cap — fine for a private beta, not for launch.
-- The Chrome Web Store adds its own review for extensions with `mail.google.com` host access (typically days, sometimes
-  weeks). Start it early.
+## 4. Gmail scopes, CASA and the Sent copy
 
-### Launch path (no Google OAuth, no CASA)
+**Decision: use no Google scope at all.** For the record, what was evaluated (classification per
+[Google's scope list](https://developers.google.com/workspace/gmail/api/auth/scopes)):
 
-| Mode                          | How the Sent copy is filed                                                                                                                                                                                                  | Trade-off                                                                                                                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`bcc` — default**           | The same SMTP transaction also delivers the message to the user's Gmail address (envelope-only Bcc, not in headers). A one-time Gmail filter (`from:you@yourbiz.com` → Skip Inbox, Mark as read, apply label "Sent as yourbiz") files it. | Zero extra access, zero Google review, works for every Gmail account. The copy is a labelled conversation member (threads correctly via Message-ID/References), not literally the "Sent Mail" system label. |
-| **`imap` — opt-in**           | The Worker `APPEND`s the raw message to Gmail's `[Gmail]/Sent Mail` over IMAP (`imap.gmail.com:993`) using a Gmail **app password**.                                                                                       | Real Sent folder. But an app password grants _full_ IMAP mailbox access and needs 2-Step Verification (often disabled by Workspace admins). Stored encrypted; clearly disclosed; revocable by the user.        |
-| **`gmail-insert` — phase 2**  | OAuth with `gmail.insert` only; `messages.insert` with `labelIds: ["SENT"]`.                                                                                                                                                | Best UX and narrowest real permission, gated on verification + CASA. Interface is already in place; flip on once approved.                                                                                    |
+| Scope           | Classification | Verdict                                                                                                                 |
+| --------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `gmail.insert`  | **Restricted** | Narrowest scope that could write into Sent, but restricted → OAuth verification + annual **CASA** assessment. Rejected. |
+| `gmail.modify`  | Restricted     | Broader than needed. Rejected.                                                                                          |
+| `gmail.compose` | Restricted     | Wrong tool, broader. Rejected.                                                                                          |
+| `gmail.send`    | Sensitive      | Can't send as a non-Google address (the feature being removed) and doesn't use the user's provider. Useless here.       |
 
-Recommendation: launch with `bcc` (default) + `imap` (opt-in), start the Google verification and CASA paperwork in
-week 2 in parallel (it only needs the production domain, privacy policy and a demo video), and make `gmail-insert`
-the default for new users once approved (target Feb–Mar 2027). The existing Google _sign-in_ (email/profile only)
-stays non-sensitive and needs no verification beyond the basic consent screen.
+**CASA, for reference only (we avoid it):** Tier 2 via an authorized lab (e.g. TAC Security) was publicly listed at
+about US$540/yr in 2024 (unverified today; other labs and tiers cost far more), repeated every 12 months, and the whole
+verification (brand, domain, privacy policy, demo video, Google review, scan, remediation) realistically takes 4–8+
+weeks. Unverified restricted-scope apps are capped (≈100 users) and show a warning screen. None of this applies.
 
-## 4. Pricing (Stripe-ready, not live)
+**Sent-copy options without any scope**
 
-| Plan     | Price        | Includes                                                         |
-| -------- | ------------ | ---------------------------------------------------------------- |
-| **Free** | $0           | 1 address, 10 sends/day, all setup tools — enough to evaluate     |
-| **Solo** | $5 / mo      | 1 address, 300 sends/day                                         |
-| **Team** | $15 / mo     | Up to 5 addresses, 1,000 sends/day                               |
+| Mode                                   | How                                                                                                                                                                                                                                | Trade-off                                                                                                                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **BCC + guided filter (default)**      | The message is also delivered to the user's Gmail (envelope-only Bcc). A one-time filter (`from:you@yourbiz.com` → skip inbox, mark read, label "Sent as …") files it. The extension shows the steps and a pre-filled filter link. | Zero extra access. Copy is a labelled message in the same conversation, not the literal "Sent Mail" system label.                                             |
+| **IMAP APPEND via own relay (opt-in)** | The user's relay appends to `[Gmail]/Sent Mail` (found via SPECIAL-USE, localised names work) with a Gmail **app password** stored as a secret on their own Worker.                                                                | Real Sent folder. An app password grants full mailbox access and needs 2-Step Verification (Workspace admins may disable it). Never leaves the user's Worker. |
+| none                                   | Don't keep a copy.                                                                                                                                                                                                                 | —                                                                                                                                                             |
 
-Plan ids map to `STRIPE_PRICE_SOLO` / `STRIPE_PRICE_TEAM` per the starter. Nothing is charged until Sagiv creates the
-Stripe prices and sets the secrets. Limits are enforced server-side (`packages/shared/src/plans.ts`).
+Looked for a cleaner no-scope approach and found none that works reliably. Ideas kept for later: BCC to a plus-address
+(`you+sent@gmail.com`) and filter on `deliveredto:` so the filter can't catch unrelated mail from the same From address
+(works today by typing that address as the Gmail address); and a compose-time "also save in Drafts" is rejected
+(DOM-fragile and not a Sent copy).
 
-## 5. 30-day milestone plan (Dec 1 → Dec 31, 2026)
+## 5. Credentials and threat model
 
-| When                    | Milestone                                                                                                                                                           | Exit criteria                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| **Week 1** (Dec 1–7)    | **M0** PLAN.md, private repo, CI. **M1** backend core: schema, encrypted credentials, SMTP client, MIME, send endpoint, tokens. Landing copy + pricing.                | `bun test` green; send works against a local SMTP sink.                    |
-| **Week 2** (Dec 8–14)   | **M2** extension MVP (picker, intercept, status UI), onboarding UI with SMTP verify + DNS check, IMAP/BCC copy modes. **Start Chrome Web Store submission prep.**     | Send as alias from real Gmail on 3 hosts; selector canary green.           |
-| **Week 3** (Dec 15–21)  | **M3** SEO/help pages (Gmail send-as-removed, cPanel, GoDaddy, Cloudflare), deliverability tuning, privacy/terms review, buy domain, deploy to Cloudflare, Stripe test mode. **Submit** extension (unlisted) and open Google verification (consent screen + domain) in parallel. | Prod deploy live behind real domain; 10 beta users on unlisted extension.  |
-| **Week 4** (Dec 22–31)  | **M4** beta feedback fixes, rate-limit/abuse tuning, Stripe live switch (Sagiv), public Web Store listing, launch posts to the two Reddit threads and relevant communities, monitoring/alerts. | Public launch before the January cut-off.                                  |
-| **Q1 2027**             | **M5** `gmail-insert` after verification + CASA, remote selector config, attachments, Firefox, reply auto-select.                                                   | Verified OAuth app; default switches to `gmail-insert`.                    |
+- **Vault** (`core/vault.ts`): passphrase → PBKDF2-SHA256 (600,000 rounds, random salt) → AES-256-GCM with AAD; only
+  ciphertext in `storage.local` (never synced). Unlock caches the derived key in `storage.session` (memory) for ≤12 h so
+  the service worker can send; `lock()` wipes it. Gmail pages can never unlock/lock (the background rejects those
+  messages from content scripts) or read secrets. Wrong/short passphrases and tampering are tested.
+- **Relay**: SMTP/IMAP passwords never enter the extension; they're Worker secrets in the user's account. The extension
+  only holds the relay URL and its `RELAY_SECRET` (in the vault).
+- **Residual risks (documented to users):** malware or a malicious extension with equivalent access can read an unlocked
+  session; a lost passphrase can't be recovered; an app password is powerful; the relay URL is guessable but useless
+  without the 32-byte secret.
 
-## 6. Risks
+## 6. Business model and pricing — decision needed
 
-| Risk                                                          | Likelihood | Mitigation                                                                                                                                                                  |
-| ------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gmail DOM change breaks hooks                                 | High       | §2 isolation, canary + fail-open, fixtures, fast patch runbook, side-panel fallback plan.                                                                                   |
-| Restricted-scope verification/CASA blocks launch              | Certain if relied on | Launch without OAuth (`bcc`/`imap`); verification runs in parallel.                                                                                          |
-| Deliverability: SPF doesn't cover the SMTP host, no DKIM      | Medium     | Onboarding DNS check with explicit fix steps; we relay through the user's own server so reputation and DKIM are theirs.                                                      |
-| Storing SMTP / app passwords (high-value secrets)             | Medium     | AES-GCM with AAD, secret key outside DB, no secrets in logs/responses, per-user cleanup on delete, security page; prefer app-specific/SMTP-only creds in docs.            |
-| Abuse as an open relay / spam                                 | Medium     | Auth required, verified senders only, From must equal a verified address, per-plan daily caps, per-minute rate limits, recipient caps, no content logging but metadata audit. |
-| Cloudflare outbound TCP limits (port 25, some SMTP hosts)     | Medium     | Documented ports 465/587/2525; clear error classes; help pages say which hosts to use. Fall-back plan: small relay on Fly.io/VPS if Workers sockets prove flaky.            |
-| Cloudflare Email Routing users have no outbound SMTP          | Medium     | Cloudflare help page points them to an SMTP provider (Brevo/SES/Resend/Fastmail…) and shows the DNS records to add.                                                          |
-| Chrome Web Store rejection / slow review for Gmail host access | Medium     | Minimal permissions (`mail.google.com`, API host), clear privacy policy, single purpose; unlisted beta first.                                                                |
-| Competition (SendAs Relay, Pop3.io)                           | Low–Med    | Own-SMTP model (no mailbox hosting), 5-min onboarding with DNS checks, SEO-first GTM.                                                                                        |
+Original brief: $4–6 per address/month or $15/month team, Stripe-ready, not live. With no backend and an MIT licence,
+per-address SaaS billing doesn't fit. Proposal (not built): keep the software free; sell an **offline-verifiable licence
+key** (Ed25519-signed, checked inside the extension, no phone-home) for convenience features/support, fulfilled with
+Stripe Payment Links; or sell the signed Web Store build + support. The website pricing page shows "free & open source"
+with Solo $5 / Team $15 as _planned, not live_. **Sagiv decides** whether/how to charge.
 
-## 7. Blockers that need Sagiv (not done by the agent)
+## 7. Repository
 
-1. **Domain:** buy one (placeholder `sendasbridge.com` is in config), point Cloudflare Pages at it, set `site.url` and `APP_URL`.
-2. **Cloudflare:** `wrangler login`, first deploy (auto-provisions D1/R2), set secrets incl. `CREDENTIAL_ENCRYPTION_KEY` (`openssl rand -base64 32`), Workers Paid plan for outbound sockets/email at scale.
-3. **Google Cloud project + OAuth consent screen** (for `gmail.insert`, phase 2) and starting verification/CASA — spend and account actions; not started.
-4. **Chrome Web Store developer account ($5 one-time) and submission/publishing** — not done.
-5. **Stripe:** create Solo/Team prices, set `STRIPE_PRICE_SOLO/TEAM`, webhook secret; flip live when ready.
-6. **Legal review** of privacy/terms (these store SMTP credentials and relay mail content).
-7. **Manual QA in a real Gmail account** of the extension's DOM adapter.
+```
+apps/extension   MV3 extension (Chrome + Firefox): src/gmail (DOM adapter) · src/core (vault, send, transports, dns, mime) · options/popup
+apps/relay       user-owned Cloudflare Worker (self-contained; Deploy to Cloudflare button)
+apps/web         static Astro site → Cloudflare Pages: landing, /install, /docs/*, /help/{cpanel,godaddy,cloudflare}, SEO, blog
+packages/shared  brand
+store/           Chrome Web Store + AMO listings, permission justifications, privacy policy, screenshots checklist
+```
+
+## 8. 30-day plan (Dec 1 → Dec 31, 2026)
+
+| When                   | Milestone                                                                                                                                                         | Status                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Week 1** (Dec 1–7)   | PLAN, public repo, CI. Relay Worker + extension core (vault, transports, send, DNS, Gmail adapter, options/popup). Site, docs, help pages. Site on Cloudflare.    | ✅ done in the first PR          |
+| **Week 2** (Dec 8–14)  | **Manual QA in real Gmail** (new/reply/forward, light/dark, multi-account) and fix selectors. QA 3 SMTP hosts through the relay and 2 API providers. Screenshots. | ⏳ needs Sagiv's Gmail           |
+| **Week 3** (Dec 15–21) | Submit to Chrome Web Store (unlisted first) and AMO. Buy domain, point Pages at it, real support mailbox. Legal review of privacy/terms. 10 beta users.           | ⏳ needs Sagiv's accounts/domain |
+| **Week 4** (Dec 22–31) | Fix beta feedback, publish listings publicly, launch posts (the two Reddit threads, relevant communities), decide pricing/licence.                                | ⏳                               |
+| **Q1 2027**            | SES / JMAP / Cloudflare Email Sending transports, attachments (capture files at attach time), reply threading headers, offline licence keys, Safari/Edge notes.   | later                            |
+
+## 9. Risks
+
+| Risk                                                     | Mitigation                                                                                                                   |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Gmail DOM changes break the hooks                        | §3: isolation, fail-open, health surfaced in the popup, fixtures, quick store updates (review typically days).               |
+| Store review (Gmail host access, optional `https://*/*`) | Minimal permissions, optional hosts one-origin-at-a-time, written justifications, open source, unlisted beta first.          |
+| Users find Deploy-to-Cloudflare setup hard               | API-key providers need no relay; step-by-step docs per host; Test connection + Send test email; clear errors.                |
+| Deliverability (SPF/DKIM/DMARC)                          | Built-in DNS check with exact fixes, host help pages. The mail leaves from the user's own provider, so reputation is theirs. |
+| Cloudflare outbound TCP limits (port 25, some hosts)     | Documented ports; clear error stages. Fallback: relay on any VPS (it's a plain `fetch` handler + a socket connector).        |
+| Passphrase friction → users abandon                      | 12-hour unlock, unlock prompt in compose, popup unlock. Consider an opt-out "device-bound key" mode later.                   |
+| Business model unclear with open source                  | §6: offline licence keys / signed build / support; decision pending.                                                         |
+
+## 10. Blockers that need Sagiv (not done by the agent)
+
+1. **Chrome Web Store:** developer account ($5), screenshots, first submission/publish; optional API credentials for automation.
+2. **Firefox AMO:** developer account + API key/secret; confirm the permanent add-on id `sendas-bridge@sagivo.github.io`.
+3. **Domain** (placeholder `sendasbridge.com` is not bought; the site runs on `sendas-bridge-web.pages.dev`), plus a real **support mailbox** (the privacy policy/footer currently show `support@sendasbridge.com`).
+4. **Real-Gmail QA** of the DOM adapter (agent had no Gmail session) and screenshots.
+5. **Legal review** of privacy/terms (drafts, marked as such on the site).
+6. **Pricing/licensing decision** (§6); Stripe is not part of this build.
+7. Did **not**: create a Google Cloud project/OAuth consent screen (not needed), publish to any store, buy anything.

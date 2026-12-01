@@ -1,0 +1,41 @@
+# SendAs Bridge privacy policy
+
+Canonical copy: https://sendas-bridge-web.pages.dev/privacy (source: `apps/web/src/pages/privacy.md`). Updated December 1, 2026.
+
+> **Draft, pending legal review.** This policy describes how the product is designed to work. It has not yet been reviewed by a lawyer and may change before public launch.
+
+SendAs Bridge is a free, open-source browser extension plus a static website. This policy covers both. The short version: **the extension collects nothing, and we run no server that your mail or credentials pass through.** The [privacy model](/docs/privacy-model) explains the details and the limits.
+
+## The browser extension
+
+- **No data collection.** The extension has no backend, no accounts, no analytics and no telemetry. It doesn't send information about you, your mail or your usage to us or to anyone else except as described below.
+- **What it stores, locally.** Your settings and your credentials (such as an email provider API key or your relay's secret) are stored in your browser's extension storage on your device. Secrets are encrypted with a passphrase you choose (AES-256-GCM, with a key derived using PBKDF2). We have no copy and can't recover a forgotten passphrase.
+- **What it reads on Gmail.** On `mail.google.com` the extension reads the compose window you're using (recipients, subject, body, the From field) to add the From picker and to send the message you're writing. It doesn't read your inbox or other messages, and it uses no Google sign-in and no Gmail API.
+- **Where messages go.** When you send from a custom address, the extension sends the message to the destination **you configured**: your email provider's API (such as Resend, Postmark, SendGrid or Mailgun), or a relay Worker running in your own Cloudflare account. Those services handle your message under their own terms. Messages never go to servers operated by SendAs Bridge.
+- **DNS checks.** The setup check queries public DNS over HTTPS (for example Cloudflare's resolver) for your domain's SPF, DKIM and DMARC records. Those queries contain your domain name and go to the DNS resolver, not to us.
+
+## The relay (if you deploy one)
+
+The relay is open-source software that you deploy to your own Cloudflare account. It runs under your control: your SMTP password and optional Gmail app password are secrets on your Worker, and the relay is stateless and keeps no message logs. We have no access to your Cloudflare account or your Worker. Cloudflare processes the traffic as your hosting provider under its own terms.
+
+## This website
+
+This website is static. We don't operate accounts or databases for it. If a PostHog key is configured, we collect anonymous page-view analytics about visits to the website only (pages viewed, referrer, basic device data), through a first-party proxy. It respects your browser's Do Not Track setting. We use no cookies beyond what analytics storage needs, and you can block it in your browser. Nothing from the extension is linked to website analytics.
+
+If you email us, we receive your email address and message and use them only to reply.
+
+## Service providers
+
+For the website: **Cloudflare** (hosting) and **PostHog** (analytics, only if configured). For sending, the providers **you** choose (your email provider, your SMTP host, Cloudflare for your relay, Gmail) are your own relationships.
+
+## Your rights
+
+Because the extension collects nothing, we hold nothing about you from it. For anything we hold (such as email you send us), depending on where you live you may have the right to access, correct, export or delete it. Email us to exercise these rights.
+
+## Changes
+
+If this policy changes materially, we'll update the date above and note it in the repository.
+
+## Contact
+
+Questions? Email [support@sendasbridge.com](mailto:support@sendasbridge.com).
