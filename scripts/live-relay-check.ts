@@ -4,7 +4,7 @@
  * (a throwaway Ethereal account: https://ethereal.email, free, no sign-up).
  *
  *   bun scripts/live-relay-check.ts --relay http://127.0.0.1:8788 --secret <RELAY_SECRET> \
- *       --user <ethereal user> --pass <ethereal pass> [--from demo@sendasbridge.example] [--imap-host imap.ethereal.email]
+ *       --user <ethereal user> --pass <ethereal pass> [--from demo@getsendas.example] [--imap-host imap.ethereal.email]
  *
  * Defaults read ~/.config/sendas-bridge/{local-relay,ethereal}.json. Steps:
  *   1. /v1/info and /v1/verify (SMTP login + IMAP login)
@@ -33,7 +33,7 @@ const relay = (flag("relay") ?? local.url ?? "").replace(/\/$/, "");
 const secret = flag("secret") ?? local.relay_secret;
 const user = flag("user") ?? ethereal.user;
 const pass = flag("pass") ?? ethereal.pass;
-const from = flag("from") ?? "demo@sendasbridge.example";
+const from = flag("from") ?? "demo@getsendas.example";
 const imapHost = flag("imap-host") ?? "imap.ethereal.email";
 if (!relay || !secret || !user || !pass)
   throw new Error("Need --relay, --secret, --user and --pass (or the ~/.config/sendas-bridge/*.json files)");
@@ -127,9 +127,9 @@ check(verify.json.smtp?.ok === true, "SMTP login works", verify.json.smtp?.messa
 check(verify.json.imap?.ok === true, "IMAP login works", verify.json.imap?.message ?? verify.json.imap?.mailbox ?? "");
 
 const token = `SABCHECK${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-const messageId = `<${crypto.randomUUID()}@sendasbridge.example>`;
+const messageId = `<${crypto.randomUUID()}@getsendas.example>`;
 const mime = {
-  from: { email: from, name: "Sam Ó'Brien (SendAs Bridge test)" },
+  from: { email: from, name: "Sam Ó'Brien (Send As test)" },
   to: [user],
   subject: `Héllo from a custom address ${token}`,
   text: `Plain text body ${token}`,
@@ -157,7 +157,7 @@ check(inbox !== null, "message arrived in the inbox");
 if (inbox) {
   const unfold = inbox.replace(/\r?\n[ \t]+/g, " ");
   check(
-    /^From: .*<demo@sendasbridge\.example>/im.test(unfold),
+    /^From: .*<demo@getsendas\.example>/im.test(unfold),
     "From header is the custom address",
     unfold.match(/^From: .*$/im)?.[0],
   );

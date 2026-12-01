@@ -14,7 +14,14 @@ import { Glob } from "bun";
 
 const dist = resolve(import.meta.dir, "../apps/web/dist");
 if (!existsSync(dist)) throw new Error("apps/web/dist not found. Run `bun run build` first.");
-const siteOrigin = process.env.SITE_ORIGIN ?? "https://sendas-bridge-web.pages.dev";
+// The site's own origin comes from the site config, so a domain change needs no edit here.
+const siteConfig = readFileSync(resolve(import.meta.dir, "../apps/web/src/config/site.ts"), "utf8");
+const siteOrigin = process.env.SITE_ORIGIN ?? new URL(/url:\s*"(https?:\/\/[^"]+)"/.exec(siteConfig)![1]!).origin;
+// This repository's GitHub URL, from the git remote (the repo has been renamed once already).
+const remote = Bun.spawnSync(["git", "config", "--get", "remote.origin.url"], { cwd: resolve(import.meta.dir, "..") })
+  .stdout.toString()
+  .trim();
+const repoMatch = /github\.com[:/]([^/]+\/[^/.]+)/.exec(remote);
 
 const files = [...new Glob("**/*.html").scanSync(dist)];
 const idsByFile = new Map<string, Set<string>>();
@@ -86,7 +93,7 @@ if (process.argv.includes("--external")) {
   const pending: string[] = [];
   // Links to this project's own GitHub repo 404 for everyone while it is private. Remove the
   // exception (or set PUBLISHED=1) once the repo is public, and the same links are checked for real.
-  const REPO = "https://github.com/sagivo/sendas-bridge";
+  const REPO = repoMatch ? `https://github.com/${repoMatch[1]}` : "https://github.com/none/none";
   const repoPrivate = process.env.PUBLISHED !== "1";
   const queue = [...external.keys()];
   async function worker() {
@@ -99,7 +106,7 @@ if (process.argv.includes("--external")) {
             method,
             redirect: "follow",
             signal: AbortSignal.timeout(20_000),
-            headers: { "user-agent": "Mozilla/5.0 (compatible; sendas-bridge-linkcheck)" },
+            headers: { "user-agent": "Mozilla/5.0 (compatible; send-as-linkcheck)" },
           });
           status = response.status;
           if (status < 400) break;

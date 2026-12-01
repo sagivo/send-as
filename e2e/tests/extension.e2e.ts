@@ -66,8 +66,8 @@ async function openGmail(fixture: "new" | "reply" | "broken" = "new"): Promise<P
   return page;
 }
 
-const picker = (page: Page) => page.locator("[data-sendas-bridge] select");
-const status = (page: Page) => page.locator("[data-sendas-bridge] .status");
+const picker = (page: Page) => page.locator("[data-send-as] select");
+const status = (page: Page) => page.locator("[data-send-as] .status");
 const gmailOwnSends = (page: Page) => page.evaluate(() => (window as unknown as { __gmailSent: number }).__gmailSent);
 const discarded = (page: Page) => page.evaluate(() => (window as unknown as { __discarded: number }).__discarded);
 
@@ -136,7 +136,7 @@ test("first run: create a passphrase, nothing is sendable yet", async () => {
   // On first install the extension opens its own settings tab: that's where setup starts.
   const page = firstRunPage;
   await expect(page).toHaveURL(optionsUrl());
-  await expect(page.getByRole("heading", { name: "SendAs Bridge" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Send As", exact: true })).toBeVisible();
   await expect(page.getByText("Billing isn't live yet")).toBeVisible();
   await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
   await page.getByLabel("Repeat passphrase").fill(PASSPHRASE);
@@ -208,7 +208,7 @@ test("Gmail: the From picker renders, Gmail's own address is first and the defau
   expect(labels.length).toBe(6);
   expect(await picker(page).inputValue()).toBe("");
   // The picker sits before the compose form, inside the compose window.
-  await expect(page.locator("#c1 [data-sendas-bridge]")).toHaveCount(1);
+  await expect(page.locator("#c1 [data-send-as]")).toHaveCount(1);
   await page.close();
 });
 
@@ -260,9 +260,9 @@ test("send through the relay: real SMTP reaches the sink with the custom From, t
   await picker(page).selectOption(value!);
   // Our own "Attach files" control appears only for custom addresses.
   await page
-    .locator("[data-sendas-bridge] input[type=file]")
+    .locator("[data-send-as] input[type=file]")
     .setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello attachment") });
-  await expect(page.locator("[data-sendas-bridge] .chip")).toContainText("notes.txt");
+  await expect(page.locator("[data-send-as] .chip")).toContainText("notes.txt");
   await page.locator("#send1").click();
   await expect(status(page)).toContainText("Sent as relay@biz.test");
 
@@ -341,7 +341,7 @@ test("vault: lock blocks sending with an Unlock path; unlocking lets the retry s
   for (const open of context.pages()) if (open.url().includes("options.html")) await open.close();
   const page = await openGmail("new");
   await sendAs(page, "resend@biz.test");
-  await expect(status(page)).toContainText("SendAs Bridge is locked");
+  await expect(status(page)).toContainText("Send As is locked");
   expect(providers.sends("api.resend.com")).toHaveLength(0);
 
   // "Unlock" opens the settings page; unlock there, then retry in Gmail.
@@ -379,7 +379,7 @@ test("popup: shows state and can unlock from the toolbar", async () => {
 test("fail open: when Gmail's markup isn't recognised there is no picker and Gmail sends normally", async () => {
   const page = await openGmail("broken");
   await page.waitForTimeout(500);
-  await expect(page.locator("[data-sendas-bridge]")).toHaveCount(0);
+  await expect(page.locator("[data-send-as]")).toHaveCount(0);
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(popup.getByText(/Gmail's layout changed/)).toBeVisible();

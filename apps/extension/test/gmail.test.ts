@@ -290,7 +290,7 @@ describe("controller", () => {
 
   test("when the Send button can't be found at all it still reports that Gmail's layout changed", async () => {
     const api = await open(brokenCompose);
-    expect(document.querySelector("[data-sendas-bridge]")).toBeNull();
+    expect(document.querySelector("[data-send-as]")).toBeNull();
     expect(api.reportHealth).toHaveBeenCalledWith(false, ["send button"]);
   });
 

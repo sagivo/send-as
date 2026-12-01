@@ -32,7 +32,7 @@ export function manifest(target: Target, version: string) {
     // clicked in automation. Lets the E2E suite point the extension at local mock servers.
     return {
       ...base,
-      name: "SendAs Bridge (E2E)",
+      name: "Send As (E2E)",
       host_permissions: [...base.host_permissions, "https://*/*", "http://localhost/*"],
       minimum_chrome_version: "116",
       background: { service_worker: "background.js" },
