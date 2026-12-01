@@ -54,16 +54,19 @@ Attachments: use the **Attach files** button in the Send As bar (about 14 MB tot
 
 ## Commands
 
-| Command                     | What it does                                                                 |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `bun run setup`             | One-time local setup (env files, extension build)                            |
-| `bun run dev`               | Website, relay and extension watcher                                         |
-| `bun run typecheck`         | Typecheck every workspace                                                    |
-| `bun test`                  | Unit tests (extension, relay)                                                |
-| `bun run build`             | Build the website and the extension (`apps/extension/dist/{chrome,firefox}`) |
-| `bun run package:extension` | Store zips + AMO source zip in `apps/extension/dist/`                        |
-| `bun run deploy`            | Build and deploy the website to Cloudflare Pages                             |
-| `bun run format`            | Prettier                                                                     |
+| Command                           | What it does                                                                                                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run setup`                   | One-time local setup (env files, extension build)                                                                                                                                   |
+| `bun run dev`                     | Website, relay and extension watcher                                                                                                                                                |
+| `bun run typecheck`               | Typecheck every workspace                                                                                                                                                           |
+| `bun test`                        | Unit tests (extension, relay)                                                                                                                                                       |
+| `bun run test:e2e`                | Browser E2E: the real extension in Chromium (Playwright) against a Gmail compose fixture, mock providers and an SMTP sink. First time: `cd e2e && bunx playwright install chromium` |
+| `bun scripts/check-links.ts`      | Link check of the built site (`--external` also requests external links)                                                                                                            |
+| `bun scripts/live-relay-check.ts` | Real send through a running relay to a throwaway Ethereal inbox, then verifies it over IMAP (From header, threading, Sent copy)                                                     |
+| `bun run build`                   | Build the website and the extension (`apps/extension/dist/{chrome,firefox}`)                                                                                                        |
+| `bun run package:extension`       | Store zips + AMO source zip in `apps/extension/dist/`                                                                                                                               |
+| `bun run deploy`                  | Build and deploy the website to Cloudflare Pages                                                                                                                                    |
+| `bun run format`                  | Prettier                                                                                                                                                                            |
 
 Run `typecheck`, `test` and `build` before opening a PR; CI does the same.
 
