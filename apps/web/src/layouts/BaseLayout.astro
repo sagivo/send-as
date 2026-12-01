@@ -50,7 +50,6 @@ const structuredData = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : []
         let theme = null;
         try {
           theme = localStorage.getItem("theme");
-          if (localStorage.getItem("auth")) root.setAttribute("data-auth", "");
         } catch {}
         const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         root.classList.toggle("dark", dark);
@@ -127,17 +126,11 @@ const structuredData = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : []
     ></div>
     <script>
       import { initAnalytics } from "../lib/analytics";
-      import { hasAuthHint } from "../lib/auth-hint";
       import { initThemeControls } from "../lib/theme";
       import { showFlash } from "../lib/toast";
 
       initThemeControls();
       showFlash();
-      // Back/forward cache restores the page as it was: re-sync the signed-in
-      // header buttons in case the user signed in or out since.
-      window.addEventListener("pageshow", (event) => {
-        if (event.persisted) document.documentElement.toggleAttribute("data-auth", hasAuthHint());
-      });
       // Analytics loads when the browser is idle, never blocking first paint —
       // but within a second, so quick bounces (often the first, attributed
       // visit) still count. Safari has no requestIdleCallback.

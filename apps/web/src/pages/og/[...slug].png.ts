@@ -12,13 +12,17 @@ export const getStaticPaths = (async () => {
       params: { slug: "pricing" },
       props: {
         eyebrow: "Pricing",
-        title: "Simple pricing that scales with you",
-        subtitle: "Start free. Upgrade when you're ready.",
+        title: "Free and open source",
+        subtitle: "Everything is free during the beta. Paid licences are planned, not live.",
       },
     },
     {
       params: { slug: "blog" },
-      props: { eyebrow: "Blog", title: "Ideas, guides & updates", subtitle: `Lessons from the ${site.name} team.` },
+      props: {
+        eyebrow: "Blog",
+        title: "Guides & updates",
+        subtitle: `Gmail, custom domains and sending, from the ${site.name} team.`,
+      },
     },
     ...posts.map((post) => ({
       params: { slug: `blog/${post.id}` },

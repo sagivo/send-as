@@ -1,4 +1,4 @@
-import { PLANS } from "@fast/shared";
+import { pricing } from "../config/pricing";
 import { site } from "../config/site";
 
 /**
@@ -36,14 +36,16 @@ export const softwareLd = () => ({
   description: site.description,
   url: site.url,
   applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
-  offers: PLANS.map((plan) => ({
+  operatingSystem: "Chrome, Firefox",
+  license: "https://opensource.org/license/mit",
+  // Only what is actually available today: the free, open-source extension.
+  offers: {
     "@type": "Offer",
-    name: plan.name,
-    price: plan.price.toFixed(2),
-    priceCurrency: plan.currency,
+    name: pricing.tiers[0]!.name,
+    price: "0",
+    priceCurrency: pricing.currency,
     url: abs("/pricing"),
-  })),
+  },
 });
 
 export const faqLd = (faqs: { q: string; a: string }[]) => ({

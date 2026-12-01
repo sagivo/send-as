@@ -14,26 +14,32 @@ const year = new Date().getFullYear();
       <p class="mt-4 text-sm text-pretty text-muted-foreground">
         {site.tagline}. {site.description.split(".")[0]}.
       </p>
-      <div class="mt-5 flex items-center gap-1">
-        <a
-          href={site.social.x}
-          class="btn btn-ghost btn-icon text-muted-foreground"
-          aria-label="X (Twitter)"
-          rel="noopener"
-          target="_blank"
-        >
-          <BrandIcon name="x" class="size-4" />
-        </a>
-        <a
-          href={site.social.github}
-          class="btn btn-ghost btn-icon text-muted-foreground"
-          aria-label="GitHub"
-          rel="noopener"
-          target="_blank"
-        >
-          <BrandIcon name="github" class="size-[18px]" />
-        </a>
-      </div>
+      {(site.social.x || site.social.github) && (
+        <div class="mt-5 flex items-center gap-1">
+          {site.social.x && (
+            <a
+              href={site.social.x}
+              class="btn btn-ghost btn-icon text-muted-foreground"
+              aria-label="X (Twitter)"
+              rel="noopener"
+              target="_blank"
+            >
+              <BrandIcon name="x" class="size-4" />
+            </a>
+          )}
+          {site.social.github && (
+            <a
+              href={site.social.github}
+              class="btn btn-ghost btn-icon text-muted-foreground"
+              aria-label="GitHub"
+              rel="noopener"
+              target="_blank"
+            >
+              <BrandIcon name="github" class="size-[18px]" />
+            </a>
+          )}
+        </div>
+      )}
     </div>
     <div class="grid grid-cols-2 gap-8 sm:grid-cols-3">
       {site.footer.map((column) => (

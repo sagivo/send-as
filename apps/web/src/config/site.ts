@@ -6,19 +6,24 @@ import { brand } from "@fast/shared";
  */
 export const site = {
   ...brand,
-  /** Production URL, no trailing slash. Used for canonical URLs, sitemap, OG. */
-  url: "https://example.com",
+  /**
+   * Production URL, no trailing slash. Used for canonical URLs, sitemap, OG.
+   * Currently the Cloudflare Pages address: no custom domain has been bought
+   * yet. Switch to it (and DOCS_URL in apps/extension/src/core/presets.ts) once it is.
+   */
+  url: "https://sendas-bridge-web.pages.dev",
   locale: "en_US",
   lang: "en",
   /** Matches --background in global.css; used for browser UI color. */
   themeColor: { light: "#ffffff", dark: "#09090b" },
-  author: "The Acme Team",
-  social: {
-    x: "https://x.com/acme",
-    github: "https://github.com/acme",
-  },
+  author: "The SendAs Bridge Team",
+  /** Social profiles (add once they exist; the footer and JSON-LD skip empty entries). */
+  social: {} as { x?: string; github?: string },
+  /** Public source repository (MIT). */
+  repo: "https://github.com/sagivo/sendas-bridge",
   nav: [
     { label: "Features", href: "/#features" },
+    { label: "Docs", href: "/docs" },
     { label: "Pricing", href: "/pricing" },
     { label: "Blog", href: "/blog" },
     { label: "FAQ", href: "/#faq" },
@@ -27,24 +32,33 @@ export const site = {
     {
       title: "Product",
       links: [
+        { label: "Install", href: "/install" },
         { label: "Features", href: "/#features" },
         { label: "Pricing", href: "/pricing" },
         { label: "FAQ", href: "/#faq" },
+        { label: "Source code", href: "https://github.com/sagivo/sendas-bridge" },
+      ],
+    },
+    {
+      title: "Docs",
+      links: [
+        { label: "Setup guide", href: "/docs/setup" },
+        { label: "Deploy your relay", href: "/docs/relay" },
+        { label: "Privacy model", href: "/docs/privacy-model" },
+        { label: "cPanel", href: "/help/cpanel" },
+        { label: "GoDaddy", href: "/help/godaddy" },
+        { label: "Cloudflare", href: "/help/cloudflare" },
       ],
     },
     {
       title: "Resources",
       links: [
+        { label: "Gmail send-as removal 2027", href: "/gmail-send-as-removed-2027" },
         { label: "Blog", href: "/blog" },
         { label: "RSS feed", href: "/rss.xml" },
-        { label: "Contact", href: `mailto:${brand.supportEmail}` },
-      ],
-    },
-    {
-      title: "Legal",
-      links: [
         { label: "Privacy policy", href: "/privacy" },
-        { label: "Terms of service", href: "/terms" },
+        { label: "Terms of use", href: "/terms" },
+        { label: "Contact", href: `mailto:${brand.supportEmail}` },
       ],
     },
   ],
@@ -61,4 +75,4 @@ export const posthogHosts = (region: "us" | "eu") => ({
 });
 
 /** Paths that should never be indexed or listed in the sitemap. */
-export const NOINDEX_PATHS = ["/dashboard", "/admin", "/forgot-password", "/reset-password", "/404"];
+export const NOINDEX_PATHS = ["/404"];

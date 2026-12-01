@@ -8,7 +8,7 @@ export const GET: APIRoute = () =>
       name: site.name,
       short_name: site.name,
       description: site.description,
-      start_url: "/dashboard",
+      start_url: "/",
       scope: "/",
       display: "standalone",
       background_color: site.themeColor.light,

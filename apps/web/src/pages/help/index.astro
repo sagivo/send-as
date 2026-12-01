@@ -1,0 +1,80 @@
+---
+import Icon from "../../components/ui/Icon.astro";
+import { site } from "../../config/site";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { breadcrumbLd } from "../../lib/seo";
+
+const guides = [
+  {
+    href: "/help/cpanel",
+    icon: "Server",
+    title: "cPanel hosting",
+    text: "Mailboxes at Namecheap, HostGator, Bluehost, SiteGround and other cPanel hosts. Deploy your own relay with your SMTP settings; forwarding and the Email Deliverability tool.",
+  },
+  {
+    href: "/help/godaddy",
+    icon: "Mail",
+    title: "GoDaddy",
+    text: "GoDaddy Workspace Email and Microsoft 365 bought through GoDaddy, sent through your own relay, including the SMTP AUTH caveat.",
+  },
+  {
+    href: "/help/cloudflare",
+    icon: "Cloud",
+    title: "Cloudflare Email Routing",
+    text: "Routing only forwards mail. Pair it with Resend, Postmark, Mailgun or SendGrid used directly from the extension, and add the SPF and DKIM records in Cloudflare DNS.",
+  },
+];
+---
+
+<MarketingLayout
+  title="Setup guides"
+  description="Step-by-step guides to send as your custom-domain address from Gmail: cPanel, GoDaddy and Cloudflare Email Routing."
+  jsonLd={breadcrumbLd([
+    { name: "Home", path: "/" },
+    { name: "Setup guides", path: "/help" },
+  ])}
+>
+  <section class="container-page py-14 sm:py-20">
+    <div class="max-w-2xl">
+      <p class="eyebrow">Help</p>
+      <h1 class="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">Setup guides by email host</h1>
+      <p class="mt-4 text-lg text-pretty text-muted-foreground">
+        Every guide covers how to send from that host, keeping incoming mail forwarded to Gmail, checking SPF, DKIM and
+        DMARC, and the Gmail filter that files your sent copies. For the generic flow see the
+        <a class="link" href="/docs/setup">
+          setup guide
+        </a>
+        .
+      </p>
+    </div>
+    <div class="mt-12 grid gap-4 md:grid-cols-3">
+      {guides.map((guide) => (
+        <a href={guide.href} class="card group flex flex-col p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+          <div class="grid size-11 place-items-center rounded-xl bg-accent text-accent-foreground ring-1 ring-primary/10">
+            <Icon name={guide.icon} class="size-5" />
+          </div>
+          <h2 class="mt-5 font-semibold">{guide.title}</h2>
+          <p class="mt-2 flex-1 text-[15px] leading-relaxed text-pretty text-muted-foreground">{guide.text}</p>
+          <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
+            Read the guide <Icon name="ArrowRight" class="size-4" />
+          </span>
+        </a>
+      ))}
+    </div>
+    <p class="mt-10 text-muted-foreground">
+      Using another host (Namecheap Private Email, Fastmail, your own server)? Any SMTP server works through your own
+      <a class="link" href="/docs/relay">
+        relay
+      </a>
+      , and Resend, Postmark, SendGrid and Mailgun work directly. New to this? Start with
+      <a class="link" href="/gmail-send-as-removed-2027">
+        what Gmail is changing in January 2027
+      </a>
+      , or email
+      <a class="link" href={`mailto:${site.supportEmail}`}>
+        {site.supportEmail}
+      </a>{" "}
+      and we'll add your host.
+    </p>
+  </section>
+</MarketingLayout>

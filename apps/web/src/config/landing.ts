@@ -2,107 +2,167 @@
  * Landing page copy. Swap this file per product — components stay the same.
  * Icons are names from lucide-static (https://lucide.dev/icons).
  */
+export const GOOGLE_NOTICE_URL = "https://support.google.com/mail/answer/17101213?hl=en";
+export const REPO_URL = "https://github.com/sagivo/sendas-bridge";
+export const RELAY_DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${REPO_URL}/tree/main/apps/relay`;
+
 export const hero = {
-  badge: { label: "New", text: "Now with one-click billing" },
-  title: "Turn your idea into a product people pay for",
-  highlight: "people pay for",
+  badge: { label: "January 2027", text: "Gmail is removing “Send mail as” for custom domains" },
+  title: "Keep sending as you@yourbiz.com from Gmail",
+  highlight: "you@yourbiz.com",
   subtitle:
-    "Everything you need to launch — sign-in, payments, emails and analytics — already wired together. Skip the boilerplate and spend your time on what makes your product unique.",
-  primaryCta: { label: "Get started free", href: "/signup" },
-  secondaryCta: { label: "See pricing", href: "/pricing" },
-  proof: { count: "2,400+", text: "makers launched faster this year" },
+    "A free, open-source browser extension that adds a From picker back to Gmail. Your mail goes straight to your own email provider, never through our servers. Set up in about 5 minutes.",
+  primaryCta: { label: "Install the extension", href: "/install" },
+  secondaryCta: { label: "What's changing in Gmail?", href: "/gmail-send-as-removed-2027" },
+  note: { text: "Google's notice", href: GOOGLE_NOTICE_URL },
 };
 
-export const logos = ["Northwind", "Globex", "Initech", "Umbrella", "Hooli", "Stark"];
+/** Hosts we have a setup guide for (text chips, not logos). */
+export const worksWith = {
+  title: "Works with the mail you already have",
+  items: [
+    { label: "cPanel hosting", href: "/help/cpanel" },
+    { label: "GoDaddy", href: "/help/godaddy" },
+    { label: "Cloudflare Email Routing", href: "/help/cloudflare" },
+    { label: "Resend", href: "/docs/setup" },
+    { label: "Postmark", href: "/docs/setup" },
+    { label: "SendGrid", href: "/docs/setup" },
+    { label: "Mailgun", href: "/docs/setup" },
+    { label: "Any SMTP server", href: "/docs/relay" },
+  ],
+};
 
 export const features = {
   eyebrow: "Features",
-  title: "Everything you need, nothing you don't",
-  subtitle: "A focused toolkit that handles the busywork so you can focus on your customers.",
+  title: "Send mail as your business again",
+  subtitle: "Built for solo owners and small teams who read in Gmail but send from their own domain.",
   items: [
     {
-      icon: "Zap",
-      title: "Fast by default",
-      text: "Pages are static and served from 300+ cities. Your users get instant loads on any device.",
+      icon: "AtSign",
+      title: "A From picker in Gmail",
+      text: "Choose you@yourbiz.com above the recipients in compose, reply and forward. Replying to a message sent to your business address selects that address for you.",
+    },
+    {
+      icon: "Network",
+      title: "Nothing goes through us",
+      text: "There is no SendAs Bridge server, account or relay. The extension sends from your browser to your own provider, or to a relay you run yourself.",
+    },
+    {
+      icon: "Plug",
+      title: "Two ways to send",
+      text: "Paste an API key for Resend, Postmark, SendGrid or Mailgun. On cPanel, GoDaddy or any SMTP-only host, deploy a tiny relay to your own Cloudflare account with one button.",
+    },
+    {
+      icon: "Inbox",
+      title: "A copy in Gmail, no Google permission",
+      text: "Each message is also BCC'd to your Gmail and filed by a one-time filter you create. Optionally your own relay can add it straight to Sent Mail over IMAP.",
     },
     {
       icon: "ShieldCheck",
-      title: "Secure accounts",
-      text: "Email & password or Google sign-in, verified emails, password resets and rate limiting built in.",
+      title: "SPF, DKIM and DMARC check",
+      text: "At setup the extension looks up your domain's DNS over HTTPS and tells you what to fix before your first message, so it lands in inboxes instead of spam.",
     },
     {
-      icon: "CreditCard",
-      title: "Payments that just work",
-      text: "Subscriptions with Stripe Checkout and a self-serve billing portal. No custom billing code.",
-    },
-    {
-      icon: "Mail",
-      title: "Emails people read",
-      text: "Beautiful transactional emails for verification, password resets and onboarding.",
-    },
-    {
-      icon: "ChartLine",
-      title: "Know what works",
-      text: "Product analytics out of the box, so every decision is backed by real usage data.",
-    },
-    {
-      icon: "Smartphone",
-      title: "Mobile first",
-      text: "Designed for thumbs. Every screen feels at home on phones, tablets and desktops.",
+      icon: "LockKeyhole",
+      title: "Credentials stay local",
+      text: "Your API key is stored in your browser, encrypted with a passphrase you choose (AES-256-GCM). If anything looks off, “Send with Gmail instead” is one click away.",
     },
   ],
 };
 
 export const steps = {
   eyebrow: "How it works",
-  title: "From sign-up to value in minutes",
+  title: "Five minutes from install to your first send",
   items: [
-    { title: "Create your account", text: "Sign up with email or Google in seconds. No credit card required." },
-    { title: "Set things up", text: "A guided dashboard walks you through the essentials, one step at a time." },
-    { title: "Grow with Pro", text: "Upgrade when you're ready. Cancel anytime from your billing settings." },
+    {
+      title: "Install the extension",
+      text: "Chrome and Firefox. Store listings aren't live yet, so for now you install from GitHub (a few clicks).",
+    },
+    {
+      title: "Choose how to send",
+      text: "Paste an email API key, or press the Deploy to Cloudflare button to create your own relay for SMTP hosts. We check your DNS and send a test.",
+    },
+    {
+      title: "Send as your domain",
+      text: "Pick your business address in Gmail, write, and press Send. Add the one-time filter so the copy lands in a label.",
+    },
   ],
 };
 
-export const testimonials = [
-  {
-    quote: "We shipped in a weekend what used to take us a month. The polish is unreal.",
-    name: "Maya Chen",
-    role: "Founder, Northwind",
-  },
-  {
-    quote: "Finally a product that respects my time. Setup took minutes and it just works.",
-    name: "Daniel Okafor",
-    role: "Indie hacker",
-  },
-  {
-    quote: "Our conversion rate doubled after switching. Customers love the experience.",
-    name: "Sofia Rossi",
-    role: "Head of Growth, Globex",
-  },
-];
+/** Why it's safe: replaces testimonials (no customers yet, so no quotes). */
+export const trust = {
+  eyebrow: "Privacy",
+  title: "What we can see: nothing",
+  subtitle: "You're trusting an extension with your email address and keys, so here is exactly where everything lives.",
+  items: [
+    {
+      icon: "Server",
+      title: "No backend, no accounts",
+      text: "This site is static. The extension has no server of ours to talk to: no sign-up, no logs, no analytics and no telemetry in the extension.",
+    },
+    {
+      icon: "KeyRound",
+      title: "No Google permissions",
+      text: "We don't use Google sign-in or the Gmail API, so there is nothing for Google to grant us and nothing for us to read in your mailbox.",
+    },
+    {
+      icon: "LockKeyhole",
+      title: "Encrypted on your device",
+      text: "Credentials are stored locally, encrypted with your passphrase (AES-256-GCM, PBKDF2 with 600,000 iterations). They are decrypted in memory only while you use them.",
+    },
+    {
+      icon: "Code",
+      title: "Open source, your own relay",
+      text: "The extension and the relay are MIT-licensed. The relay is stateless and keeps no logs, and it lives in your Cloudflare account, so the only party who can see your mail in transit is you.",
+    },
+  ],
+};
 
 export const faqs = [
   {
-    q: "Is there a free plan?",
-    a: "Yes. The Free plan is free forever and includes the core features. Upgrade to Pro whenever you need more.",
+    q: "What is Google changing in January 2027?",
+    a: "Google is removing Gmail's “Send mail as” for non-Google addresses, Gmailify, and POP fetching. After that, Gmail can't send from you@yourbiz.com through your own mail server. Forwarding into Gmail, IMAP/POP access to Gmail from other apps, Google Workspace addresses and Gmail-to-Gmail aliases are not affected. Details are in Google's notice.",
   },
   {
-    q: "Can I cancel anytime?",
-    a: "Absolutely. Manage or cancel your subscription from the billing page in one click. You keep Pro until the end of your billing period.",
+    q: "How does SendAs Bridge work?",
+    a: "A browser extension adds a From picker to Gmail compose. When you send from a custom address, the extension sends the message itself: directly to your email provider's HTTPS API with your own API key, or to a small relay you deploy to your own Cloudflare account, which sends it over SMTP. Gmail's own send is cancelled for that message, and a copy is filed in Gmail.",
   },
   {
-    q: "Do you offer refunds?",
-    a: "If you're not happy within the first 14 days, email us and we'll refund you — no questions asked.",
+    q: "Do you see my email or my passwords?",
+    a: "No. There is no SendAs Bridge backend, no account and no analytics in the extension. Your credentials are stored in your browser, encrypted with a passphrase you choose. The only servers that handle your message are your own email provider and, for SMTP hosts, your own relay in your own Cloudflare account.",
   },
   {
-    q: "Is my data secure?",
-    a: "Your data is encrypted in transit and at rest, and runs on Cloudflare's global network. We never sell your data.",
+    q: "Does it need Google permissions?",
+    a: "No. We use no Google sign-in and no Gmail API scopes. The extension works by adding to Gmail's page in your browser. The trade-off: Gmail's page can change without notice and break the extension. The Gmail integration is kept in one small module so it can be fixed quickly, and when the extension can't find what it needs it stays out of the way and Gmail sends normally.",
   },
-  { q: "Do you support teams?", a: "Not yet — it's on our roadmap. Reach out if you'd like early access." },
+  {
+    q: "How does the copy in Gmail get there?",
+    a: "By default the message is also sent to your own Gmail address as a BCC, and you create a one-time Gmail filter (label “Sent as you@yourbiz.com”, skip the inbox, mark as read) that files it. Optionally your own relay can add the copy straight to Gmail's Sent Mail over IMAP, using a Gmail app password stored as a secret in your own Worker.",
+  },
+  {
+    q: "Which providers work?",
+    a: "Direct from the extension: Resend, Postmark, SendGrid and Mailgun via your own API key. For anything with SMTP (cPanel, GoDaddy, most hosting), deploy the relay. Cloudflare Email Routing only forwards mail, so pair it with one of the API providers. More providers (SES, Fastmail, Microsoft Graph, Cloudflare Email Sending) are planned.",
+  },
+  {
+    q: "Does incoming mail keep working?",
+    a: "Yes. Keep forwarding you@yourbiz.com to your Gmail address like today. We're only replacing the sending half.",
+  },
+  {
+    q: "What isn't supported yet?",
+    a: "Attachments (planned), mobile apps (the Gmail app has no extensions) and Outlook.com sign-in. The extension is for desktop Chrome and Firefox.",
+  },
+  {
+    q: "Is it in the Chrome Web Store or Firefox Add-ons?",
+    a: "Not yet. Neither listing is live. For now you install it from the GitHub repository, either from a release zip or by loading the folder unpacked. The install page walks through it.",
+  },
+  {
+    q: "What does it cost?",
+    a: "It's free and open source (MIT). A paid licence ($5 per address a month, or $15 a month for a team of up to five) is planned but not live and not decided. Everything is free during the beta, and nothing can be purchased today.",
+  },
 ];
 
 export const cta = {
-  title: "Ready to get started?",
-  subtitle: "Join thousands of makers who launch faster. Free forever, no credit card required.",
-  button: { label: "Create your free account", href: "/signup" },
+  title: "Don't lose your business address in January",
+  subtitle: "Free, open source, about five minutes to set up. No account needed.",
+  button: { label: "Install the extension", href: "/install" },
 };

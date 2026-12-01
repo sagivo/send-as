@@ -7,7 +7,7 @@
 
 /*
  * Design tokens. Rebrand by changing --primary / --brand / --brand-2 (and the
- * email BRAND_COLOR in apps/api/src/emails). Everything else derives from these.
+ * extension icon colors). Everything else derives from these.
  * Text pairs meet WCAG AA (4.5:1); input borders meet 3:1.
  */
 :root {
@@ -18,13 +18,13 @@
   --muted-foreground: oklch(0.53 0.016 285.938);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.65 0.006 286.286);
-  --primary: oklch(0.511 0.262 276.966);
-  --primary-hover: oklch(0.457 0.24 277.023);
+  --primary: oklch(0.5 0.19 259);
+  --primary-hover: oklch(0.45 0.18 259);
   --primary-foreground: oklch(0.985 0 0);
-  --brand: oklch(0.511 0.262 276.966);
-  --brand-2: oklch(0.667 0.295 322.15);
-  --accent: oklch(0.962 0.018 272.314);
-  --accent-foreground: oklch(0.457 0.24 277.023);
+  --brand: oklch(0.5 0.19 259);
+  --brand-2: oklch(0.72 0.14 215);
+  --accent: oklch(0.962 0.02 255);
+  --accent-foreground: oklch(0.45 0.18 259);
   --success: oklch(0.5 0.14 150.069);
   --success-soft: oklch(0.962 0.044 156.743);
   --warning: oklch(0.555 0.163 48.998);
@@ -33,7 +33,7 @@
   --danger-soft: oklch(0.971 0.013 17.38);
   --danger-solid: oklch(0.577 0.245 27.325);
   --danger-foreground: oklch(0.985 0 0);
-  --ring: oklch(0.585 0.233 277.117);
+  --ring: oklch(0.58 0.18 259);
 }
 
 .dark {
@@ -44,19 +44,19 @@
   --muted-foreground: oklch(0.705 0.015 286.067);
   --border: oklch(0.274 0.006 286.033);
   --input: oklch(0.5 0.013 285.805);
-  --primary: oklch(0.511 0.262 276.966);
-  --primary-hover: oklch(0.55 0.24 277);
+  --primary: oklch(0.5 0.19 259);
+  --primary-hover: oklch(0.55 0.19 259);
   --primary-foreground: oklch(0.985 0 0);
-  --brand: oklch(0.673 0.182 276.935);
-  --accent: oklch(0.257 0.09 281.288);
-  --accent-foreground: oklch(0.785 0.115 274.713);
+  --brand: oklch(0.7 0.15 255);
+  --accent: oklch(0.27 0.07 258);
+  --accent-foreground: oklch(0.8 0.1 255);
   --success: oklch(0.792 0.209 151.711);
   --success-soft: oklch(0.266 0.065 152.934);
   --warning: oklch(0.828 0.189 84.429);
   --warning-soft: oklch(0.279 0.077 45.635);
   --danger: oklch(0.704 0.191 22.216);
   --danger-soft: oklch(0.258 0.092 26.042);
-  --ring: oklch(0.673 0.182 276.935);
+  --ring: oklch(0.7 0.15 255);
 }
 
 @theme inline {
@@ -113,15 +113,6 @@
   }
   ::selection {
     @apply bg-primary/20;
-  }
-  /* Signed-in hint (set by the inline script before first paint). */
-  html[data-auth] .signed-out-only,
-  html:not([data-auth]) .signed-in-only {
-    display: none !important;
-  }
-  /* Auth forms stay hidden while AuthLayout checks whether to skip them. */
-  html[data-auth] [data-redirect-if-authed] {
-    visibility: hidden;
   }
   dialog::backdrop {
     @apply bg-black/50 backdrop-blur-sm;

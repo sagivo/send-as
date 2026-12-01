@@ -1,5 +1,5 @@
 ---
-import { formatPrice, PLANS } from "@fast/shared";
+import { formatTierPrice, pricing } from "../config/pricing";
 import Icon from "./ui/Icon.astro";
 
 interface Props {
@@ -9,68 +9,46 @@ interface Props {
 const { headingLevel: Heading = "h3" } = Astro.props;
 ---
 
-<div class="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-  {PLANS.map((plan) => {
-    const paid = plan.price > 0;
-    return (
-      <div
+<div class="mx-auto grid max-w-5xl gap-6 md:grid-cols-3">
+  {pricing.tiers.map((tier) => (
+    <div
+      class:list={[
+        "relative flex flex-col rounded-3xl border bg-card p-7 sm:p-8",
+        tier.planned ? "shadow-xs" : "border-primary/50 shadow-xl shadow-primary/10 ring-1 ring-primary/30",
+      ]}
+    >
+      <span
         class:list={[
-          "relative flex flex-col rounded-3xl border bg-card p-7 sm:p-8",
-          plan.highlighted ? "border-primary/50 shadow-xl shadow-primary/10 ring-1 ring-primary/30" : "shadow-xs",
+          "absolute -top-3 left-7 rounded-full px-3 py-1 text-xs font-semibold shadow-sm",
+          tier.planned ? "border bg-muted text-muted-foreground" : "bg-primary text-primary-foreground",
         ]}
       >
-        {plan.highlighted && (
-          <span class="absolute -top-3 left-7 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground shadow-sm">
-            Most popular
-          </span>
+        {tier.planned ? "Planned, not live" : "Available now"}
+      </span>
+      <Heading class="text-lg font-semibold">{tier.name}</Heading>
+      <p class="mt-1 text-sm text-muted-foreground">{tier.description}</p>
+      <p class="mt-6 flex items-baseline gap-1.5">
+        <span class="text-5xl font-bold tracking-tight">{tier.planned ? formatTierPrice(tier) : "$0"}</span>
+        <span class="text-sm text-muted-foreground">{tier.planned ? "/ month, planned" : "free"}</span>
+      </p>
+      <ul class="mt-8 flex-1 space-y-3 text-[15px]">
+        {tier.features.map((feature) => (
+          <li class="flex gap-3">
+            <Icon name="Check" class="mt-0.5 size-5 shrink-0 text-brand" strokeWidth={2.5} />
+            {feature}
+          </li>
+        ))}
+      </ul>
+      <div class="mt-8">
+        {tier.planned ? (
+          <p class="text-center text-sm text-muted-foreground">Nothing to buy yet.</p>
+        ) : (
+          <a href="/install" class="btn btn-primary btn-lg w-full">
+            Install the extension
+          </a>
         )}
-        <Heading class="text-lg font-semibold">{plan.name}</Heading>
-        <p class="mt-1 text-sm text-muted-foreground">{plan.description}</p>
-        <p class="mt-6 flex items-baseline gap-1.5">
-          <span class="text-5xl font-bold tracking-tight">{formatPrice(plan)}</span>
-          <span class="text-sm text-muted-foreground">{paid ? "/ month" : "forever"}</span>
-        </p>
-        <ul class="mt-8 flex-1 space-y-3 text-[15px]">
-          {plan.features.map((feature) => (
-            <li class="flex gap-3">
-              <Icon name="Check" class="mt-0.5 size-5 shrink-0 text-brand" strokeWidth={2.5} />
-              {feature}
-            </li>
-          ))}
-        </ul>
-        <div class="mt-8">
-          {paid ? (
-            <>
-              <a
-                href={`/signup?plan=${plan.id}`}
-                class="signed-out-only btn btn-primary btn-lg w-full"
-                data-plan-cta={plan.id}
-              >
-                {plan.cta}
-              </a>
-              <a
-                href={`/dashboard/billing?upgrade=${plan.id}`}
-                class="signed-in-only btn btn-primary btn-lg w-full"
-                data-plan-cta={plan.id}
-              >
-                {plan.cta}
-              </a>
-            </>
-          ) : (
-            <>
-              <a href="/signup" class="signed-out-only btn btn-secondary btn-lg w-full">
-                {plan.cta}
-              </a>
-              <a href="/dashboard" class="signed-in-only btn btn-secondary btn-lg w-full">
-                Go to dashboard
-              </a>
-            </>
-          )}
-        </div>
       </div>
-    );
-  })}
+    </div>
+  ))}
 </div>
-<p class="mt-8 text-center text-sm text-muted-foreground">
-  Prices in USD. Cancel anytime from your dashboard. Secure payments by Stripe.
-</p>
+<p class="mt-8 text-center text-sm text-muted-foreground">{pricing.note} Prices are USD.</p>

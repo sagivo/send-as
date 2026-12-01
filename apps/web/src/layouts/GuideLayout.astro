@@ -1,0 +1,89 @@
+---
+/**
+ * Layout for long-form Markdown pages in src/pages (guides and SEO pages).
+ * Emits Article + Breadcrumb JSON-LD, plus FAQPage when `faqs` is set.
+ */
+import Icon from "../components/ui/Icon.astro";
+import { site } from "../config/site";
+import { articleLd, breadcrumbLd, cleanPath, faqLd } from "../lib/seo";
+import MarketingLayout from "./MarketingLayout.astro";
+
+interface Props {
+  frontmatter: {
+    title: string;
+    description: string;
+    /** Display date, e.g. "December 1, 2026". */
+    updated: string;
+    published?: string;
+    /** Breadcrumb trail between Home and this page. */
+    parent?: { name: string; path: string };
+    /** Short label for the breadcrumb (defaults to the title). */
+    crumb?: string;
+    faqs?: { q: string; a: string }[];
+  };
+}
+const { title, description, updated, published, parent, crumb, faqs } = Astro.props.frontmatter;
+const path = cleanPath(Astro.url.pathname);
+const modified = new Date(updated);
+const crumbs = [{ name: "Home", path: "/" }, ...(parent ? [parent] : []), { name: crumb ?? title, path }];
+const jsonLd = [
+  breadcrumbLd(crumbs),
+  {
+    ...articleLd({
+      title,
+      description,
+      path,
+      image: "/og/default.png",
+      publishedTime: new Date(published ?? updated),
+      modifiedTime: modified,
+      author: site.author,
+    }),
+    "@type": "TechArticle",
+  },
+  ...(faqs?.length ? [faqLd(faqs)] : []),
+];
+---
+
+<MarketingLayout title={title} description={description} jsonLd={jsonLd}>
+  <article class="container-page py-14 sm:py-20">
+    <div class="mx-auto max-w-3xl">
+      <nav aria-label="Breadcrumb" class="text-sm text-muted-foreground">
+        <ol class="flex flex-wrap items-center gap-1.5">
+          {crumbs.map((item, i) => (
+            <li class="flex items-center gap-1.5">
+              {i > 0 && <Icon name="ChevronRight" class="size-3.5" />}
+              {i < crumbs.length - 1 ? (
+                <a href={item.path} class="hover:text-foreground">
+                  {item.name}
+                </a>
+              ) : (
+                <span aria-current="page">{item.name}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <h1 class="mt-6 text-3xl font-bold tracking-tight text-balance sm:text-5xl">{title}</h1>
+      <p class="mt-4 text-lg text-pretty text-muted-foreground">{description}</p>
+      <p class="mt-3 text-sm text-muted-foreground">Last updated {updated}</p>
+      <div class="prose-custom mt-10 [&_table]:block [&_table]:overflow-x-auto">
+        <slot />
+      </div>
+      <aside class="card mt-14 p-6 sm:p-8">
+        <h2 class="text-xl font-bold tracking-tight text-balance">Keep sending as your own address</h2>
+        <p class="mt-2 text-pretty text-muted-foreground">
+          SendAs Bridge is a free, open-source browser extension. It adds a From picker to Gmail and sends through your
+          own email provider. No account, and nothing goes through our servers.
+        </p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <a href="/install" class="btn btn-primary">
+            Install the extension <Icon name="ArrowRight" />
+          </a>
+          <a href="/docs/setup" class="btn btn-secondary">
+            Read the setup guide
+          </a>
+        </div>
+      </aside>
+    </div>
+  </article>
+</MarketingLayout>

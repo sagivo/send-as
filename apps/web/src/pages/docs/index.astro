@@ -1,0 +1,88 @@
+---
+import Icon from "../../components/ui/Icon.astro";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { breadcrumbLd } from "../../lib/seo";
+
+const docs = [
+  {
+    href: "/docs/setup",
+    icon: "ListChecks",
+    title: "Setup guide",
+    text: "The five-minute flow: choose how to send, check your DNS, create the Gmail filter, send a test.",
+  },
+  {
+    href: "/docs/relay",
+    icon: "Server",
+    title: "Deploy your own relay",
+    text: "A tiny Cloudflare Worker in your own account that sends over SMTP for hosts like cPanel and GoDaddy. Secrets, ports, updating and deleting.",
+  },
+  {
+    href: "/docs/gmail-filter",
+    icon: "Filter",
+    title: "The Gmail filter",
+    text: "Create the one-time filter that files your sent copies in a label, without any Google permission.",
+  },
+  {
+    href: "/docs/privacy-model",
+    icon: "ShieldCheck",
+    title: "Privacy model",
+    text: "What we see (nothing), what your relay sees, where credentials live, and what we can't protect you from.",
+  },
+];
+const hosts = [
+  { href: "/help/cpanel", label: "cPanel hosting" },
+  { href: "/help/godaddy", label: "GoDaddy" },
+  { href: "/help/cloudflare", label: "Cloudflare Email Routing" },
+];
+---
+
+<MarketingLayout
+  title="Documentation"
+  description="How to set up SendAs Bridge: the setup guide, deploying your own relay, the Gmail filter and the privacy model."
+  jsonLd={breadcrumbLd([
+    { name: "Home", path: "/" },
+    { name: "Docs", path: "/docs" },
+  ])}
+>
+  <section class="container-page py-14 sm:py-20">
+    <div class="max-w-2xl">
+      <p class="eyebrow">Docs</p>
+      <h1 class="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">Documentation</h1>
+      <p class="mt-4 text-lg text-pretty text-muted-foreground">
+        SendAs Bridge is a free, open-source browser extension. There is no account and no backend of ours: these pages
+        cover everything you configure yourself.
+      </p>
+      <p class="mt-4">
+        <a href="/install" class="btn btn-primary">
+          Install the extension <Icon name="ArrowRight" />
+        </a>
+      </p>
+    </div>
+    <div class="mt-12 grid gap-4 sm:grid-cols-2">
+      {docs.map((doc) => (
+        <a href={doc.href} class="card group flex gap-4 p-6 transition hover:-translate-y-0.5 hover:shadow-md">
+          <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground ring-1 ring-primary/10">
+            <Icon name={doc.icon} class="size-5" />
+          </div>
+          <div>
+            <h2 class="font-semibold">{doc.title}</h2>
+            <p class="mt-2 text-[15px] leading-relaxed text-pretty text-muted-foreground">{doc.text}</p>
+          </div>
+        </a>
+      ))}
+    </div>
+    <h2 class="mt-14 text-xl font-semibold tracking-tight">Guides by email host</h2>
+    <ul class="mt-4 flex flex-wrap gap-2.5">
+      {hosts.map((host) => (
+        <li>
+          <a
+            href={host.href}
+            class="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm font-medium transition hover:border-primary/40 pointer-fine:min-h-9"
+          >
+            {host.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</MarketingLayout>

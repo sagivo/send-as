@@ -1,0 +1,22 @@
+---
+import { trust } from "../../config/landing";
+import Icon from "../ui/Icon.astro";
+import SectionHeading from "../ui/SectionHeading.astro";
+---
+
+<section class="container-page py-20 sm:py-28" aria-labelledby="trust-title">
+  <SectionHeading id="trust-title" eyebrow={trust.eyebrow} title={trust.title} subtitle={trust.subtitle} />
+  <div class="mt-14 grid gap-4 sm:grid-cols-2">
+    {trust.items.map((item) => (
+      <div class="card flex gap-4 p-6">
+        <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground ring-1 ring-primary/10">
+          <Icon name={item.icon} class="size-5" />
+        </div>
+        <div>
+          <h3 class="font-semibold">{item.title}</h3>
+          <p class="mt-2 text-[15px] leading-relaxed text-pretty text-muted-foreground">{item.text}</p>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
