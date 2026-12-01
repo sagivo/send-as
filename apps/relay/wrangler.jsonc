@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Your own SendAs Bridge relay. It is stateless: no database, no storage and
+  // no logs. Secrets (SMTP password, relay secret) live in YOUR Cloudflare account.
+  "name": "sendas-bridge-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // Logs are off on purpose: the relay never writes message data anywhere.
+  "observability": { "enabled": false },
+  "workers_dev": true,
+  "preview_urls": false,
+}

@@ -1,0 +1,54 @@
+{
+  "name": "@fast/relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "SendAs Bridge relay: a stateless Cloudflare Worker you deploy to your own account. It forwards messages from the browser extension to your SMTP server. No storage, no logs.",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types --env-interface Env --strict-vars false --env-file .dev.vars.example"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.162.0"
+  },
+  "cloudflare": {
+    "label": "SendAs Bridge relay",
+    "products": [
+      "Workers"
+    ],
+    "bindings": {
+      "RELAY_SECRET": {
+        "description": "A long random password the browser extension uses to talk to this relay (at least 24 characters). Generate one with: openssl rand -base64 32. You will paste the same value into the extension."
+      },
+      "SMTP_HOST": {
+        "description": "Your SMTP server's host name, e.g. mail.yourdomain.com (cPanel) or smtpout.secureserver.net (GoDaddy)."
+      },
+      "SMTP_PORT": {
+        "description": "465 (SSL/TLS) or 587 / 2525 (STARTTLS). Port 25 is blocked on Cloudflare Workers."
+      },
+      "SMTP_SECURITY": {
+        "description": "tls for port 465, starttls for ports 587 and 2525."
+      },
+      "SMTP_USER": {
+        "description": "Your SMTP username (usually the full email address)."
+      },
+      "SMTP_PASS": {
+        "description": "Your SMTP password. It stays in your own Cloudflare account as an encrypted secret."
+      },
+      "ALLOWED_FROM": {
+        "description": "Comma-separated From addresses this relay may send as, e.g. you@yourbiz.com. Defaults to SMTP_USER."
+      },
+      "GMAIL_ADDRESS": {
+        "description": "Optional. Your Gmail address, only needed to save copies in Gmail's Sent folder over IMAP. Leave blank otherwise."
+      },
+      "GMAIL_APP_PASSWORD": {
+        "description": "Optional. A Gmail app password (Google Account > Security > 2-Step Verification > App passwords). Leave blank to use the BCC method instead."
+      }
+    }
+  }
+}
