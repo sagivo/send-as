@@ -1,11 +1,13 @@
+import { loadAccount, saveSession, SESSION_SECRET_ID, signOut, syncHosted } from "../core/account";
+import { getAccount } from "../core/hosted-api";
 import { getLicenceStatus, licensedSenders, type LicenceStatus } from "../core/licence";
 import { isEmail } from "../core/mime";
 import { sendDraft } from "../core/send";
 import { loadSettings, saveSettings } from "../core/settings";
 import type { Store } from "../core/store";
-import type { FetchFn } from "../core/transports";
-import type { HealthRecord, Request, SendOutcome, StateResponse } from "../core/types";
-import { WrongPassphraseError, type Vault } from "../core/vault";
+import { TransportError, type FetchFn } from "../core/transports";
+import type { HealthRecord, Request, SendOutcome, StateResponse, SyncResult } from "../core/types";
+import { LockedError, WrongPassphraseError, type Vault } from "../core/vault";
 
 export interface HandlerDeps {
   settings: Store;
@@ -14,7 +16,16 @@ export interface HandlerDeps {
   openOptions(): Promise<void>;
   /** Test hook: override the billing switch / licence public key. */
   licence?: { live?: boolean; publicKey?: string };
+  /** Google sign-in → Send As session (chrome.identity in the real background). */
+  signIn?: () => Promise<{ token: string; email: string }>;
+  /** Opens the website's account page (after a first login with nothing set up yet). */
+  openApp?: () => Promise<void>;
+  now?: () => number;
 }
+
+/** How often Gmail's state requests refresh the address list from the account (it's managed on the website). */
+export const SYNC_EVERY_MS = 5 * 60_000;
+const SYNC_WAIT_MS = 1500;
 
 /** Context of whoever sent the message: content scripts always have a tab. */
 export interface Origin {
@@ -29,8 +40,51 @@ export interface Origin {
 export function createHandler(deps: HandlerDeps) {
   const done = new Map<string, SendOutcome>();
   const inflight = new Map<string, Promise<SendOutcome>>();
+  const now = deps.now ?? Date.now;
+  let lastSync = 0;
+  let syncing: Promise<SyncResult> | null = null;
+
+  /** Reads the account and mirrors its addresses locally. One at a time. */
+  function sync(): Promise<SyncResult> {
+    syncing ??= (async (): Promise<SyncResult> => {
+      if (!(await loadAccount(deps.settings))) return { ok: false, code: "signedOut" };
+      let token: string | undefined;
+      try {
+        token = await deps.vault.get(SESSION_SECRET_ID);
+      } catch (error) {
+        if (error instanceof LockedError) return { ok: false, code: "locked" };
+        throw error;
+      }
+      if (!token) return { ok: false, code: "signedOut" };
+      try {
+        const account = await getAccount(deps.fetch, token);
+        const senders = await syncHosted(deps.settings, account, now());
+        lastSync = now();
+        return {
+          ok: true,
+          email: account.email,
+          addresses: senders.map((s) => ({ email: s.email, ready: !!s.verifiedAt })),
+          plan: { status: account.billing?.status ?? "none", quantity: account.billing?.quantity ?? 0 },
+        };
+      } catch (error) {
+        if (error instanceof TransportError && error.stage === "auth") {
+          await signOut(deps.settings, deps.vault);
+          return { ok: false, code: "expired", message: error.message };
+        }
+        return {
+          ok: false,
+          code: "offline",
+          message: error instanceof Error ? error.message : "Couldn't reach Send As.",
+        };
+      }
+    })().finally(() => (syncing = null));
+    return syncing;
+  }
 
   async function state(): Promise<StateResponse> {
+    // Addresses added on the website show up in Gmail without opening the popup (throttled, never blocks long).
+    if (now() - lastSync > SYNC_EVERY_MS && (await loadAccount(deps.settings)) && (await deps.vault.isUnlocked()))
+      await Promise.race([sync().catch(() => undefined), new Promise((r) => setTimeout(r, SYNC_WAIT_MS))]);
     const settings = await loadSettings(deps.settings);
     const licence: LicenceStatus = await getLicenceStatus(deps.settings, Date.now(), deps.licence);
     return {
@@ -109,6 +163,27 @@ export function createHandler(deps: HandlerDeps) {
         if (origin.fromContentScript) return { ok: false };
         await deps.vault.lock();
         return { ok: true };
+      case "signIn": {
+        if (origin.fromContentScript || !deps.signIn) return { ok: false, message: "Not allowed." };
+        if (!(await deps.vault.isUnlocked())) return { ok: false, code: "locked", message: "Unlock first." };
+        try {
+          const session = await deps.signIn();
+          await saveSession(deps.settings, deps.vault, session.email, session.token);
+          const result = await sync();
+          // Nothing set up yet: continue on the website, where addresses and the plan are managed.
+          if (result.ok && !result.addresses.length) await deps.openApp?.();
+          return { ok: true, email: session.email, sync: result };
+        } catch (error) {
+          return { ok: false, message: error instanceof Error ? error.message : "Sign-in didn't complete." };
+        }
+      }
+      case "signOut":
+        if (origin.fromContentScript) return { ok: false };
+        await signOut(deps.settings, deps.vault);
+        return { ok: true };
+      case "sync":
+        if (origin.fromContentScript) return { ok: false, code: "signedOut" } satisfies SyncResult;
+        return sync();
     }
   };
 }

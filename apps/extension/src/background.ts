@@ -1,4 +1,6 @@
 import { createHandler } from "./background/handler";
+import { signInWithGoogle } from "./core/hosted-auth";
+import { APP_URL } from "./core/presets";
 import { chromeStore } from "./core/store";
 import { Vault } from "./core/vault";
 import type { Request } from "./core/types";
@@ -11,6 +13,8 @@ const handle = createHandler({
   vault,
   fetch: globalThis.fetch.bind(globalThis),
   openOptions: () => chrome.runtime.openOptionsPage(),
+  signIn: signInWithGoogle,
+  openApp: async () => void (await chrome.tabs.create({ url: APP_URL })),
 });
 
 /**
@@ -26,7 +30,8 @@ chrome.runtime.onMessage.addListener((message: Request, sender, sendResponse) =>
   return true; // keep the channel open for the async response
 });
 
-// First run: open the welcome flow (sign in → addresses → payment → set up) so setup starts right away.
+// First run: the website is where setup happens (and usually where the user came from). Its account page loads
+// no analytics, so opening it records nothing about the install.
 chrome.runtime.onInstalled.addListener((details) => {
-  if (details.reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL("app.html") });
+  if (details.reason === "install") void chrome.tabs.create({ url: `${APP_URL}?installed=1` });
 });

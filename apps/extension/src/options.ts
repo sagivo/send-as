@@ -12,7 +12,16 @@ import {
   type LicenceStatus,
 } from "./core/licence";
 import { isEmail } from "./core/mime";
-import { DOCS_URL, filterLink, filterSteps, MANUAL_URL, PRESETS, RELAY_DEPLOY_URL, REPO_URL } from "./core/presets";
+import {
+  APP_URL,
+  DOCS_URL,
+  filterLink,
+  filterSteps,
+  MANUAL_URL,
+  PRESETS,
+  RELAY_DEPLOY_URL,
+  REPO_URL,
+} from "./core/presets";
 import { deleteSender, loadSettings, saveSettings, upsertSender } from "./core/settings";
 import { chromeStore } from "./core/store";
 import { SPF_INCLUDES, TransportError, transportFor } from "./core/transports";
@@ -50,7 +59,7 @@ async function render() {
     h(
       "p",
       { class: "muted" },
-      "Manual setup: use your own relay or email provider. Everything below is stored in this browser only; nothing is sent to us. Looking for the easy way? Open the extension and choose “Manage addresses”.",
+      "Manual setup: use your own relay or email provider. Everything below is stored in this browser only; nothing is sent to us. Using the Send As relay? Your addresses are managed at getsendas.com/app.",
     ),
     h(
       "p",
@@ -373,26 +382,25 @@ function senderCard(sender: Sender, unlocked: boolean): HTMLElement {
       buttons.dns,
       ...(sender.copy === "bcc" ? [buttons.filter] : []),
       sender.transport.kind === "hosted"
-        ? h(
-            "button",
-            { onclick: () => void chrome.tabs.create({ url: chrome.runtime.getURL("app.html") }) },
-            "Manage in Send As",
-          )
+        ? h("a", { href: APP_URL, target: "_blank", rel: "noreferrer" }, "Manage on getsendas.com")
         : h("button", { disabled: !unlocked, onclick: () => void openForm(sender) }, "Edit"),
-      h(
-        "button",
-        {
-          class: "danger",
-          onclick: async () => {
-            if (!confirm(`Remove ${sender.email}? Its saved key is deleted from this browser.`)) return;
-            await deleteSender(local, sender.id);
-            if (await vault.isUnlocked()) await vault.remove(sender.id);
-            panels.delete(sender.id);
-            await render();
-          },
-        },
-        "Remove",
-      ),
+      // Hosted addresses come from the account (the website); removing them here would undo itself on the next sync.
+      sender.transport.kind === "hosted"
+        ? null
+        : h(
+            "button",
+            {
+              class: "danger",
+              onclick: async () => {
+                if (!confirm(`Remove ${sender.email}? Its saved key is deleted from this browser.`)) return;
+                await deleteSender(local, sender.id);
+                if (await vault.isUnlocked()) await vault.remove(sender.id);
+                panels.delete(sender.id);
+                await render();
+              },
+            },
+            "Remove",
+          ),
     ),
     out,
   );

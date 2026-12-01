@@ -37,7 +37,9 @@ Chrome may show a banner about developer-mode extensions when you restart. That 
 
 ## After installing
 
-Open the extension's settings and follow the [setup guide](/docs/setup). It takes about five minutes:
+**Using the Send As relay?** Set up your addresses on [your account page](/app) first (or now). Then click the Send As icon in the toolbar and choose **Log in with Google** with the same account; your addresses appear by themselves.
+
+**Setting it up yourself?** Click the icon, choose **Advanced settings** and follow the [manual setup guide](/docs/manual). In short:
 
 1. Choose how to send: an **email API key** (Resend, Postmark, SendGrid, Mailgun) or your own **relay** for SMTP hosts such as cPanel and GoDaddy.
 2. Let the extension check your domain's SPF, DKIM and DMARC.

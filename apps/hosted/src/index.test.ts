@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { issueSession, readSession, verifyGoogleIdToken } from "./auth";
-import { DAILY_SEND_LIMIT, handle, type Deps, type Env } from "./index";
+import { allowedOrigin, DAILY_SEND_LIMIT, handle, MAX_UNPAID_ADDRESSES, type Deps, type Env } from "./index";
 import { MemoryStore } from "./store";
 
 const NOW = 1_800_000_000_000;
@@ -13,8 +13,8 @@ const env: Env = {
   STRIPE_PRICE_ID: "price_1",
   GOOGLE_CLIENT_ID: "client-1",
   BILLING_ENFORCED: "false",
-  SUCCESS_URL: "https://x/ok",
-  CANCEL_URL: "https://x/no",
+  APP_URL: "https://site.test/app",
+  WEB_ORIGINS: "https://site.test, http://localhost:4321",
 };
 
 const b64u = (b: ArrayBuffer | Uint8Array) =>
@@ -99,12 +99,18 @@ async function signedIn(over: Partial<Env> = {}, handler?: (c: Call) => Response
   const { token } = (await res.json()) as { token: string };
   return { ...s, token };
 }
+/** Signed in, me@biz.com set up on the account and biz.com verified. */
 async function withVerifiedDomain(over: Partial<Env> = {}) {
   const s = await signedIn(over);
-  await s.call("/v1/domains", post({ domain: "biz.com" }), s.token);
+  await s.call("/v1/addresses", post({ email: "me@biz.com", name: "Me" }), s.token);
   await s.call("/v1/domains/biz.com", {}, s.token);
   return s;
 }
+const me = async (s: { call: ReturnType<typeof setup>["call"]; token: string }) =>
+  (await (await s.call("/v1/me", {}, s.token)).json()) as {
+    addresses: { email: string; name: string; status: string }[];
+    billing: { quantity: number; addresses: number };
+  };
 
 describe("auth", () => {
   test("accepts a valid Google token and issues a session", async () => {
@@ -201,7 +207,7 @@ describe("domains and sending", () => {
         ? new Response("secret detail", { status: 500 })
         : Response.json({ id: "d", status: "verified", records: [] }),
     );
-    await failing.call("/v1/domains", post({ domain: "biz.com" }), failing.token);
+    await failing.call("/v1/addresses", post({ email: "me@biz.com" }), failing.token);
     await failing.call("/v1/domains/biz.com", {}, failing.token);
     const res = await failing.call("/v1/send", post(message()), failing.token);
     expect(res.status).toBe(502);
@@ -210,51 +216,117 @@ describe("domains and sending", () => {
   });
 });
 
+describe("addresses (set up on the website, read by the extension)", () => {
+  test("adding an address registers its domain and returns the DNS records", async () => {
+    const s = await signedIn();
+    const res = await s.call("/v1/addresses", post({ email: " Me@Biz.com ", name: 'Me "Boss"\n' }), s.token);
+    const body = (await res.json()) as {
+      address: { email: string; name: string };
+      domain: { status: string; records: unknown[] };
+    };
+    expect(body.address).toMatchObject({ email: "me@biz.com", name: "Me  Boss" });
+    expect(body.domain.status).toBe("pending");
+    expect(body.domain.records).toHaveLength(1);
+    expect((await me(s)).addresses).toEqual([{ email: "me@biz.com", name: "Me  Boss", status: "pending" }]);
+    await s.call("/v1/domains/biz.com", {}, s.token);
+    expect((await me(s)).addresses[0]!.status).toBe("verified");
+    // A second address on the same domain needs no new DNS.
+    await s.call("/v1/addresses", post({ email: "sales@biz.com", name: "" }), s.token);
+    expect((await me(s)).addresses.map((a) => a.status)).toEqual(["verified", "verified"]);
+  });
+  test("removing an address frees it; bad input and foreign domains are refused", async () => {
+    const s = await withVerifiedDomain();
+    expect((await s.call("/v1/addresses/me%40biz.com", { method: "DELETE" }, s.token)).status).toBe(200);
+    expect((await me(s)).addresses).toEqual([]);
+    expect((await s.call("/v1/addresses", post({ email: "nope" }), s.token)).status).toBe(400);
+    await s.store.putDomain({ domain: "taken.com", userId: "someone-else", resendId: "x", status: "verified" });
+    expect((await s.call("/v1/addresses", post({ email: "a@taken.com" }), s.token)).status).toBe(409);
+  });
+  test("before paying you can set up a capped number; after paying, the plan is the limit", async () => {
+    const s = await signedIn();
+    for (let i = 0; i < MAX_UNPAID_ADDRESSES; i++)
+      await s.store.putAddress({ userId: "g-1", email: `a${i}@biz.com`, name: "", createdAt: i });
+    expect((await s.call("/v1/addresses", post({ email: "one-more@biz.com" }), s.token)).status).toBe(402);
+    s.store.addresses.clear();
+    await s.call("/v1/addresses", post({ email: "me@biz.com" }), s.token);
+    await s.store.putSubscription({ userId: "g-1", customer: "c", subscription: "s", quantity: 1, status: "active" });
+    expect((await s.call("/v1/addresses", post({ email: "two@biz.com" }), s.token)).status).toBe(402);
+    // Renaming an existing address is always allowed.
+    expect((await s.call("/v1/addresses", post({ email: "me@biz.com", name: "New" }), s.token)).status).toBe(200);
+  });
+  test("only addresses set up on the account can send", async () => {
+    const s = await withVerifiedDomain();
+    expect((await s.call("/v1/send", post(message("other@biz.com")), s.token)).status).toBe(403);
+  });
+});
+
+describe("CORS", () => {
+  test("allows the extension and the configured website origins only", async () => {
+    expect(allowedOrigin("chrome-extension://abcdef", env)).toBe("chrome-extension://abcdef");
+    expect(allowedOrigin("moz-extension://1234-abcd", env)).toBe("moz-extension://1234-abcd");
+    expect(allowedOrigin("https://site.test", env)).toBe("https://site.test");
+    expect(allowedOrigin("http://localhost:4321", env)).toBe("http://localhost:4321");
+    expect(allowedOrigin("https://evil.example", env)).toBeNull();
+    const s = setup();
+    const pre = await s.call("/v1/me", { method: "OPTIONS", headers: { origin: "https://site.test" } });
+    expect(pre.headers.get("access-control-allow-origin")).toBe("https://site.test");
+    expect(pre.headers.get("access-control-allow-methods")).toContain("DELETE");
+    const evil = await s.call("/", { headers: { origin: "https://evil.example" } });
+    expect(evil.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
+
 describe("billing", () => {
-  test("when enforced, sending needs a subscription covering the address count", async () => {
+  test("when enforced, sending needs an active plan covering the addresses set up", async () => {
     const s = await withVerifiedDomain({ BILLING_ENFORCED: "true" });
     expect((await s.call("/v1/send", post(message()), s.token)).status).toBe(402);
     await s.store.putSubscription({ userId: "g-1", customer: "c", subscription: "s", quantity: 1, status: "active" });
     expect((await s.call("/v1/send", post(message()), s.token)).status).toBe(200);
+    // Plan lowered below the addresses set up (in the billing portal): sending stops until it's fixed.
+    await s.store.putAddress({ userId: "g-1", email: "other@biz.com", name: "", createdAt: NOW });
     expect((await s.call("/v1/send", post(message("other@biz.com")), s.token)).status).toBe(402);
     await s.store.putSubscription({ userId: "g-1", customer: "c", subscription: "s", quantity: 2, status: "active" });
     expect((await s.call("/v1/send", post(message("other@biz.com")), s.token)).status).toBe(200);
   });
-  test("checkout creates a Stripe session carrying the user id", async () => {
+  test("checkout bills for the addresses set up and returns to the website", async () => {
     const s = await signedIn();
-    const res = await s.call("/v1/billing/checkout", post({ quantity: 3 }), s.token);
+    expect((await s.call("/v1/billing/checkout", post({}), s.token)).status).toBe(400);
+    for (const email of ["a@biz.com", "b@biz.com", "c@biz.com"])
+      await s.call("/v1/addresses", post({ email }), s.token);
+    const res = await s.call("/v1/billing/checkout", post({ quantity: 1 }), s.token);
     expect(((await res.json()) as { url: string }).url).toBe("https://checkout/x");
-    const body = String(s.calls.at(-1)!.init!.body);
-    expect(body).toContain("quantity%5D=3");
+    const body = decodeURIComponent(String(s.calls.at(-1)!.init!.body));
+    expect(body).toContain("line_items[0][quantity]=3");
     expect(body).toContain("client_reference_id=g-1");
-    expect((await s.call("/v1/billing/checkout", post({ quantity: 0 }), s.token)).status).toBe(400);
+    expect(body).toContain("success_url=https://site.test/app?checkout=success");
+    expect(body).toContain("cancel_url=https://site.test/app?checkout=cancel");
   });
-  test("checkout returns to the extension's own redirect URL, and only to that", async () => {
-    const s = await signedIn();
-    await s.call(
-      "/v1/billing/checkout",
-      post({ quantity: 1, returnUrl: "https://abcdefghijklmnop.chromiumapp.org/" }),
-      s.token,
-    );
-    const ok = decodeURIComponent(String(s.calls.at(-1)!.init!.body));
-    expect(ok).toContain("success_url=https://abcdefghijklmnop.chromiumapp.org/billing/success");
-    expect(ok).toContain("cancel_url=https://abcdefghijklmnop.chromiumapp.org/billing/cancel");
-    await s.call("/v1/billing/checkout", post({ quantity: 1, returnUrl: "https://evil.example/" }), s.token);
-    expect(decodeURIComponent(String(s.calls.at(-1)!.init!.body))).toContain("success_url=https://x/ok");
-  });
-  test("a second checkout is refused while a subscription is active; the portal handles changes", async () => {
-    const s = await signedIn();
+  test("a second checkout is refused while a plan is active; the portal handles changes", async () => {
+    const s = await withVerifiedDomain();
     expect((await s.call("/v1/billing/portal", post({}), s.token)).status).toBe(404);
     await s.store.putSubscription({
       userId: "g-1",
       customer: "cus_1",
       subscription: "s",
-      quantity: 2,
+      quantity: 1,
       status: "active",
     });
-    expect((await s.call("/v1/billing/checkout", post({ quantity: 3 }), s.token)).status).toBe(409);
+    expect((await s.call("/v1/billing/checkout", post({}), s.token)).status).toBe(409);
     expect((await s.call("/v1/billing/portal", post({}), s.token)).status).toBe(200);
-    expect(String(s.calls.at(-1)!.init!.body)).toContain("customer=cus_1");
+    const portal = decodeURIComponent(String(s.calls.at(-1)!.init!.body));
+    expect(portal).toContain("customer=cus_1");
+    expect(portal).toContain("return_url=https://site.test/app");
+    expect(portal).not.toContain("configuration=");
+    const configured = await withVerifiedDomain({ STRIPE_PORTAL_CONFIG_ID: "bpc_send_as" });
+    await configured.store.putSubscription({
+      userId: "g-1",
+      customer: "cus_1",
+      subscription: "s",
+      quantity: 1,
+      status: "active",
+    });
+    await configured.call("/v1/billing/portal", post({}), configured.token);
+    expect(String(configured.calls.at(-1)!.init!.body)).toContain("configuration=bpc_send_as");
   });
   test("webhook verifies the signature and stores the subscription", async () => {
     const s = setup();

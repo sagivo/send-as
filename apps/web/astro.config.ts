@@ -66,6 +66,14 @@ export default defineConfig({
   env: {
     schema: {
       PUBLIC_POSTHOG_KEY: envField.string({ context: "client", access: "public", optional: true }),
+      // The Send As relay (apps/hosted) the account page at /app talks to. Local dev: http://localhost:8790.
+      PUBLIC_HOSTED_URL: envField.string({ context: "client", access: "public", default: "https://relay.getsendas.com" }),
+      // Google OAuth client (public by design). /app must be an authorized redirect URI on it.
+      PUBLIC_GOOGLE_CLIENT_ID: envField.string({
+        context: "client",
+        access: "public",
+        default: "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
+      }),
     },
   },
 

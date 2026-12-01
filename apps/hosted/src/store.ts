@@ -12,15 +12,25 @@ export interface SubscriptionRow {
   status: string;
 }
 
+export interface AddressRow {
+  userId: string;
+  email: string;
+  /** Display name shown as "Name <email>". */
+  name: string;
+  createdAt: number;
+}
+
 /** Everything the Worker persists. No message content. */
 export interface Store {
   upsertUser(id: string, email: string, now: number): Promise<void>;
   getDomain(domain: string): Promise<DomainRow | null>;
   listDomains(userId: string): Promise<DomainRow[]>;
   putDomain(row: DomainRow): Promise<void>;
-  /** Records the address and returns how many distinct addresses the user has used. */
-  touchAddress(userId: string, email: string): Promise<number>;
-  countAddresses(userId: string): Promise<number>;
+  /** The account's send-as addresses, oldest first. */
+  listAddresses(userId: string): Promise<AddressRow[]>;
+  /** Adds the address, or updates its display name. */
+  putAddress(row: AddressRow): Promise<void>;
+  deleteAddress(userId: string, email: string): Promise<void>;
   getSubscription(userId: string): Promise<SubscriptionRow | null>;
   putSubscription(row: SubscriptionRow): Promise<void>;
   /** Adds one send to today's count and returns the new total. */
@@ -58,16 +68,23 @@ export class D1Store implements Store {
       .bind(row.domain, row.userId, row.resendId, row.status)
       .run();
   }
-  async touchAddress(userId: string, email: string) {
-    await this.db.prepare("INSERT OR IGNORE INTO addresses (user_id, email) VALUES (?1, ?2)").bind(userId, email).run();
-    return this.countAddresses(userId);
-  }
-  async countAddresses(userId: string) {
-    const r = await this.db
-      .prepare("SELECT COUNT(*) AS n FROM addresses WHERE user_id = ?1")
+  async listAddresses(userId: string) {
+    const { results } = await this.db
+      .prepare("SELECT user_id, email, name, created_at FROM addresses WHERE user_id = ?1 ORDER BY created_at, email")
       .bind(userId)
-      .first<{ n: number }>();
-    return r?.n ?? 0;
+      .all<{ user_id: string; email: string; name: string; created_at: number }>();
+    return results.map((r) => ({ userId: r.user_id, email: r.email, name: r.name, createdAt: r.created_at }));
+  }
+  async putAddress(row: AddressRow) {
+    await this.db
+      .prepare(
+        "INSERT INTO addresses (user_id, email, name, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, email) DO UPDATE SET name = ?3",
+      )
+      .bind(row.userId, row.email, row.name, row.createdAt)
+      .run();
+  }
+  async deleteAddress(userId: string, email: string) {
+    await this.db.prepare("DELETE FROM addresses WHERE user_id = ?1 AND email = ?2").bind(userId, email).run();
   }
   async getSubscription(userId: string) {
     const r = await this.db
@@ -113,7 +130,7 @@ export class D1Store implements Store {
 export class MemoryStore implements Store {
   users = new Map<string, string>();
   domains = new Map<string, DomainRow>();
-  addresses = new Set<string>();
+  addresses = new Map<string, AddressRow>();
   subs = new Map<string, SubscriptionRow>();
   usage = new Map<string, number>();
   async upsertUser(id: string, email: string) {
@@ -128,12 +145,16 @@ export class MemoryStore implements Store {
   async putDomain(row: DomainRow) {
     this.domains.set(row.domain, row);
   }
-  async touchAddress(userId: string, email: string) {
-    this.addresses.add(`${userId}|${email}`);
-    return this.countAddresses(userId);
+  async listAddresses(userId: string) {
+    return [...this.addresses.values()].filter((a) => a.userId === userId);
   }
-  async countAddresses(userId: string) {
-    return [...this.addresses].filter((a) => a.startsWith(`${userId}|`)).length;
+  async putAddress(row: AddressRow) {
+    const key = `${row.userId}|${row.email}`;
+    const existing = this.addresses.get(key);
+    this.addresses.set(key, existing ? { ...existing, name: row.name } : row);
+  }
+  async deleteAddress(userId: string, email: string) {
+    this.addresses.delete(`${userId}|${email}`);
   }
   async getSubscription(userId: string) {
     return this.subs.get(userId) ?? null;

@@ -17,10 +17,14 @@ export interface Env {
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
   STRIPE_PRICE_ID: string;
+  /** Stripe Customer Portal configuration (bpc_…) for Send As. Needed when the Stripe account hosts other products. */
+  STRIPE_PORTAL_CONFIG_ID?: string;
   GOOGLE_CLIENT_ID: string;
   BILLING_ENFORCED: string;
-  SUCCESS_URL: string;
-  CANCEL_URL: string;
+  /** The account page on the website (Stripe returns here). */
+  APP_URL: string;
+  /** Comma-separated web origins allowed to call the API (the website; localhost in development). */
+  WEB_ORIGINS: string;
 }
 
 export interface Deps {
@@ -35,19 +39,28 @@ const MAX_RECIPIENTS = 50;
 export const DAILY_SEND_LIMIT = 500;
 const EMAIL_RE = /^[\x21-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
-/** Browser extension redirect URLs (chrome.identity.getRedirectURL): Chrome and Firefox. */
-const RETURN_URL_RE = /^https:\/\/[a-z0-9]{8,64}\.(chromiumapp\.org|extensions\.allizom\.org)\/$/;
 const MAX_BODY_BYTES = 30 * 1024 * 1024;
 
 type Json = Record<string, unknown>;
 
 function reply(body: Json, status = 200, origin?: string | null): Response {
   const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
-  if (origin && /^(chrome|moz)-extension:\/\//.test(origin)) {
+  if (origin) {
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "origin");
   }
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+/** CORS: the extension (any install) and the website. Everything else gets no CORS headers. */
+export function allowedOrigin(origin: string | null, env: Env): string | null {
+  if (!origin) return null;
+  if (/^(chrome|moz)-extension:\/\/[a-z0-9-]+$/.test(origin)) return origin;
+  const web = (env.WEB_ORIGINS ?? "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  return web.includes(origin) ? origin : null;
 }
 
 const named = (a: { name?: string; email: string }) =>
@@ -101,24 +114,42 @@ async function sign_in(request: Request, env: Env, deps: Deps, origin: string | 
   return reply({ ok: true, token, email: identity.email }, 200, origin);
 }
 
+const plural = (n: number) => `${n} address${n === 1 ? "" : "es"}`;
+
+/** Addresses an account may set up before it pays (they can't send until then). Limits domain-registration abuse. */
+export const MAX_UNPAID_ADDRESSES = 50;
+
+const activeSubscription = async (deps: Deps, userId: string) => {
+  const sub = await deps.store.getSubscription(userId);
+  return sub && activeStatus(sub.status) ? sub : null;
+};
+
+/**
+ * Website flow: sign in → choose how many → set them up → pay → install the extension. So addresses are set up
+ * before paying (up to MAX_UNPAID_ADDRESSES); once subscribed, the plan's quantity is the limit.
+ */
+async function allowance(deps: Deps, userId: string): Promise<number> {
+  return (await activeSubscription(deps, userId))?.quantity ?? MAX_UNPAID_ADDRESSES;
+}
+
 async function entitlement(
   env: Env,
   deps: Deps,
   userId: string,
-  email: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   if (!billingEnforced(env)) return { ok: true };
-  const sub = await deps.store.getSubscription(userId);
-  if (!sub || !activeStatus(sub.status))
+  const sub = await activeSubscription(deps, userId);
+  const allowed = sub?.quantity ?? 0;
+  if (!sub)
     return {
       ok: false,
-      message: "The Send As relay needs a subscription ($5 per address per month). Subscribe in Send As settings.",
+      message: "The Send As relay needs a subscription ($5 per address per month). Subscribe at getsendas.com/app.",
     };
-  const used = await deps.store.touchAddress(userId, email);
-  if (used > sub.quantity)
+  const used = (await deps.store.listAddresses(userId)).length;
+  if (used > allowed)
     return {
       ok: false,
-      message: `Your subscription covers ${sub.quantity} address${sub.quantity === 1 ? "" : "es"}. Add more in Send As settings.`,
+      message: `Your plan covers ${plural(allowed)} but ${plural(used)} are set up. Remove some or change your plan at getsendas.com/app.`,
     };
   return { ok: true };
 }
@@ -132,7 +163,13 @@ async function send(env: Env, deps: Deps, userId: string, body: Json, origin: st
   const row = await deps.store.getDomain(domain);
   if (!row || row.userId !== userId || row.status !== "verified")
     return reply(
-      { ok: false, message: `${domain} isn't verified on your account yet. Verify it in Send As settings.` },
+      { ok: false, message: `${domain} isn't verified on your account yet. Finish it at getsendas.com/app.` },
+      403,
+      origin,
+    );
+  if (!(await deps.store.listAddresses(userId)).some((a) => a.email === email))
+    return reply(
+      { ok: false, message: `${email} isn't set up on your account. Add it at getsendas.com/app.` },
       403,
       origin,
     );
@@ -144,7 +181,7 @@ async function send(env: Env, deps: Deps, userId: string, body: Json, origin: st
   if (!all.length || all.length > MAX_RECIPIENTS || !validList(all))
     return reply({ ok: false, message: "Invalid recipients." }, 400, origin);
 
-  const pay = await entitlement(env, deps, userId, email);
+  const pay = await entitlement(env, deps, userId);
   if (!pay.ok) return reply({ ok: false, message: pay.message, stage: "billing" }, 402, origin);
   const day = new Date(deps.now).toISOString().slice(0, 10);
   if ((await deps.store.bumpUsage(userId, day)) > DAILY_SEND_LIMIT)
@@ -195,6 +232,43 @@ async function send(env: Env, deps: Deps, userId: string, body: Json, origin: st
   return reply({ ok: true }, 200, origin);
 }
 
+type Outcome<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
+interface DomainState {
+  domain: string;
+  status: "verified" | "pending";
+  records: unknown[];
+}
+const answer = <T extends object>(o: Outcome<T>, origin: string | null) =>
+  o.ok ? reply({ ok: true, ...o.data }, 200, origin) : reply({ ok: false, message: o.message }, o.status, origin);
+
+/** Registers the domain with the provider on first use; afterwards reports its state. */
+async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string): Promise<Outcome<DomainState>> {
+  if (!DOMAIN_RE.test(domain)) return { ok: false, status: 400, message: "Enter a domain like yourbiz.com." };
+  const existing = await deps.store.getDomain(domain);
+  if (existing && existing.userId !== userId)
+    return { ok: false, status: 409, message: "That domain is already registered to another account." };
+  if (existing) return domainStatus(env, deps, domain, userId);
+  const created = await resend(env, deps, "/domains", { method: "POST", body: JSON.stringify({ name: domain }) });
+  const data = (await created.json().catch(() => ({}))) as ResendDomain;
+  if (!created.ok || !data.id)
+    return { ok: false, status: 502, message: "Couldn't register that domain. Check the name." };
+  await deps.store.putDomain({ domain, userId, resendId: data.id, status: "pending" });
+  return { ok: true, data: { domain, status: "pending", records: data.records ?? [] } };
+}
+
+/** Asks the provider to re-check DNS, then reports the current state and the records to add. */
+async function domainStatus(env: Env, deps: Deps, domain: string, userId: string): Promise<Outcome<DomainState>> {
+  const row = await deps.store.getDomain(domain);
+  if (!row || row.userId !== userId) return { ok: false, status: 404, message: "Unknown domain." };
+  if (row.status !== "verified") await resend(env, deps, `/domains/${row.resendId}/verify`, { method: "POST" });
+  const response = await resend(env, deps, `/domains/${row.resendId}`);
+  const data = (await response.json().catch(() => ({}))) as ResendDomain;
+  if (!response.ok) return { ok: false, status: 502, message: "Couldn't check the domain. Try again." };
+  const status = data.status === "verified" ? "verified" : "pending";
+  if (status !== row.status) await deps.store.putDomain({ ...row, status });
+  return { ok: true, data: { domain, status, records: data.records ?? [] } };
+}
+
 async function domains(
   request: Request,
   env: Env,
@@ -206,56 +280,70 @@ async function domains(
   if (request.method === "POST" && path === "/v1/domains") {
     const body = await readJson(request);
     const domain = (typeof body?.domain === "string" ? body.domain : "").trim().toLowerCase();
-    if (!DOMAIN_RE.test(domain)) return reply({ ok: false, message: "Enter a domain like yourbiz.com." }, 400, origin);
-    const existing = await deps.store.getDomain(domain);
-    if (existing && existing.userId !== userId)
-      return reply({ ok: false, message: "That domain is already registered to another account." }, 409, origin);
-    if (existing) return domainStatus(env, deps, existing.domain, userId, origin);
-    const created = await resend(env, deps, "/domains", { method: "POST", body: JSON.stringify({ name: domain }) });
-    const data = (await created.json().catch(() => ({}))) as ResendDomain;
-    if (!created.ok || !data.id)
-      return reply({ ok: false, message: "Couldn't register that domain. Check the name." }, 502, origin);
-    await deps.store.putDomain({ domain, userId, resendId: data.id, status: "pending" });
-    return reply({ ok: true, domain, status: "pending", records: data.records ?? [] }, 200, origin);
+    return answer(await ensureDomain(env, deps, userId, domain), origin);
   }
   const match = /^\/v1\/domains\/([^/]+)$/.exec(path);
   if (request.method === "GET" && match)
-    return domainStatus(env, deps, decodeURIComponent(match[1]!).toLowerCase(), userId, origin);
+    return answer(await domainStatus(env, deps, decodeURIComponent(match[1]!).toLowerCase(), userId), origin);
   return reply({ ok: false, message: "Not found" }, 404, origin);
 }
 
-/** Asks the provider to re-check DNS, then reports the current state and the records to add. */
-async function domainStatus(
+/** The send-as addresses on an account: added and removed on the website, read by the extension. */
+async function addresses(
+  request: Request,
   env: Env,
   deps: Deps,
-  domain: string,
   userId: string,
+  path: string,
   origin: string | null,
 ): Promise<Response> {
-  const row = await deps.store.getDomain(domain);
-  if (!row || row.userId !== userId) return reply({ ok: false, message: "Unknown domain." }, 404, origin);
-  if (row.status !== "verified") await resend(env, deps, `/domains/${row.resendId}/verify`, { method: "POST" });
-  const response = await resend(env, deps, `/domains/${row.resendId}`);
-  const data = (await response.json().catch(() => ({}))) as ResendDomain;
-  if (!response.ok) return reply({ ok: false, message: "Couldn't check the domain. Try again." }, 502, origin);
-  const status = data.status === "verified" ? "verified" : "pending";
-  if (status !== row.status) await deps.store.putDomain({ ...row, status });
-  return reply({ ok: true, domain, status, records: data.records ?? [] }, 200, origin);
+  if (request.method === "POST" && path === "/v1/addresses") {
+    const body = await readJson(request);
+    const email = (typeof body?.email === "string" ? body.email : "").trim().toLowerCase();
+    const name = (typeof body?.name === "string" ? body.name : "")
+      .replace(/[\r\n<>"]/g, " ")
+      .trim()
+      .slice(0, 100);
+    if (!EMAIL_RE.test(email) || email.length > 254)
+      return reply({ ok: false, message: "Enter an address like you@yourbiz.com." }, 400, origin);
+    const current = await deps.store.listAddresses(userId);
+    const isNew = !current.some((a) => a.email === email);
+    const allowed = await allowance(deps, userId);
+    if (isNew && current.length >= allowed)
+      return reply(
+        {
+          ok: false,
+          message:
+            allowed === MAX_UNPAID_ADDRESSES
+              ? `You can set up ${MAX_UNPAID_ADDRESSES} addresses before paying. Pay for these first, then add more.`
+              : `Your plan covers ${plural(allowed)}. Change your plan to add another.`,
+          stage: "billing",
+        },
+        402,
+        origin,
+      );
+    const domain = await ensureDomain(env, deps, userId, email.slice(email.lastIndexOf("@") + 1));
+    if (!domain.ok) return answer(domain, origin);
+    await deps.store.putAddress({ userId, email, name, createdAt: deps.now });
+    return reply({ ok: true, address: { email, name, status: domain.data.status }, domain: domain.data }, 200, origin);
+  }
+  const match = /^\/v1\/addresses\/([^/]+)$/.exec(path);
+  if (request.method === "DELETE" && match) {
+    await deps.store.deleteAddress(userId, decodeURIComponent(match[1]!).toLowerCase());
+    return reply({ ok: true }, 200, origin);
+  }
+  return reply({ ok: false, message: "Not found" }, 404, origin);
 }
 
 async function billing(
-  request: Request,
   env: Env,
   deps: Deps,
   session: { sub: string; email: string },
   origin: string | null,
 ): Promise<Response> {
-  const body = await readJson(request);
-  const quantity = Number(body?.quantity);
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 500)
-    return reply({ ok: false, message: "Choose how many addresses (1 or more)." }, 400, origin);
-  // The extension passes its own browser redirect URL so checkout returns to the page that started it.
-  const returnUrl = typeof body?.returnUrl === "string" && RETURN_URL_RE.test(body.returnUrl) ? body.returnUrl : null;
+  // You pay for the addresses you set up: the quantity is the number on the account, not a number the page sends.
+  const quantity = (await deps.store.listAddresses(session.sub)).length;
+  if (quantity < 1) return reply({ ok: false, message: "Set up at least one address first." }, 400, origin);
   const existing = await deps.store.getSubscription(session.sub);
   if (existing && activeStatus(existing.status))
     return reply(
@@ -267,13 +355,11 @@ async function billing(
     mode: "subscription",
     "line_items[0][price]": env.STRIPE_PRICE_ID,
     "line_items[0][quantity]": String(quantity),
-    "line_items[0][adjustable_quantity][enabled]": "true",
-    "line_items[0][adjustable_quantity][minimum]": "1",
     customer_email: session.email,
     client_reference_id: session.sub,
     "subscription_data[metadata][user_id]": session.sub,
-    success_url: returnUrl ? `${returnUrl}billing/success` : env.SUCCESS_URL,
-    cancel_url: returnUrl ? `${returnUrl}billing/cancel` : env.CANCEL_URL,
+    success_url: `${env.APP_URL}?checkout=success`,
+    cancel_url: `${env.APP_URL}?checkout=cancel`,
   });
   const response = await deps.fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
@@ -287,14 +373,17 @@ async function billing(
 }
 
 /** Stripe's customer portal: change the number of addresses, update the card, cancel. */
-async function portal(env: Env, deps: Deps, userId: string, body: Json | null, origin: string | null) {
+async function portal(env: Env, deps: Deps, userId: string, origin: string | null) {
   const sub = await deps.store.getSubscription(userId);
   if (!sub?.customer) return reply({ ok: false, message: "No subscription yet." }, 404, origin);
-  const returnUrl = typeof body?.returnUrl === "string" && RETURN_URL_RE.test(body.returnUrl) ? body.returnUrl : null;
   const response = await deps.fetch("https://api.stripe.com/v1/billing_portal/sessions", {
     method: "POST",
     headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ customer: sub.customer, return_url: returnUrl ?? env.SUCCESS_URL }),
+    body: new URLSearchParams({
+      customer: sub.customer,
+      return_url: env.APP_URL,
+      ...(env.STRIPE_PORTAL_CONFIG_ID ? { configuration: env.STRIPE_PORTAL_CONFIG_ID } : {}),
+    }),
   });
   const data = (await response.json().catch(() => ({}))) as { url?: string };
   if (!response.ok || !data.url) return reply({ ok: false, message: "Couldn't open billing. Try again." }, 502, origin);
@@ -343,14 +432,14 @@ async function stripeWebhook(request: Request, env: Env, deps: Deps): Promise<Re
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
-  const origin = request.headers.get("origin");
+  const origin = allowedOrigin(request.headers.get("origin"), env);
 
   if (request.method === "OPTIONS") {
     const headers = new Headers();
-    if (origin && /^(chrome|moz)-extension:\/\//.test(origin)) {
+    if (origin) {
       headers.set("access-control-allow-origin", origin);
       headers.set("access-control-allow-headers", "authorization, content-type");
-      headers.set("access-control-allow-methods", "GET, POST");
+      headers.set("access-control-allow-methods", "GET, POST, DELETE");
       headers.set("access-control-max-age", "86400");
       headers.set("vary", "origin");
     }
@@ -372,16 +461,23 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   ) {
     const list = await deps.store.listDomains(session.sub);
     const sub = await deps.store.getSubscription(session.sub);
+    const verified = new Set(list.filter((d) => d.status === "verified").map((d) => d.domain));
+    const configured = await deps.store.listAddresses(session.sub);
     return reply(
       {
         ok: true,
         email: session.email,
         domains: list.map((d) => ({ domain: d.domain, status: d.status })),
+        addresses: configured.map((a) => ({
+          email: a.email,
+          name: a.name,
+          status: verified.has(a.email.slice(a.email.lastIndexOf("@") + 1)) ? "verified" : "pending",
+        })),
         billing: {
           enforced: billingEnforced(env),
           status: sub?.status ?? "none",
           quantity: sub?.quantity ?? 0,
-          addresses: await deps.store.countAddresses(session.sub),
+          addresses: configured.length,
         },
       },
       200,
@@ -389,9 +485,10 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
     );
   }
   if (url.pathname.startsWith("/v1/domains")) return domains(request, env, deps, session.sub, url.pathname, origin);
+  if (url.pathname.startsWith("/v1/addresses")) return addresses(request, env, deps, session.sub, url.pathname, origin);
   if (request.method !== "POST") return reply({ ok: false, message: "Method not allowed" }, 405, origin);
-  if (url.pathname === "/v1/billing/checkout") return billing(request, env, deps, session, origin);
-  if (url.pathname === "/v1/billing/portal") return portal(env, deps, session.sub, await readJson(request), origin);
+  if (url.pathname === "/v1/billing/checkout") return billing(env, deps, session, origin);
+  if (url.pathname === "/v1/billing/portal") return portal(env, deps, session.sub, origin);
   if (url.pathname === "/v1/send") {
     const body = await readJson(request);
     if (!body) return reply({ ok: false, message: "Invalid or too large request." }, 400, origin);

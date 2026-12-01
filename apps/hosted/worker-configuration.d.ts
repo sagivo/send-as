@@ -6,8 +6,8 @@ interface __BaseEnv_Env {
 	GOOGLE_CLIENT_ID: string;
 	BILLING_ENFORCED: string;
 	STRIPE_PRICE_ID: string;
-	SUCCESS_URL: string;
-	CANCEL_URL: string;
+	APP_URL: string;
+	WEB_ORIGINS: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -20,7 +20,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "GOOGLE_CLIENT_ID" | "BILLING_ENFORCED" | "STRIPE_PRICE_ID" | "SUCCESS_URL" | "CANCEL_URL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "GOOGLE_CLIENT_ID" | "BILLING_ENFORCED" | "STRIPE_PRICE_ID" | "APP_URL" | "WEB_ORIGINS">> {}
 }
 declare module "*.txt" {
 	const value: string;

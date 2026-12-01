@@ -100,6 +100,9 @@ export type Request =
   | { type: "unlock"; passphrase: string }
   | { type: "lock" }
   | { type: "openUnlock" }
+  | { type: "signIn" }
+  | { type: "signOut" }
+  | { type: "sync" }
   | { type: "health"; ok: boolean; missing: string[] }
   | { type: "account"; account: GmailAccount };
 
@@ -108,6 +111,16 @@ export interface GmailAccount {
   email: string;
   name: string;
 }
+
+/** Result of reading the Send As account (popup and background). */
+export type SyncResult =
+  | {
+      ok: true;
+      email: string;
+      addresses: { email: string; ready: boolean }[];
+      plan: { status: string; quantity: number };
+    }
+  | { ok: false; code: "signedOut" | "locked" | "expired" | "offline"; message?: string };
 
 export interface HealthRecord {
   ok: boolean;

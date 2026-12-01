@@ -28,8 +28,11 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
     </nav>
     <div class="flex items-center gap-1.5 sm:gap-2">
       <ThemeToggle />
-      <a href="/install" class="btn btn-primary px-3.5 sm:px-4">
-        Install
+      <a href="/app" class="btn btn-ghost hidden sm:inline-flex">
+        Sign in
+      </a>
+      <a href="/app" class="btn btn-primary px-3.5 sm:px-4">
+        Get started
       </a>
       <button
         type="button"
@@ -69,11 +72,11 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
       ))}
     </nav>
     <div class="container-page grid gap-3 border-t py-4">
-      <a href="/install" class="btn btn-primary btn-lg w-full">
-        Install the extension
+      <a href="/app" class="btn btn-primary btn-lg w-full">
+        Get started
       </a>
-      <a href="/docs/setup" class="btn btn-secondary btn-lg w-full">
-        Read the setup guide
+      <a href="/install" class="btn btn-secondary btn-lg w-full">
+        Install the extension
       </a>
     </div>
   </div>

@@ -15,6 +15,8 @@ export interface Props {
   article?: { publishedTime: Date; modifiedTime?: Date; author?: string; tags?: string[] };
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   bodyClass?: string;
+  /** false on pages that hold account data (the /app session): no third-party scripts at all. */
+  analytics?: boolean;
 }
 
 const {
@@ -26,6 +28,7 @@ const {
   article,
   jsonLd,
   bodyClass = "",
+  analytics = true,
 } = Astro.props;
 
 const fullTitle = title ? `${title} · ${site.name}` : `${site.name} — ${site.tagline}`;
@@ -109,7 +112,7 @@ const structuredData = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : []
     ))}
     <slot name="head" />
   </head>
-  <body class:list={["min-h-dvh", bodyClass]}>
+  <body class:list={["min-h-dvh", bodyClass]} data-analytics={analytics ? undefined : "off"}>
     <a
       href="#main"
       class="sr-only z-[100] rounded-lg bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -134,7 +137,9 @@ const structuredData = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : []
       // Analytics loads when the browser is idle, never blocking first paint —
       // but within a second, so quick bounces (often the first, attributed
       // visit) still count. Safari has no requestIdleCallback.
-      if ("requestIdleCallback" in window) requestIdleCallback(() => void initAnalytics(), { timeout: 1000 });
+      if (document.body.dataset.analytics === "off") {
+        // Account pages load nothing from third parties.
+      } else if ("requestIdleCallback" in window) requestIdleCallback(() => void initAnalytics(), { timeout: 1000 });
       else setTimeout(() => void initAnalytics(), 300);
     </script>
   </body>

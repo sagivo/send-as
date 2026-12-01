@@ -11,8 +11,8 @@ export const hero = {
   title: "Keep sending as you@yourbiz.com from Gmail",
   highlight: "you@yourbiz.com",
   subtitle:
-    "An open-source browser extension that adds a From picker back to Gmail. Your mail goes straight to your own email provider, never through our servers. Set up in about 5 minutes.",
-  primaryCta: { label: "Install the extension", href: "/install" },
+    "Sign in here, add your addresses, verify your domain and pay. A small open-source extension then adds a From picker back to Gmail. About 5 minutes. Prefer to run it all yourself? Manual setup is free.",
+  primaryCta: { label: "Get started", href: "/app" },
   secondaryCta: { label: "What's changing in Gmail?", href: "/gmail-send-as-removed-2027" },
   note: { text: "Google's notice", href: GOOGLE_NOTICE_URL },
 };
@@ -72,19 +72,19 @@ export const features = {
 
 export const steps = {
   eyebrow: "How it works",
-  title: "Five minutes from install to your first send",
+  title: "Five minutes from sign-in to your first send",
   items: [
     {
-      title: "Install the extension",
-      text: "Chrome and Firefox. Store listings aren't live yet, so for now you install from GitHub (a few clicks).",
+      title: "Set up your addresses here",
+      text: "Sign in with Google, choose how many addresses you want, and add the DNS records we show you. Then pay $5 per address per month.",
     },
     {
-      title: "Choose how to send",
-      text: "Paste an email API key, or press the Deploy to Cloudflare button to create your own relay for SMTP hosts. We check your DNS and send a test.",
+      title: "Install the extension",
+      text: "Chrome and Firefox. Click its icon, log in with the same Google account, and your addresses appear by themselves.",
     },
     {
       title: "Send as your domain",
-      text: "Pick your business address in Gmail, write, and press Send. Add the one-time filter so the copy lands in a label.",
+      text: "Pick your business address in Gmail's new From bar, write, and press Send. Add the one-time filter so the copy lands in a label.",
     },
   ],
 };
@@ -92,18 +92,18 @@ export const steps = {
 /** Why it's safe: replaces testimonials (no customers yet, so no quotes). */
 export const trust = {
   eyebrow: "Privacy",
-  title: "What we can see: nothing",
+  title: "What we can see, and what we can't",
   subtitle: "You're trusting an extension with your email address and keys, so here is exactly where everything lives.",
   items: [
     {
       icon: "Server",
-      title: "No backend, no accounts",
-      text: "This site is static. The extension has no server of ours to talk to: no sign-up, no logs, no analytics and no telemetry in the extension.",
+      title: "No message content, no logs",
+      text: "With the Send As relay we store your account, addresses and plan, never your messages, and nothing is logged. Set it up manually and nothing passes through us at all. No telemetry in the extension.",
     },
     {
       icon: "KeyRound",
-      title: "No Google permissions",
-      text: "We don't use Google sign-in or the Gmail API, so there is nothing for Google to grant us and nothing for us to read in your mailbox.",
+      title: "No Gmail permissions",
+      text: "Google sign-in only tells us who you are. We never use the Gmail API or ask for Gmail access, so there is nothing for us to read in your mailbox.",
     },
     {
       icon: "LockKeyhole",
@@ -175,6 +175,6 @@ export const faqs = [
 
 export const cta = {
   title: "Don't lose your business address in January",
-  subtitle: "Open source, about five minutes to set up, $5 per address a month once billing opens. No account needed.",
-  button: { label: "Install the extension", href: "/install" },
+  subtitle: "About five minutes to set up, $5 per address a month. Or run it yourself, free and open source.",
+  button: { label: "Get started", href: "/app" },
 };

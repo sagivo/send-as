@@ -1,7 +1,15 @@
 import path from "node:path";
 import { chromium, expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { brokenCompose, inlineReply, newCompose } from "../../apps/extension/test/fixtures/gmail";
-import { hostRules, MockProviders, RELAY_PORT, RELAY_SECRET, RelayServer, SmtpSink } from "../support/servers";
+import {
+  hostRules,
+  MockProviders,
+  PROVIDER_PORT,
+  RELAY_PORT,
+  RELAY_SECRET,
+  RelayServer,
+  SmtpSink,
+} from "../support/servers";
 
 /**
  * The real extension (the E2E build of apps/extension) in real Chromium, against:
@@ -115,15 +123,17 @@ test.beforeAll(async () => {
       `--disable-extensions-except=${EXTENSION}`,
       `--load-extension=${EXTENSION}`,
       "--ignore-certificate-errors",
-      `--host-resolver-rules=${hostRules}`,
+      // The first-run tab opens the website's account page: answer it locally instead of the real site.
+      `--host-resolver-rules=${hostRules},MAP getsendas.com 127.0.0.1:${PROVIDER_PORT}`,
     ],
   });
   await routeGmail(context);
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   extensionId = new URL(worker.url()).host;
-  // The install handler opens the welcome tab; wait for it rather than guessing when.
-  await expect.poll(() => context.pages().some((p) => p.url().includes("app.html")), { timeout: 15_000 }).toBe(true);
-  firstRunPage = context.pages().find((p) => p.url().includes("app.html"))!;
+  // The install handler opens the website's account page; wait for it rather than guessing when.
+  const isAppPage = (p: Page) => p.url().includes("getsendas.com/app");
+  await expect.poll(() => context.pages().some(isAppPage), { timeout: 15_000 }).toBe(true);
+  firstRunPage = context.pages().find(isAppPage)!;
 });
 
 test.afterAll(async () => {
@@ -131,21 +141,24 @@ test.afterAll(async () => {
   await Promise.all([providers.stop(), sink.stop(), relay.stop()]);
 });
 
-test("first run: welcome flow starts with Google sign-in, with a manual route beside it", async () => {
-  // On first install the extension opens its welcome page: sign in is the first thing.
-  const page = firstRunPage;
-  await expect(page).toHaveURL(`chrome-extension://${extensionId}/app.html`);
-  await expect(page.getByRole("heading", { name: /Send from your own address/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Set it up manually" })).toHaveAttribute("href", /\/docs\/manual$/);
-  await page.close();
+test("first run: setup continues on the website; the popup is just a login", async () => {
+  // Setup (addresses, DNS, payment) lives on the website, so the install opens its account page.
+  await expect(firstRunPage).toHaveURL("https://getsendas.com/app?installed=1");
+  await firstRunPage.close();
 
-  // The popup offers the same two routes: Google login first, manual second.
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   const buttons = popup.getByRole("button");
   await expect(buttons.nth(0)).toHaveText("Log in with Google");
-  await expect(buttons.nth(1)).toHaveText("Set it up manually (no account)");
+  await expect(buttons.nth(1)).toHaveText("Set it up manually");
+  await expect(popup.getByRole("link", { name: /Set up your addresses on getsendas.com/ })).toHaveAttribute(
+    "href",
+    "https://getsendas.com/app",
+  );
+  // No vault yet: logging in asks for a passphrase first (the session is stored encrypted).
+  await buttons.nth(0).click();
+  await expect(popup.getByLabel("Repeat passphrase")).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await popup.close();
 });
 

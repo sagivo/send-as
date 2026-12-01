@@ -33,6 +33,7 @@ export const site = {
     {
       title: "Product",
       links: [
+        { label: "Get started", href: "/app" },
         { label: "Install", href: "/install" },
         { label: "Features", href: "/#features" },
         { label: "Pricing", href: "/pricing" },
@@ -79,4 +80,4 @@ export const posthogHosts = (region: "us" | "eu") => ({
 });
 
 /** Paths that should never be indexed or listed in the sitemap. */
-export const NOINDEX_PATHS = ["/404"];
+export const NOINDEX_PATHS = ["/404", "/app"];

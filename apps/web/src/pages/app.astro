@@ -1,0 +1,26 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+---
+
+<MarketingLayout
+  title="Your account"
+  description="Sign in, choose your send-as addresses, verify your domain, pay, and install the Send As extension."
+  noindex
+  analytics={false}
+>
+  <section class="container-page max-w-2xl py-10 sm:py-14">
+    <div id="account-root" aria-live="polite" aria-busy="false">
+      <div class="skeleton mb-8 h-2 w-full"></div>
+      <div class="skeleton h-10 w-3/4"></div>
+      <div class="skeleton mt-4 h-5 w-full"></div>
+      <div class="skeleton mt-8 h-40 w-full rounded-2xl"></div>
+    </div>
+    <noscript>
+      <p class="alert alert-warning">This page needs JavaScript to sign you in and manage your addresses.</p>
+    </noscript>
+  </section>
+</MarketingLayout>
+
+<script>
+  import "../lib/account/app";
+</script>

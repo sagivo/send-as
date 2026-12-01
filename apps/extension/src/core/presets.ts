@@ -11,7 +11,8 @@ export const GOOGLE_CLIENT_ID = "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleuserco
 
 /** The hands-on guide for running everything yourself, with no account and nothing through us. */
 export const MANUAL_URL = "https://getsendas.com/docs/manual";
-export const PRICE_PER_ADDRESS = 5;
+/** The website's account page: plan, payment, adding addresses and their DNS all happen there. */
+export const APP_URL = "https://getsendas.com/app";
 
 export const DOCS_URL = "https://getsendas.com/docs/setup";
 export const REPO_URL = "https://github.com/sagivo/send-as";

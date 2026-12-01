@@ -1,3 +1,4 @@
+import { SESSION_SECRET_ID } from "./account";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { senderForThread } from "./reply";
 import { sendDraft, validateDraft } from "./send";
@@ -54,6 +55,8 @@ beforeEach(async () => {
   await vault.create("correct horse");
   await saveSettings(settings, { ...DEFAULT_SETTINGS, senders: Object.values(senders) });
   for (const id of Object.keys(senders)) await vault.set(id, `secret-${id}`);
+  // Hosted addresses share the account's session token (SESSION_SECRET_ID), not a per-address secret.
+  await vault.set(SESSION_SECRET_ID, "session-token");
 });
 
 describe("Send As relay (hosted) transport", () => {
@@ -62,7 +65,7 @@ describe("Send As relay (hosted) transport", () => {
     expect(result).toMatchObject({ ok: true });
     const call = calls[0]!;
     expect(call.url).toBe("https://relay.getsendas.com/v1/send");
-    expect((call.init.headers as Record<string, string>).authorization).toBe("Bearer secret-hosted");
+    expect((call.init.headers as Record<string, string>).authorization).toBe("Bearer session-token");
     expect(call.json.message).toMatchObject({
       from: { email: "sam@biz.com", name: "Sam" },
       to: ["client@example.com"],

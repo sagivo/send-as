@@ -1,3 +1,4 @@
+import { secretIdFor } from "./account";
 import { getLicenceStatus, licensedSenders } from "./licence";
 import { buildMessage, isEmail, newMessageId } from "./mime";
 import { loadSettings } from "./settings";
@@ -64,7 +65,7 @@ export async function sendDraft(deps: SendDeps, senderId: string, draft: Draft):
 
   let secret: string | undefined;
   try {
-    secret = await deps.vault.get(sender.id);
+    secret = await deps.vault.get(secretIdFor(sender));
   } catch (error) {
     if (error instanceof LockedError) return { ok: false, code: "locked", message: error.message, retryable: true };
     throw error;
@@ -73,7 +74,10 @@ export async function sendDraft(deps: SendDeps, senderId: string, draft: Draft):
     return {
       ok: false,
       code: "not_found",
-      message: "This address has no saved key. Re-enter it in Settings.",
+      message:
+        sender.transport.kind === "hosted"
+          ? "You're signed out of Send As. Click the Send As icon and log in again."
+          : "This address has no saved key. Re-enter it in Settings.",
       retryable: false,
     };
 

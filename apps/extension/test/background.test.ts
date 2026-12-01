@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { createHandler } from "../src/background/handler";
-import { saveSettings } from "../src/core/settings";
+import { createHandler, SYNC_EVERY_MS } from "../src/background/handler";
+import { loadAccount, SESSION_SECRET_ID } from "../src/core/account";
+import { loadSettings, saveSettings } from "../src/core/settings";
 import { memoryStore } from "../src/core/store";
 import { DEFAULT_SETTINGS, type Draft, type SendOutcome } from "../src/core/types";
 import { Vault } from "../src/core/vault";
@@ -122,5 +123,84 @@ describe("account report", () => {
     expect(await settings.get("gmailAccount")).toEqual({ email: "sam@gmail.com", name: "Sam S" });
     await handle({ type: "account", account: { email: "nope", name: "x" } }, gmail);
     expect(await settings.get("gmailAccount")).toEqual({ email: "sam@gmail.com", name: "Sam S" });
+  });
+});
+
+describe("Send As account: log in here, manage on the website", () => {
+  const me = (addresses: { email: string; name: string; status: string }[]) =>
+    Response.json({ ok: true, email: "sam@gmail.com", addresses, billing: { status: "active", quantity: 2 } });
+
+  function setupAccount(respond: (url: string) => Response, clock = { t: 1_000_000 }) {
+    const requests: string[] = [];
+    const openApp = mock(async () => {});
+    const h = createHandler({
+      settings,
+      vault,
+      openOptions,
+      openApp,
+      now: () => clock.t,
+      fetch: (async (url: string) => {
+        requests.push(url);
+        return respond(url);
+      }) as unknown as typeof fetch,
+      signIn: async () => ({ token: "tok-1", email: "sam@gmail.com" }),
+    });
+    return { h, requests, openApp, clock };
+  }
+
+  test("login stores the session encrypted and pulls the website's addresses", async () => {
+    const { h, openApp } = setupAccount(() => me([{ email: "sam@biz.com", name: "Sam", status: "verified" }]));
+    const result = (await h({ type: "signIn" }, page)) as any;
+    expect(result).toMatchObject({
+      ok: true,
+      email: "sam@gmail.com",
+      sync: { ok: true, addresses: [{ email: "sam@biz.com", ready: true }] },
+    });
+    expect(await vault.get(SESSION_SECRET_ID)).toBe("tok-1");
+    expect((await loadAccount(settings))?.email).toBe("sam@gmail.com");
+    expect(openApp).not.toHaveBeenCalled();
+    const state = (await h({ type: "state" }, gmail)) as any;
+    expect(state.senders.map((s: { email: string }) => s.email)).toContain("sam@biz.com");
+  });
+
+  test("login with nothing set up yet continues on the website", async () => {
+    const { h, openApp } = setupAccount(() => me([]));
+    await h({ type: "signIn" }, page);
+    expect(openApp).toHaveBeenCalled();
+  });
+
+  test("Gmail pages can't log in, log out or sync; login needs the vault unlocked", async () => {
+    const { h } = setupAccount(() => me([]));
+    expect(await h({ type: "signIn" }, gmail)).toMatchObject({ ok: false });
+    expect(await h({ type: "signOut" }, gmail)).toEqual({ ok: false });
+    expect(await h({ type: "sync" }, gmail)).toMatchObject({ ok: false });
+    await vault.lock();
+    expect(await h({ type: "signIn" }, page)).toMatchObject({ ok: false, code: "locked" });
+  });
+
+  test("Gmail's state request refreshes the addresses at most every few minutes", async () => {
+    let addresses = [{ email: "sam@biz.com", name: "", status: "verified" }];
+    const { h, requests, clock } = setupAccount(() => me(addresses));
+    await h({ type: "signIn" }, page);
+    const before = requests.length;
+    addresses = [...addresses, { email: "new@biz.com", name: "", status: "verified" }];
+    await h({ type: "state" }, gmail);
+    expect(requests.length).toBe(before); // just synced at login
+    clock.t += SYNC_EVERY_MS + 1;
+    const state = (await h({ type: "state" }, gmail)) as any;
+    expect(requests.length).toBe(before + 1);
+    expect(state.senders.map((s: { email: string }) => s.email)).toContain("new@biz.com");
+  });
+
+  test("an expired session signs out and removes the hosted addresses", async () => {
+    let expired = false;
+    const { h } = setupAccount(() =>
+      expired ? new Response("{}", { status: 401 }) : me([{ email: "sam@biz.com", name: "", status: "verified" }]),
+    );
+    await h({ type: "signIn" }, page);
+    expired = true;
+    expect(await h({ type: "sync" }, page)).toMatchObject({ ok: false, code: "expired" });
+    expect(await loadAccount(settings)).toBeUndefined();
+    expect((await loadSettings(settings)).senders.some((s) => s.transport.kind === "hosted")).toBe(false);
   });
 });

@@ -8,13 +8,14 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 - which sends straight from your browser to **your own provider** (an HTTPS email API such as Resend, Postmark, SendGrid or Mailgun), or through a tiny **relay Worker you deploy to your own Cloudflare account** for SMTP-only hosts (cPanel, GoDaddy…),
 - and keeps a copy in Gmail (BCC + a one-time filter, or IMAP into Sent through your own relay).
 
-There is no Send As server, no account and no Google sign-in or Gmail API (so no OAuth scopes and no security assessment). Your credentials are either encrypted in the extension with a passphrase you choose, or live as secrets in your own Cloudflare account.
+With the Send As relay, setup happens on the website (`/app`): sign in with Google (identity only), choose how many addresses, set them up and verify the domain, pay, then install the extension and log in. The extension only does what has to be local: the Gmail compose integration, the login and the passphrase vault. Self-hosting needs no account and no request to us. There is no Gmail API and no Gmail scope (so no OAuth verification or security assessment).
 
 | Part                               | What it is                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
 | [`apps/extension`](apps/extension) | The extension: Gmail adapter, From picker, send pipeline, passphrase vault, setup UI |
 | [`apps/relay`](apps/relay)         | The user-owned SMTP relay (Cloudflare Worker, stateless, no logs)                    |
-| [`apps/web`](apps/web)             | Static website on Cloudflare Pages: landing, docs, host help pages, SEO              |
+| [`apps/web`](apps/web)             | Static website on Cloudflare Pages: landing, docs, help pages, account page (`/app`) |
+| [`apps/hosted`](apps/hosted)       | The Send As relay API: accounts, addresses, domains, Stripe billing, sending         |
 | [`store/`](store)                  | Chrome Web Store + Firefox Add-ons listings, permission text, privacy policy         |
 | [`PLAN.md`](PLAN.md)               | Architecture, scope/CASA decision, 30-day plan, risks, blockers                      |
 
