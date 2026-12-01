@@ -15,7 +15,7 @@ export function manifest(target: Target, version: string) {
     version,
     description:
       "Send from your own address in Gmail. Adds a From picker to compose and sends through your own provider. Nothing goes through us.",
-    homepage_url: "https://github.com/sagivo/sendas-bridge",
+    homepage_url: "https://github.com/sagivo/send-as",
     icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
     permissions: ["storage"],
     host_permissions: ["https://mail.google.com/*"],

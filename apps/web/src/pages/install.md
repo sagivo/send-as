@@ -9,7 +9,7 @@ updated: December 1, 2026
 
 Send As is an open-source (MIT) browser extension. There is **no account to create**: you install it, tell it how to send, and a From picker appears in Gmail.
 
-> **Not in the stores yet.** The Chrome Web Store and Firefox Add-ons listings are not live. Until they are, install from the [GitHub repository](https://github.com/sagivo/sendas-bridge) as below. This page will link the store listings once they exist.
+> **Not in the stores yet.** The Chrome Web Store and Firefox Add-ons listings are not live. Until they are, install from the [GitHub repository](https://github.com/sagivo/send-as) as below. This page will link the store listings once they exist.
 
 ## Choose your browser
 
@@ -21,7 +21,7 @@ Send As is an open-source (MIT) browser extension. There is **no account to crea
 
 ## Chrome and Chromium browsers
 
-1. Open the [GitHub repository](https://github.com/sagivo/sendas-bridge) and download the latest **chrome** zip from **Releases** (or clone the repository and build it, see its README).
+1. Open the [GitHub repository](https://github.com/sagivo/send-as) and download the latest **chrome** zip from **Releases** (or clone the repository and build it, see its README).
 2. Unzip it to a folder you will keep, because Chrome loads the extension from there.
 3. Go to `chrome://extensions` and turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the unzipped folder.

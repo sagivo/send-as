@@ -15,7 +15,7 @@ Send As is an open-source browser extension (with an optional relay you deploy y
 
 ## License
 
-The Software is released under the **MIT license**; the license text in the [repository](https://github.com/sagivo/sendas-bridge) governs your use of the code. These terms cover use of the website and the project in general and don't restrict the rights the MIT license gives you.
+The Software is released under the **MIT license**; the license text in the [repository](https://github.com/sagivo/send-as) governs your use of the code. These terms cover use of the website and the project in general and don't restrict the rights the MIT license gives you.
 
 ## Your accounts and credentials
 

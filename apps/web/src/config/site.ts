@@ -20,7 +20,7 @@ export const site = {
   /** Social profiles (add once they exist; the footer and JSON-LD skip empty entries). */
   social: {} as { x?: string; github?: string },
   /** Public source repository (MIT). */
-  repo: "https://github.com/sagivo/sendas-bridge",
+  repo: "https://github.com/sagivo/send-as",
   nav: [
     { label: "Features", href: "/#features" },
     { label: "Docs", href: "/docs" },
@@ -37,7 +37,7 @@ export const site = {
         { label: "Features", href: "/#features" },
         { label: "Pricing", href: "/pricing" },
         { label: "FAQ", href: "/#faq" },
-        { label: "Source code", href: "https://github.com/sagivo/sendas-bridge" },
+        { label: "Source code", href: "https://github.com/sagivo/send-as" },
       ],
     },
     {

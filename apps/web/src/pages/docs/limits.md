@@ -55,4 +55,4 @@ Gmail has no official extension API for compose, so Send As works by reading and
 
 ## Not built in yet
 
-Amazon SES, Fastmail JMAP, Microsoft Graph and Cloudflare Email Sending as direct providers; Outlook.com sign-in; mobile; and any licence or billing. See the [roadmap in the repository](https://github.com/sagivo/sendas-bridge/blob/main/PLAN.md).
+Amazon SES, Fastmail JMAP, Microsoft Graph and Cloudflare Email Sending as direct providers; Outlook.com sign-in; mobile; and any licence or billing. See the [roadmap in the repository](https://github.com/sagivo/send-as/blob/main/PLAN.md).

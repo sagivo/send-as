@@ -2,7 +2,7 @@
 
 A tiny, stateless Cloudflare Worker that **you deploy to your own Cloudflare account**. The browser extension sends it a finished email; it opens an SMTP connection to your provider (via `cloudflare:sockets`, ports 465/587/2465/2525), sends it, and forgets it. Use it for SMTP-only hosts (cPanel, GoDaddy, most hosting). If your provider has an HTTPS email API (Resend, Postmark, SendGrid, Mailgun), you don't need it: the extension calls that directly.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/sendas-bridge/tree/main/apps/relay)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay)
 
 ## What it does and doesn't do
 

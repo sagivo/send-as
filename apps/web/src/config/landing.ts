@@ -3,7 +3,7 @@
  * Icons are names from lucide-static (https://lucide.dev/icons).
  */
 export const GOOGLE_NOTICE_URL = "https://support.google.com/mail/answer/17101213?hl=en";
-export const REPO_URL = "https://github.com/sagivo/sendas-bridge";
+export const REPO_URL = "https://github.com/sagivo/send-as";
 export const RELAY_DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${REPO_URL}/tree/main/apps/relay`;
 
 export const hero = {

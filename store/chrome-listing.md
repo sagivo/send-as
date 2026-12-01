@@ -31,7 +31,7 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 • No Google sign-in or Gmail API: we don't ask for access to your mailbox.
 • API keys and secrets are encrypted in your browser with a passphrase you choose.
 • No analytics, no tracking, no ads.
-• 100% open source (MIT): https://github.com/sagivo/sendas-bridge
+• 100% open source (MIT): https://github.com/sagivo/send-as
 
 **Pricing:** $5 per send-as address per month, for as many addresses as you need. Billing isn't live yet: every feature works during the beta. The licence is a key checked inside the extension (no account, no tracking). The source is MIT-licensed.
 
@@ -42,7 +42,7 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 ## Links
 
 - Website: https://sendas-bridge-web.pages.dev
-- Support: https://github.com/sagivo/sendas-bridge/issues
+- Support: https://github.com/sagivo/send-as/issues
 - Privacy policy: https://sendas-bridge-web.pages.dev/privacy
 
 ## Test instructions for reviewers
