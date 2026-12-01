@@ -27,11 +27,13 @@
     // https://<extension-id>.chromiumapp.org/ (the extension's login) and https://getsendas.com/app (the website).
     "GOOGLE_CLIENT_ID": "675791607391-irctok5ddti23g2g7dmcsgcailha25j6.apps.googleusercontent.com",
     // Keep "false" until billing goes live (same switch as BILLING_LIVE in the extension).
-    "BILLING_ENFORCED": "false",
+    "BILLING_ENFORCED": "true",
     // Stripe LIVE mode (account acct_1Sf6hZ0J0X6flaOk, ROOM42): price "send_as_address_monthly" ($5/address/month) and its
     // billing-portal configuration. Test-mode equivalents live in the "send as" account (see git history).
     "STRIPE_PRICE_ID": "price_1UhwqL0J0X6flaOkmdgxaUky",
     "STRIPE_PORTAL_CONFIG_ID": "bpc_1UhwqM0J0X6flaOkG08bAR7G",
+    // Product-scoped 100%-off-once coupon ("Send As welcome credit", prod_VjPf0cVnuFXHBY) for $0 first checkout.
+    "STRIPE_CREDIT_COUPON_ID": "2Wp9JrFr",
     // First-time checkout credit: "first_month" gives a $0 first charge covering the user's first month.
     "WELCOME_CREDIT_CENTS": "first_month",
     // The website's account page: Stripe Checkout and the billing portal return here.

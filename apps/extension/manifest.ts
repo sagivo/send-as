@@ -42,7 +42,9 @@ export function manifest(target: Target, version: string) {
     };
   }
   if (target === "chrome") {
-    return { ...base, minimum_chrome_version: "116", background: { service_worker: "background.js" } };
+    // Pins the extension ID (bmhjblhhkmgemloicilldhpkdbhpicfh) so Google sign-in has a stable redirect URI
+    // (https://<id>.chromiumapp.org/). This is the public key; the private key stays outside the repo.
+    return { ...base, key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyW/bRpChkvHeBXyMYUdnfqYXw977cP3bDIzM0mfuqMZrxumyVyHDezmmZwpYUf7W8ZP33njwSx1ihdMyjtROS8DAntU50pVfQmiCalk7UO6MLNy6EXHhN3CT+cxBTUYrX2Ii9uUXjnGY0VtEtBhXWEHAT4EPcqIQ7R691E2Ku4ZkiPdMiaPSBFZLXTbXp7mr6g/Nj+tqdw/Zy0H+fLfB9pjLugCxPuok+S98D5LlbNuXHsTgQYZ7WIe9GJeDTwvF1LSYp4gSUhzII4U/hMKi9ADn4wX2oWv27o2956Tr0zQt2Fn6z76fRoTnfKGTSWwDKWyW7g1zwK/wVDn71uHkfwIDAQAB", minimum_chrome_version: "116", background: { service_worker: "background.js" } };
   }
   return {
     ...base,

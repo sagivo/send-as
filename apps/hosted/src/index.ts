@@ -424,12 +424,12 @@ export function availableCreditCents(
   return quantity > 0 ? Math.min(fixed, monthly) : fixed;
 }
 
-async function markCreditApplied(deps: Deps, userId: string, customer: string | null) {
+async function markCreditApplied(deps: Deps, userId: string, customer: string | null, fallbackCents = 0) {
   const existing = await deps.store.getCredit(userId);
   if (existing?.appliedAt) return;
   await deps.store.putCredit({
     userId,
-    amountCents: existing?.amountCents ?? 0,
+    amountCents: existing?.amountCents || fallbackCents,
     stripeCustomer: customer ?? existing?.stripeCustomer ?? null,
     stripeCoupon: existing?.stripeCoupon ?? null,
     appliedAt: deps.now,
@@ -588,7 +588,7 @@ async function confirmCheckout(
     quantity,
     status: sub.status,
   });
-  if (activeStatus(sub.status)) await markCreditApplied(deps, session.sub, customer);
+  if (activeStatus(sub.status)) await markCreditApplied(deps, session.sub, customer, quantity * PRICE_PER_ADDRESS_CENTS);
   return reply({ ok: true, status: sub.status, quantity }, 200, origin);
 }
 
@@ -648,7 +648,7 @@ async function stripeWebhook(request: Request, env: Env, deps: Deps): Promise<Re
     quantity,
     status,
   });
-  if (activeStatus(status)) await markCreditApplied(deps, userId, sub.customer);
+  if (activeStatus(status)) await markCreditApplied(deps, userId, sub.customer, quantity * PRICE_PER_ADDRESS_CENTS);
   return reply({ received: true });
 }
 
