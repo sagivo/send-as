@@ -136,10 +136,15 @@ export async function checkSpf(
     );
   }
   if (records.length > 1) {
+    const cloudflare = records.some((record) => record.includes("_spf.mx.cloudflare.net"));
     return status(
       "fail",
       "Multiple SPF records",
-      `${domain} has ${records.length} SPF records. Merge them into one: receivers treat several as an error.`,
+      `${domain} has ${records.length} SPF records, but a domain may have only one: receivers treat several as an error. Merge them into a single record${
+        cloudflare
+          ? " (keep Cloudflare Email Routing's include:_spf.mx.cloudflare.net and add your sender's include to that same record)"
+          : ""
+      }.`,
     );
   }
   const ips = smtpHost ? (await lookup(smtpHost, "A").catch(() => [])).filter((ip) => ipv4ToInt(ip) !== null) : [];
@@ -169,7 +174,7 @@ export async function checkSpf(
     return status(
       "warn",
       "SPF doesn't mention your provider",
-      `Your SPF record doesn't include ${expectInclude}. Add "include:${expectInclude}" before the "all" so your provider's servers are authorized, unless your provider signs with DKIM and handles alignment itself (most do for DMARC).`,
+      `Your SPF record doesn't include ${expectInclude}. Add "include:${expectInclude}" to your existing record (never a second SPF record), before the "all", so your provider's servers are authorized, unless your provider signs with DKIM and handles alignment itself (most do for DMARC).`,
     );
   }
   if (ips.length && !state.covered.size) {

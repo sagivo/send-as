@@ -79,7 +79,7 @@ describe("adapter", () => {
   test("attachments and inline images are flagged instead of being silently dropped", () => {
     mount(withAttachment);
     const handle = createCompose(document.querySelector<HTMLElement>("#c1")!);
-    expect(handle.readDraft().problems).toContain("Attachments aren't supported yet.");
+    expect(handle.readDraft().problems.join()).toContain("Gmail attachments");
     mount(newCompose.replace("<div>Hello", '<img src="blob:https://mail.google.com/x"><div>Hello'));
     expect(createCompose(document.querySelector<HTMLElement>("#c1")!).readDraft().problems.join()).toContain("images");
   });
@@ -101,8 +101,10 @@ describe("adapter", () => {
   });
 });
 
+// One controller at a time: a leftover one would also react to the next test's DOM.
+let stop = () => {};
+
 describe("controller", () => {
-  let stop = () => {};
   beforeEach(() => {
     stop();
     document.body.innerHTML = "";
@@ -110,7 +112,7 @@ describe("controller", () => {
 
   async function open(html: string, api = fakeApi(), closeDelayMs = 0) {
     mount(html);
-    stop = startContent(document, api, { closeDelayMs });
+    stop = startContent(document, api, { closeDelayMs, requireTrusted: false });
     await tick();
     return api;
   }
@@ -173,6 +175,20 @@ describe("controller", () => {
       );
     await tick();
     expect(api.send).toHaveBeenCalledTimes(2);
+  });
+
+  test("a click made by a script (not the user) is swallowed and never sent", async () => {
+    const api = fakeApi();
+    mount(newCompose);
+    stop = startContent(document, api, { closeDelayMs: 0 }); // default: trusted events only
+    await tick();
+    select().value = "s1";
+    let gmailSaw = false;
+    document.getElementById("send1")!.addEventListener("click", () => (gmailSaw = true));
+    clickSend();
+    await tick();
+    expect(api.send).not.toHaveBeenCalled();
+    expect(gmailSaw).toBe(false);
   });
 
   test("a second click while sending doesn't send twice", async () => {
@@ -246,7 +262,7 @@ describe("controller", () => {
     clickSend();
     await tick();
     expect(api.send).not.toHaveBeenCalled();
-    expect(status()).toContain("Attachments aren't supported yet");
+    expect(status()).toContain("Attach files");
   });
 
   test("a reply preselects the address the conversation was sent to", async () => {
@@ -278,5 +294,99 @@ describe("controller", () => {
     await tick();
     expect(document.querySelector("[data-sendas-bridge]")).not.toBeNull();
     expect(api.reportHealth).toHaveBeenCalledWith(true, []);
+  });
+});
+
+describe("attach files and threading", () => {
+  beforeEach(() => {
+    stop();
+    document.body.innerHTML = "";
+  });
+  const clickSend = (id: string) =>
+    document.getElementById(id)!.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  const bar = () => document.querySelector("[data-sendas-bridge]")!.shadowRoot!;
+
+  test("the Attach files control appears only for custom addresses and its files go into the draft", async () => {
+    const api = fakeApi();
+    mount(newCompose);
+    stop = startContent(document, api, { closeDelayMs: 0, requireTrusted: false });
+    await tick();
+    expect(bar().querySelector(".bar")!.classList.contains("custom")).toBe(false);
+    select().value = "s1";
+    select().dispatchEvent(new window.Event("change"));
+    expect(bar().querySelector(".bar")!.classList.contains("custom")).toBe(true);
+
+    const input = bar().querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", {
+      value: [new window.File(["hello"], "notes.txt", { type: "text/plain" })],
+      configurable: true,
+    });
+    input.dispatchEvent(new window.Event("change"));
+    await tick();
+    expect(bar().querySelector(".chip")!.textContent).toContain("notes.txt");
+
+    clickSend("send1");
+    await tick();
+    await tick();
+    const draft = (api.send as any).mock.calls[0][2];
+    expect(draft.attachments).toEqual([
+      { filename: "notes.txt", contentType: "text/plain", contentBase64: btoa("hello") },
+    ]);
+    // Attachments are cleared after a successful send.
+    expect(bar().querySelector(".chip")).toBeNull();
+  });
+
+  test("a reply reads the original's Message-ID/References from 'Show original' and threads", async () => {
+    const api = fakeApi();
+    mount(
+      inlineReply.replace('<div class="message">', '<div class="message" data-legacy-message-id="18c3f2a1b2c3d4e5">'),
+    );
+    const fetched: string[] = [];
+    const fetchStub = (async (url: string) => {
+      fetched.push(url);
+      return new Response(
+        "<pre>From: a@x.com\nReferences: &lt;a@x&gt; &lt;b@x&gt;\nMessage-ID: &lt;orig@mail.example&gt;\nSubject: x</pre>",
+      );
+    }) as unknown as typeof fetch;
+    stop = startContent(document, api, {
+      closeDelayMs: 0,
+      requireTrusted: false,
+      fetch: fetchStub,
+      pathname: "/mail/u/2/",
+    });
+    await tick();
+    clickSend("send2");
+    await tick();
+    await tick();
+    expect(fetched[0]).toBe(`/mail/u/2/?ui=2&view=om&permmsgid=msg-f:${BigInt("0x18c3f2a1b2c3d4e5")}`);
+    const draft = (api.send as any).mock.calls[0][2];
+    expect(draft.inReplyTo).toBe("<orig@mail.example>");
+    expect(draft.references).toEqual(["<a@x>", "<b@x>", "<orig@mail.example>"]);
+    expect(status()).not.toContain("new thread");
+  });
+
+  test("if the original's headers can't be read it still sends and warns about threading", async () => {
+    const api = fakeApi();
+    mount(
+      inlineReply.replace('<div class="message">', '<div class="message" data-legacy-message-id="18c3f2a1b2c3d4e5">'),
+    );
+    const failing = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    stop = startContent(document, api, { closeDelayMs: 0, requireTrusted: false, fetch: failing });
+    await tick();
+    clickSend("send2");
+    await tick();
+    await tick();
+    expect(api.send).toHaveBeenCalledTimes(1);
+    expect((api.send as any).mock.calls[0][2].inReplyTo).toBeUndefined();
+    expect(status()).toContain("may start a new thread");
+  });
+
+  test("parseOriginalHeaders handles folded References and plain text", async () => {
+    const { parseOriginalHeaders } = await import("../src/gmail/thread");
+    expect(parseOriginalHeaders("Message-ID: <m@x>\r\nReferences: <a@x>\r\n <b@x>\r\n")).toEqual({
+      inReplyTo: "<m@x>",
+      references: ["<a@x>", "<b@x>", "<m@x>"],
+    });
+    expect(parseOriginalHeaders("no headers here")).toBeNull();
   });
 });

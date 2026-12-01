@@ -32,6 +32,9 @@ export const resend: Transport = {
         html: message.html,
         text: message.text,
         headers: threadHeaders(message),
+        attachments: message.attachments?.length
+          ? message.attachments.map((a) => ({ filename: a.filename, content: a.contentBase64 }))
+          : undefined,
       }),
     });
     if (!response.ok) throw await errorFrom(response, "Resend");
@@ -67,6 +70,9 @@ export const postmark: Transport = {
         HtmlBody: message.html,
         TextBody: message.text,
         Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })),
+        Attachments: message.attachments?.length
+          ? message.attachments.map((a) => ({ Name: a.filename, Content: a.contentBase64, ContentType: a.contentType }))
+          : undefined,
         MessageStream: "outbound",
       }),
     });
@@ -112,6 +118,14 @@ export const sendgrid: Transport = {
           { type: "text/html", value: message.html || "<p></p>" },
         ],
         headers: threadHeaders(message),
+        attachments: message.attachments?.length
+          ? message.attachments.map((a) => ({
+              content: a.contentBase64,
+              filename: a.filename,
+              type: a.contentType,
+              disposition: "attachment",
+            }))
+          : undefined,
       }),
     });
     if (!response.ok) throw await errorFrom(response, "SendGrid");

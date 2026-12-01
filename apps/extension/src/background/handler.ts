@@ -29,7 +29,10 @@ export function createHandler(deps: HandlerDeps) {
   async function state(): Promise<StateResponse> {
     const settings = await loadSettings(deps.settings);
     return {
-      senders: settings.senders.map(({ id, email, name }) => ({ id, email, name })),
+      // Only addresses that passed "Test connection" are offered in Gmail.
+      senders: settings.senders
+        .filter((sender) => sender.verifiedAt)
+        .map(({ id, email, name }) => ({ id, email, name })),
       locked: !(await deps.vault.isUnlocked()),
       rememberLast: settings.rememberLast,
       lastSenderId: settings.lastSenderId,

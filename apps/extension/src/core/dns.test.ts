@@ -23,6 +23,16 @@ describe("SPF", () => {
     expect(result.status).toBe("fail");
     expect(result.detail).toContain("v=spf1");
   });
+  test("two records with Cloudflare Email Routing: tells you to merge into one", async () => {
+    const result = await checkSpf(
+      "biz.com",
+      "mail.biz.com",
+      zone({ "TXT:biz.com": ["v=spf1 include:_spf.mx.cloudflare.net ~all", "v=spf1 include:sendgrid.net ~all"] }),
+    );
+    expect(result.status).toBe("fail");
+    expect(result.detail).toContain("include:_spf.mx.cloudflare.net");
+    expect(result.detail).toContain("same record");
+  });
   test("two records fail", async () => {
     const result = await checkSpf("biz.com", "mail.biz.com", zone({ "TXT:biz.com": ["v=spf1 -all", "v=spf1 ~all"] }));
     expect(result).toMatchObject({ status: "fail", title: "Multiple SPF records" });

@@ -88,8 +88,12 @@ Gmail has no supported compose-extension API; its markup is obfuscated and chang
 6. **Fixture tests** (happy-dom) pin the adapter; a Gmail change = update selectors + fixture + ship.
 7. **Honest limits:** selectors are written from knowledge of Gmail's compose structure and tested against hand-built
    fixtures, **not a live Gmail session** (none available to the agent). Manual QA in a real account is a launch gate.
-   Attachments and pasted images are detected and refused with a fallback (Gmail's DOM doesn't expose file bytes).
-   Original Message-IDs aren't in the DOM, so In-Reply-To/References aren't set; replies thread by subject.
+   Gmail's own paperclip attachments and pasted/inline images can't be read, so the send is **refused** (fail closed)
+   with a one-click "Send with Gmail instead"; the picker bar has its own **Attach files** control (≈14 MB total, 10
+   files) that the extension builds into the MIME. Replies read the original's `Message-ID`/`References` from Gmail's
+   "Show original" in the user's own session (same-origin fetch); if that can't be read the message still sends and
+   the user is told it may start a new thread. (Both the message-id lookup and the "Show original" URL are unverified
+   against live Gmail, like the selectors.)
 8. Longer term: remote selector config is _not_ planned (store policy: no remote code); instead keep a fast patch
    runbook and consider a compose side-panel that doesn't depend on Gmail's DOM.
 
@@ -137,11 +141,21 @@ Looked for a cleaner no-scope approach and found none that works reliably. Ideas
 
 ## 6. Business model and pricing — decision needed
 
-Original brief: $4–6 per address/month or $15/month team, Stripe-ready, not live. With no backend and an MIT licence,
-per-address SaaS billing doesn't fit. Proposal (not built): keep the software free; sell an **offline-verifiable licence
-key** (Ed25519-signed, checked inside the extension, no phone-home) for convenience features/support, fulfilled with
-Stripe Payment Links; or sell the signed Web Store build + support. The website pricing page shows "free & open source"
-with Solo $5 / Team $15 as _planned, not live_. **Sagiv decides** whether/how to charge.
+Original brief: $4–6 per address/month or $15/month team, Stripe-ready, not live. A later research note recommended
+staying on an **accounts + Stripe + dashboard + optional server-side vault** model (Chrome-first, DNS checkup,
+cPanel/GoDaddy/Cloudflare help, team billing) and a limited free tier as a go-to-market wedge. That conflicts with the
+hard requirement that nothing goes through us (§1): accounts, billing and a server-side vault are exactly what that
+requirement removes, and the product could then no longer say "no server, no logs, passwords stay with you". So the
+build follows §1, and the options for Sagiv are:
+
+| Option                                                                                | Fits §1?                                                                                  | Notes                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Free + MIT, paid support/convenience via an offline-verifiable licence key**     | yes                                                                                       | Ed25519-signed key checked in the extension, no phone-home; sold with Stripe Payment Links; per-address $4–6 or $15 team stays the price list. Needs a tiny fulfilment script, no user data on our side. |
+| B. Free tier (1 address, all features) as the wedge; paid for more addresses/team     | yes                                                                                       | Same licence mechanism; gate is cosmetic in an open-source client, so it sells convenience, signed builds and support, not exclusivity.                                                                  |
+| C. Accounts + Stripe + dashboard (+ optional encrypted server vault for multi-device) | **no** — needs a backend that stores account/billing data (and, for a vault, credentials) | Possible later as an _opt-in_ team product with honest disclosure, kept separate from the default extension. Would drop the "no server" claim for those users.                                           |
+
+The website pricing page shows "free & open source" with Solo $5 / Team $15 as _planned, not live_. Nothing is
+charged or wired to Stripe. **Sagiv decides**; do not change live pricing without that decision.
 
 ## 7. Repository
 
@@ -175,12 +189,46 @@ store/           Chrome Web Store + AMO listings, permission justifications, pri
 | Passphrase friction → users abandon                      | 12-hour unlock, unlock prompt in compose, popup unlock. Consider an opt-out "device-bound key" mode later.                   |
 | Business model unclear with open source                  | §6: offline licence keys / signed build / support; decision pending.                                                         |
 
-## 10. Blockers that need Sagiv (not done by the agent)
+## 10. Competitive review (checked 2026-12-01) — adopted and rejected
+
+Reviewed a competing browser-extension product (a hosted-relay "SendAs" extension, Firefox/Edge first, free for one
+address with a planned yearly licence) from its pages and guides. Ideas were adapted, not copied: no text, screenshots,
+brand, code or licence scheme was reused.
+
+**Adopted (built, or written into the docs)**
+
+| Idea                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Where                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| "Test connection" must pass **before an address is saved**; only tested addresses show in Gmail                                                                                                                                                                                                                                                                                                                                                           | options form ("Test & save"), background `state` filter                                                                                   |
+| Own **Attach files** control; refuse (fail closed) when Gmail's paperclip files can't be read                                                                                                                                                                                                                                                                                                                                                             | picker bar, `Draft.attachments`, all transports (≈14 MB cap)                                                                              |
+| Threaded replies via the original's Message-ID/References (Show original), warn when unreadable                                                                                                                                                                                                                                                                                                                                                           | `gmail/thread.ts`, controller                                                                                                             |
+| From picker in compose/reply/forward; auto-select matching address; intercept Send + Ctrl/Cmd+Enter only for a non-Gmail From; Gmail's address stays first; no change to existing Send-as                                                                                                                                                                                                                                                                 | already built (§3); verified against fixtures                                                                                             |
+| Three Sent-copy modes; **BCC + filter recommended by default** (a Gmail app password grants IMAP to the whole mailbox and is often unavailable on work/school or Advanced Protection accounts); IMAP APPEND opt-in with the **Bcc line kept on the filed copy**; note BCC-to-self counts as an extra recipient on quota-based senders                                                                                                                     | §4, options form hint, docs                                                                                                               |
+| Ports 465 / 587 / 2465 / 2525 only, never 25; abort before sending the password when STARTTLS is missing                                                                                                                                                                                                                                                                                                                                                  | relay port allow-list (new) + existing STARTTLS check, both tested                                                                        |
+| Auto **SPF/DKIM/DMARC** checks (our differentiator) with the guidance: one SPF record per domain (merge includes; Cloudflare Email Routing's `include:_spf.mx.cloudflare.net` must stay), ≤10 lookups, DMARC `p=none` + `rua` first, verify with a test to an unaffiliated Gmail + "Show original"                                                                                                                                                        | `core/dns.ts` messages + docs                                                                                                             |
+| Help/SEO content: guides for the same search intents (Gmail send-as removed, Gmailify replacement, POP alternative, custom domain without Workspace, Cloudflare Email Routing, free SMTP, Yahoo/Outlook, which aliases survive, Workspace external domain, Sent copy), provider SMTP preset table + common errors, honest limits page, comparison tables with dated official citations, "not the right fit if…", host pages for cPanel/GoDaddy/Cloudflare | `apps/web` `/guides/*`, `/docs/smtp-presets`, `/docs/limits`, `/help/*`                                                                   |
+| Inbound caveats (Yahoo free lost auto-forwarding, AOL has none), outbound-only reality of Cloudflare Email Routing/ImprovMX, "don't delete existing Send-as before the replacement works", don't use smtp.gmail.com as Send-as SMTP after Jan 2027                                                                                                                                                                                                        | guides + setup docs                                                                                                                       |
+| Security model: credentials local (passphrase, AES-256-GCM, PBKDF2 600k), unlocked key in session memory with expiry, **Gmail page never reaches secrets or unlock**, stateless no-log relay, CORS only for extension origins, minimal permissions (`storage` + `mail.google.com`), app passwords not main passwords                                                                                                                                      | already the architecture (§2, §5) Plus **synthetic clicks are refused** (a script-made click on Send is swallowed, never relayed; tested) |
+
+**Rejected / not applicable**
+
+| Idea                                                                                   | Why                                                                                                                               |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Their prices, offline licence-key format, "no account" positioning, Firefox/Edge-first | Different business model; we are Chrome-first (Firefox also built). Licence option A in §6 is our own design, pending a decision. |
+| Accounts + Stripe + dashboard + server-side encrypted vault as the main path           | Conflicts with the hard "nothing goes through us" requirement (§1, §6). Offered as option C, not built.                           |
+| Hosted relay operated by the vendor                                                    | We never host one; the relay is user-owned. Self-hosting is the **only** mode, so the "shutdown-survival" story is built in.      |
+| Any copied copy, screenshots, branding, legal text                                     | Content is written in our own voice; policies are our own drafts pending legal review.                                            |
+| Outlook.com/Hotmail (Microsoft OAuth) and Proton (needs a local Bridge)                | Documented as known gaps; Graph transport is on the roadmap, Proton can't use a cloud relay.                                      |
+
+**Honest trade-offs vs that product:** we have no hosted relay to "just work" in one click: SMTP-only hosts need the
+one-time Deploy-to-Cloudflare step; API-key providers need none. In exchange nothing of ours is in the mail path.
+
+## 11. Blockers that need Sagiv (not done by the agent)
 
 1. **Chrome Web Store:** developer account ($5), screenshots, first submission/publish; optional API credentials for automation.
 2. **Firefox AMO:** developer account + API key/secret; confirm the permanent add-on id `sendas-bridge@sagivo.github.io`.
 3. **Domain** (placeholder `sendasbridge.com` is not bought; the site runs on `sendas-bridge-web.pages.dev`), plus a real **support mailbox** (the privacy policy/footer currently show `support@sendasbridge.com`).
 4. **Real-Gmail QA** of the DOM adapter (agent had no Gmail session) and screenshots.
 5. **Legal review** of privacy/terms (drafts, marked as such on the site).
-6. **Pricing/licensing decision** (§6); Stripe is not part of this build.
+6. **Pricing/licensing decision** (§6: A, B or C); Stripe is not part of this build. Also: the repo is currently **private** (the earlier "public, since it's open source" instruction and the later "private" note conflict, and the automated permission check blocked making it public) — say which you want.
 7. Did **not**: create a Google Cloud project/OAuth consent screen (not needed), publish to any store, buy anything.

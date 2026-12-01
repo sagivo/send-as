@@ -14,6 +14,7 @@ export interface OutgoingMessage {
   messageId: string;
   inReplyTo?: string;
   references?: string[];
+  attachments?: { filename: string; contentType: string; contentBase64: string }[];
 }
 
 export interface SendContext {

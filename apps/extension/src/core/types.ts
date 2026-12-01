@@ -43,7 +43,20 @@ export interface Draft {
   text: string;
   inReplyTo?: string;
   references?: string[];
+  /** Files added with the extension's own "Attach files" button (Gmail's paperclip files can't be read). */
+  attachments?: Attachment[];
 }
+
+export interface Attachment {
+  filename: string;
+  contentType: string;
+  /** Standard base64. */
+  contentBase64: string;
+}
+
+/** Combined size limit for attachments (before base64 overhead). */
+export const MAX_ATTACHMENT_BYTES = 14 * 1024 * 1024;
+export const MAX_ATTACHMENTS = 10;
 
 export type CheckStatus = "pass" | "warn" | "fail";
 export interface DnsCheck {
@@ -72,6 +85,7 @@ export interface PublicSender {
 }
 
 export interface StateResponse {
+  /** Only addresses whose connection test has passed. */
   senders: PublicSender[];
   locked: boolean;
   rememberLast: boolean;

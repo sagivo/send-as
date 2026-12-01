@@ -27,6 +27,8 @@ export interface ComposeHandle {
   isSendTarget(target: EventTarget | null): boolean;
   /** Is this compose a reply/forward (as opposed to a new message)? */
   isReply(): boolean;
+  /** Gmail's internal id (hex) of the newest message in the open conversation, if it can be found. */
+  originalMessageRef(): string | null;
   /** Addresses of everyone visible in the conversation (for choosing the reply identity). */
   threadParticipants(): string[];
   /** Where the picker goes: before `anchor`, or floating over the compose if nothing matches. */
@@ -108,8 +110,14 @@ export function createCompose(root: HTMLElement): ComposeHandle {
           draft: { to: [], cc: [], bcc: [], subject: "", html: "", text: "" },
           problems: ["Couldn't read the message."],
         };
-      if (first(root, SELECTORS.attachments)) problems.push("Attachments aren't supported yet.");
-      if (first(editor, SELECTORS.inlineImages)) problems.push("Pasted or inline images aren't supported yet.");
+      if (first(root, SELECTORS.attachments))
+        problems.push(
+          "This message has Gmail attachments, which can't be read. Remove them and use “Attach files” in the SendAs Bridge bar, or send with Gmail instead.",
+        );
+      if (first(editor, SELECTORS.inlineImages))
+        problems.push(
+          "Pasted or inline images aren't supported yet. Remove them, attach the image with “Attach files”, or send with Gmail instead.",
+        );
 
       const clone = editor.cloneNode(true) as HTMLElement;
       for (const own of clone.querySelectorAll("[data-sendas-bridge]")) own.remove();
@@ -139,6 +147,15 @@ export function createCompose(root: HTMLElement): ComposeHandle {
     },
 
     isReply,
+
+    originalMessageRef() {
+      const scope = first(root.ownerDocument, SELECTORS.thread) ?? root.ownerDocument;
+      const ids = all(scope, SELECTORS.messageIds)
+        .filter((element) => !root.contains(element))
+        .map((element) => element.getAttribute("data-legacy-message-id") ?? "")
+        .filter((id) => /^[0-9a-f]{8,20}$/i.test(id));
+      return ids.at(-1) ?? null;
+    },
 
     threadParticipants() {
       const scope = first(root.ownerDocument, SELECTORS.thread) ?? root.ownerDocument;

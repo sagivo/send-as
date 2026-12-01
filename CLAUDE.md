@@ -15,7 +15,7 @@ SendAs Bridge: a browser extension (Chrome MV3 + Firefox) that adds a "From" pic
 - **No Google OAuth, no Gmail API, no scopes.** Gmail is touched only through the compose DOM.
 - **Secrets.** Extension secrets live only in the passphrase vault (`core/vault.ts`). SMTP/IMAP passwords exist only as secrets of the user's own relay Worker. Never log message content or credentials; never put secrets in the repo (`.dev.vars`, `.env` are gitignored).
 - **Permissions stay minimal** (`storage` + `mail.google.com`; other origins optional, one at a time). `test/manifest.test.ts` enforces this; justify any change in `store/permissions.md`.
-- Content scripts (Gmail pages) must never be able to unlock/lock the vault or read secrets (`background/handler.ts` enforces it).
+- Content scripts (Gmail pages) must never be able to unlock/lock the vault or read secrets (`background/handler.ts` enforces it). Only trusted (real user) clicks and keys may trigger a relayed send (`requireTrusted` in `content/controller.ts`).
 
 ## Runtime rules
 

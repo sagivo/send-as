@@ -51,6 +51,8 @@ export const SELECTORS = {
   threadSubject: ["h2.hP", "h2[data-thread-perm-id]"],
   /** Container of the open conversation (to look for participants when replying). */
   thread: ['div[role="main"]', "div.nH.bkK"],
+  /** Messages in the open conversation; the attribute holds Gmail's internal (hex) message id. */
+  messageIds: ["[data-legacy-message-id]"],
   /** Elements carrying participant addresses inside a thread. */
   threadParticipants: ["[email]", "[data-hovercard-id]"],
 } as const;

@@ -32,6 +32,15 @@ beforeEach(async () => {
         gmailAddress: "sam@gmail.com",
         transport: { kind: "resend" },
         copy: "bcc",
+        verifiedAt: 1,
+      },
+      {
+        id: "s2",
+        email: "untested@biz.com",
+        name: "",
+        gmailAddress: "sam@gmail.com",
+        transport: { kind: "resend" },
+        copy: "bcc",
       },
     ],
   });
@@ -45,7 +54,7 @@ beforeEach(async () => {
 });
 
 describe("background handler", () => {
-  test("state exposes addresses (never secrets) and the lock state", async () => {
+  test("state offers only addresses that passed the connection test (and never secrets)", async () => {
     const state = (await handle({ type: "state" }, gmail)) as any;
     expect(state).toEqual({
       senders: [{ id: "s1", email: "sam@biz.com", name: "Sam" }],

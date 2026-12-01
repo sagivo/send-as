@@ -18,6 +18,8 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 
 **What it does**
 • Adds a From picker above the recipients in every new message, reply and forward.
+• Replies stay in the same conversation (it reads the original's Message-ID from your own Gmail session).
+• An "Attach files" button in the picker bar for attachments.
 • Replies automatically use the address the conversation was sent to.
 • Sends straight from your browser to your own provider, or through a small relay you deploy to your own Cloudflare account for SMTP-only hosts (cPanel, GoDaddy, most hosting).
 • Keeps a copy: a BCC to your Gmail plus a one-time filter, or IMAP save into Sent through your own relay.
@@ -33,7 +35,7 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 
 **Works with** any provider with an HTTPS email API (Resend, Postmark, SendGrid, Mailgun) and any SMTP server via your own relay. Incoming mail keeps working through your usual forwarding.
 
-**Not yet supported:** attachments and pasted images (the extension tells you and offers to send with Gmail instead), the Gmail mobile apps, Outlook.com/Hotmail (needs OAuth).
+**Limits:** attach files with the extension's own "Attach files" button (about 14 MB). Gmail's own paperclip files and pasted images can't be read, so the extension refuses and offers to send with Gmail instead. Not supported: the Gmail mobile apps, scheduled send, undo send, Outlook.com/Hotmail (needs OAuth).
 
 ## Links
 

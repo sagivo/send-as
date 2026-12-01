@@ -2,7 +2,7 @@ import { buildMessage, isEmail, newMessageId } from "./mime";
 import { loadSettings } from "./settings";
 import type { Store } from "./store";
 import { appendViaRelay, transportFor, TransportError, type FetchFn, type OutgoingMessage } from "./transports";
-import { domainOf, type Draft, type SendOutcome } from "./types";
+import { domainOf, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, type Draft, type SendOutcome } from "./types";
 import { LockedError, type Vault } from "./vault";
 
 export interface SendDeps {
@@ -21,6 +21,10 @@ export function validateDraft(draft: Draft): string | null {
   const bad = all.find((address) => !isEmail(address));
   if (bad) return `"${bad.slice(0, 80)}" isn't a valid email address.`;
   if (draft.subject.length > 998) return "The subject is too long.";
+  const files = draft.attachments ?? [];
+  if (files.length > MAX_ATTACHMENTS) return `Attach at most ${MAX_ATTACHMENTS} files.`;
+  const bytes = files.reduce((sum, file) => sum + Math.floor((file.contentBase64.length * 3) / 4), 0);
+  if (bytes > MAX_ATTACHMENT_BYTES) return "Attachments are limited to 14 MB in total.";
   return null;
 }
 
@@ -79,6 +83,7 @@ export async function sendDraft(deps: SendDeps, senderId: string, draft: Draft):
     date,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
+    attachments: draft.attachments,
   };
   const raw = buildMessage(mime);
   const recipients = unique([...to, ...cc, ...bcc]);
@@ -94,6 +99,7 @@ export async function sendDraft(deps: SendDeps, senderId: string, draft: Draft):
     messageId,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
+    attachments: draft.attachments,
   };
 
   try {

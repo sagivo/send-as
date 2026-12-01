@@ -18,6 +18,7 @@ const MAX_BODY_BYTES = 30 * 1024 * 1024;
 const MAX_RECIPIENTS = 100;
 const EMAIL_RE = /^[\x21-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const VERSION = "0.1.0";
+const ALLOWED_PORTS = [465, 587, 2465, 2525];
 
 type Json = Record<string, unknown>;
 
@@ -63,7 +64,13 @@ function allowedFrom(env: Env): string[] {
 
 function smtpConfig(env: Env, from: string): SmtpConfig {
   const port = Number(env.SMTP_PORT || 465);
-  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS || !(port > 0 && port < 65536)) {
+  if (!ALLOWED_PORTS.includes(port)) {
+    throw new MailError(
+      "connect",
+      "SMTP_PORT must be 465 (SSL/TLS) or 587, 2465 or 2525 (STARTTLS). Port 25 isn't supported on Cloudflare Workers.",
+    );
+  }
+  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS) {
     throw new MailError(
       "connect",
       "The relay's SMTP settings are incomplete. Set SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS.",

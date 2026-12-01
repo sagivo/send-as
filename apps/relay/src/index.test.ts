@@ -121,6 +121,18 @@ describe("/v1/send", () => {
     expect(body).toMatchObject({ ok: false, stage: "auth", retryable: false });
     expect(JSON.stringify(body)).not.toContain("secret");
   });
+  test("port 25 (and any other unlisted port) is refused before connecting", async () => {
+    const server = useSmtp();
+    for (const SMTP_PORT of ["25", "22", "8080"]) {
+      const response = await call("/v1/send", {
+        env: { SMTP_PORT },
+        body: { from: "me@biz.com", recipients: ["a@x.com"], raw: raw() },
+      });
+      expect(response.status).toBe(502);
+      expect((await response.json<any>()).message).toContain("Port 25");
+    }
+    expect(server.connections).toBe(0);
+  });
   test("ALLOWED_FROM defaults to the SMTP user", async () => {
     useSmtp();
     const response = await call("/v1/send", {

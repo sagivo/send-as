@@ -1,6 +1,7 @@
 import { senderForThread } from "../core/reply";
 import type { Draft, PublicSender, SendOutcome, StateResponse } from "../core/types";
 import { watchComposes, type ComposeHandle } from "../gmail/compose";
+import { resolveThread } from "../gmail/thread";
 import { createPicker, type Picker } from "../ui/picker";
 
 /** Everything the content script needs from the rest of the extension. */
@@ -31,7 +32,11 @@ const COPY_NOTE: Record<string, string> = {
  * address other than Gmail's own is chosen. Fails open: if the Gmail adapter
  * can't find what it needs, nothing is changed and Gmail sends normally.
  */
-export function startContent(doc: Document, api: ContentApi, options: { closeDelayMs?: number } = {}): () => void {
+export function startContent(
+  doc: Document,
+  api: ContentApi,
+  options: { closeDelayMs?: number; fetch?: typeof fetch; pathname?: string; requireTrusted?: boolean } = {},
+): () => void {
   const active: Active[] = [];
   let state: StateResponse = { senders: [], locked: true, rememberLast: true, lastSenderId: null };
   const closeDelay = options.closeDelayMs ?? 700;
@@ -66,12 +71,24 @@ export function startContent(doc: Document, api: ContentApi, options: { closeDel
     const sender = state.senders.find((s) => s.id === senderId);
     if (!sender) return fallback(entry, "That address was removed in settings.");
 
-    const { draft, problems } = entry.handle.readDraft();
-    if (problems.length) return fallback(entry, problems.join(" "));
+    const read = entry.handle.readDraft();
+    if (read.problems.length) return fallback(entry, read.problems.join(" "));
+    const draft = { ...read.draft, attachments: entry.picker.attachments() };
 
     entry.sending = true;
     entry.picker.setBusy(true);
     entry.picker.setStatus(`Sending as ${sender.email}…`);
+    // Replies: keep the conversation threaded using the original's Message-ID.
+    let unthreaded = false;
+    if (entry.handle.isReply()) {
+      const thread = await resolveThread(
+        entry.handle,
+        options.fetch ?? fetch.bind(globalThis),
+        options.pathname ?? doc.location?.pathname ?? "",
+      );
+      if (thread) Object.assign(draft, thread);
+      else unthreaded = true;
+    }
     let outcome: SendOutcome;
     try {
       outcome = await api.send(senderId, entry.attemptId, draft);
@@ -88,18 +105,22 @@ export function startContent(doc: Document, api: ContentApi, options: { closeDel
 
     if (outcome.ok) {
       entry.attemptId = crypto.randomUUID();
+      entry.picker.clearAttachments();
       void api.remember(senderId);
       const note =
         outcome.copy === "failed"
           ? `The Gmail copy failed: ${outcome.copyError ?? "unknown error"}.`
           : COPY_NOTE[outcome.copy];
+      const thread = unthreaded
+        ? " We couldn't read the original message's headers, so this reply may start a new thread for the recipient."
+        : "";
       entry.picker.setStatus(
-        `Sent as ${sender.email}. ${note}`.trim(),
-        outcome.copy === "failed" ? "error" : "success",
+        `Sent as ${sender.email}. ${note}${thread}`.trim(),
+        outcome.copy === "failed" ? "error" : unthreaded ? "info" : "success",
       );
       setTimeout(() => {
         if (!entry.handle.discard())
-          entry.picker.setStatus(`Sent as ${sender.email}. You can close this window.`, "success");
+          entry.picker.setStatus(`Sent as ${sender.email}. You can close this window.${thread}`, "success");
       }, closeDelay);
     } else if (outcome.code === "locked") {
       entry.picker.setStatus("SendAs Bridge is locked.", "error", {
@@ -114,11 +135,14 @@ export function startContent(doc: Document, api: ContentApi, options: { closeDel
 
   const intercepts = (entry: Active | null): entry is Active => !!entry && entry.picker.selected() !== null;
 
+  // Only a real user gesture may trigger a relayed send; a script-made click is swallowed, never sent.
+  const requireTrusted = options.requireTrusted ?? true;
   const onClick = (event: MouseEvent) => {
     const entry = find(event.target);
     if (!intercepts(entry)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (requireTrusted && !event.isTrusted) return;
     void trySend(entry);
   };
   const onKey = (event: KeyboardEvent) => {
@@ -127,6 +151,7 @@ export function startContent(doc: Document, api: ContentApi, options: { closeDel
     if (!intercepts(entry)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (requireTrusted && !event.isTrusted) return;
     void trySend(entry);
   };
   doc.addEventListener("click", onClick, true);

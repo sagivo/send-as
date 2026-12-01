@@ -193,6 +193,44 @@ describe("API transports", () => {
   });
 });
 
+describe("attachments and threading", () => {
+  const withFile: Draft = {
+    ...draft,
+    inReplyTo: "<orig@x>",
+    references: ["<orig@x>"],
+    attachments: [{ filename: "a.pdf", contentType: "application/pdf", contentBase64: btoa("PDF!") }],
+  };
+  test("relay/Mailgun get them inside the MIME", async () => {
+    await sendDraft(deps(), "relay", withFile);
+    expect(calls[0]!.json.raw).toContain('Content-Disposition: attachment; filename="a.pdf"');
+    expect(calls[0]!.json.raw).toContain("In-Reply-To: <orig@x>");
+  });
+  test("API providers get them in their own format", async () => {
+    await sendDraft(deps(), "resend", withFile);
+    expect(calls[0]!.json.attachments).toEqual([{ filename: "a.pdf", content: btoa("PDF!") }]);
+    expect(calls[0]!.json.headers).toEqual({ "In-Reply-To": "<orig@x>", References: "<orig@x>" });
+    await sendDraft(deps(), "postmark", withFile);
+    expect(calls[1]!.json.Attachments).toEqual([
+      { Name: "a.pdf", Content: btoa("PDF!"), ContentType: "application/pdf" },
+    ]);
+    await sendDraft(deps(), "sendgrid", withFile);
+    expect(calls[2]!.json.attachments).toEqual([
+      { content: btoa("PDF!"), filename: "a.pdf", type: "application/pdf", disposition: "attachment" },
+    ]);
+  });
+  test("the 14 MB cap and file count are enforced", () => {
+    const big = {
+      filename: "big.bin",
+      contentType: "application/octet-stream",
+      contentBase64: "A".repeat(Math.ceil((15 * 1024 * 1024 * 4) / 3)),
+    };
+    expect(validateDraft({ ...draft, attachments: [big] })).toContain("14 MB");
+    expect(validateDraft({ ...draft, attachments: Array(11).fill({ ...big, contentBase64: "AAAA" }) })).toContain(
+      "at most 10",
+    );
+  });
+});
+
 describe("guards", () => {
   test("a locked vault asks to unlock instead of sending", async () => {
     await vault.lock();

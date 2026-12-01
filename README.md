@@ -33,7 +33,7 @@ Load the extension:
 - **Chrome / Edge:** `chrome://extensions` → Developer mode → **Load unpacked** → `apps/extension/dist/chrome`
 - **Firefox:** `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `apps/extension/dist/firefox/manifest.json`
 
-The settings page opens on first install: create a passphrase, add an address, **Test connection**, **Send test email**, run the **SPF/DKIM/DMARC check**, then open Gmail.
+The settings page opens on first install: create a passphrase, add an address (it must pass **Test & save**), **Send test email**, run the **SPF/DKIM/DMARC check**, then open Gmail.
 
 ## Using it
 
@@ -42,7 +42,7 @@ The settings page opens on first install: create a passphrase, add an address, *
 3. **Gmail copy:** the default adds your Gmail as an envelope-only BCC; create the one-time filter the extension shows you. Optional: IMAP APPEND via your relay with a Gmail app password.
 4. **Write in Gmail.** Choose the address in **From**. Replies preselect the address the conversation was sent to. "Send with Gmail instead" is always one click away.
 
-Not yet supported: attachments and pasted images (detected, with a fallback), Gmail mobile apps, Outlook.com/Hotmail (needs OAuth).
+Attachments: use the **Attach files** button in the SendAs Bridge bar (about 14 MB total). Files added with Gmail's own paperclip, and pasted images, can't be read, so the extension refuses and offers "Send with Gmail instead". Replies read the original's Message-ID from Gmail's "Show original" to stay threaded (and warn if they can't). Not supported: Gmail mobile apps, scheduled send, undo send, Outlook.com/Hotmail (needs Microsoft OAuth).
 
 ## Commands
 

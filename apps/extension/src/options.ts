@@ -481,7 +481,7 @@ function openForm(existing?: Sender) {
   };
   kind.addEventListener("change", sync);
 
-  const save = h("button", { class: "primary", type: "submit" }, "Save");
+  const save = h("button", { class: "primary", type: "submit" }, "Test & save");
   const form = h(
     "form",
     {
@@ -512,22 +512,30 @@ function openForm(existing?: Sender) {
             transport,
             copy: copy.value as CopyMode,
             dkimSelector: dkim.value.trim().toLowerCase() || undefined,
-            // Any change to the connection means it needs testing again.
-            verifiedAt:
-              existing && JSON.stringify(existing.transport) === JSON.stringify(transport) && !secret.value
-                ? existing.verifiedAt
-                : undefined,
+            verifiedAt: undefined, // set once the connection test below passes
           };
           save.disabled = true;
+          save.textContent = "Testing connection…";
           await ensurePermission(sender); // first await keeps the click's user gesture
           if (!(await vault.isUnlocked())) throw new LockedError();
+          const key = secret.value.trim() || (existing ? await vault.get(existing.id) : undefined);
+          if (!key) throw new Error("No saved key for this address. Enter it again.");
+          // The connection must work before the address is saved.
+          try {
+            await transportFor(sender).verify(sender, key, fetchFn);
+          } catch (cause) {
+            throw new Error(
+              `Connection test failed: ${cause instanceof TransportError ? cause.message : "couldn't reach the service."}`,
+            );
+          }
+          sender.verifiedAt = Date.now();
           if (secret.value) await vault.set(sender.id, secret.value.trim());
           await upsertSender(local, sender);
           panels.set(
             sender.id,
             sender.copy === "bcc"
               ? filterPanel(sender)
-              : h("div", { class: "result" }, "Saved. Run “Test connection”, then “Send test email”."),
+              : h("div", { class: "result" }, "Connection works and the address is saved. Run “Send test email” next."),
           );
           dialog.close();
           dialog.remove();
@@ -538,6 +546,7 @@ function openForm(existing?: Sender) {
               ? "Unlock with your passphrase first (top of this page)."
               : (err as Error).message;
           save.disabled = false;
+          save.textContent = "Test & save";
         }
       },
     },
@@ -551,7 +560,11 @@ function openForm(existing?: Sender) {
     mailgunFields,
     secretLabel,
     secret,
-    ...field("Keep a copy in Gmail", copy, "BCC needs a one-time Gmail filter; we show you how after saving."),
+    ...field(
+      "Keep a copy in Gmail",
+      copy,
+      "BCC is the safest: it needs no Gmail password, only a one-time filter (shown after saving). It counts as one more recipient with providers that limit sends. IMAP needs a Gmail app password, which gives access to your whole mailbox.",
+    ),
     ...field("DKIM selector (optional)", dkim, "Only used by the DNS check, when your provider uses a custom one."),
     error,
     h(
