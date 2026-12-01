@@ -13,12 +13,15 @@ import { manifest, type Target } from "./manifest";
 
 const root = import.meta.dir;
 const dist = `${root}/dist`;
-const targets: Target[] = ["chrome", "firefox"];
+const e2e = process.argv.includes("--e2e");
+const targets: Target[] = e2e ? ["e2e"] : ["chrome", "firefox"];
 const entries = ["background", "content", "popup", "options"] as const;
 const iconSource = `${root}/assets/icon.svg`; // copy of apps/web/public/favicon.svg
 
 async function build() {
-  await rm(dist, { recursive: true, force: true });
+  // The E2E build is separate and never removes the store builds.
+  if (!e2e) await rm(dist, { recursive: true, force: true });
+  else await rm(`${dist}/e2e`, { recursive: true, force: true });
   for (const target of targets) {
     const out = `${dist}/${target}`;
     await mkdir(`${out}/icons`, { recursive: true });

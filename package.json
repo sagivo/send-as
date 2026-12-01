@@ -5,7 +5,8 @@
   "packageManager": "bun@1.4.4",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "setup": "bun scripts/setup.ts",
@@ -15,7 +16,8 @@
     "test": "bun test",
     "package:extension": "bun --filter @fast/extension package",
     "deploy": "bun --filter @fast/web deploy",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:e2e": "bun --filter @fast/extension build:e2e && bun --filter @fast/e2e test"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

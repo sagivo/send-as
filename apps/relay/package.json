@@ -46,6 +46,9 @@
       "GMAIL_ADDRESS": {
         "description": "Optional. Your Gmail address, only needed to save copies in Gmail's Sent folder over IMAP. Leave blank otherwise."
       },
+      "IMAP_HOST": {
+        "description": "Optional. IMAP server for Sent copies. Leave blank to use Gmail (imap.gmail.com)."
+      },
       "GMAIL_APP_PASSWORD": {
         "description": "Optional. A Gmail app password (Google Account > Security > 2-Step Verification > App passwords). Leave blank to use the BCC method instead."
       }

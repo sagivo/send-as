@@ -9,7 +9,8 @@
     "dev": "bun --bun build.ts --watch",
     "build": "bun --bun build.ts",
     "package": "bun --bun build.ts --package",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:e2e": "bun --bun build.ts --e2e"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

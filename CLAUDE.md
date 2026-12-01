@@ -6,6 +6,8 @@ Send As: a browser extension (Chrome MV3 + Firefox) that adds a "From" picker to
 
 - `bun run dev` — website :4321, relay :8788, extension watcher. `bun run setup` once.
 - `bun run typecheck` · `bun test` · `bun run build` — run all three before calling work done.
+- `bun run test:e2e` — Playwright E2E (needs `cd e2e && bunx playwright install chromium` once). It uses the **E2E build** (`bun --filter @fast/extension build:e2e` → `dist/e2e`, which pre-grants hosts because Chrome's permission prompt can't be clicked). Never package or ship `dist/e2e`.
+- `bun scripts/check-links.ts` — internal link check of `apps/web/dist` (runs in CI); `--external` also checks external links.
 - `bun run package:extension` — store zips in `apps/extension/dist/`.
 - `bun run format` — Prettier (Astro + Tailwind class sorting).
 
@@ -36,7 +38,7 @@ Send As: a browser extension (Chrome MV3 + Firefox) that adds a "From" picker to
 - **Relay** (`apps/relay`) must stay **self-contained** (no workspace imports): the Deploy to Cloudflare button clones only that directory. No storage bindings, observability off, no `console.*`. New secrets go in `.dev.vars.example` and `package.json` → `cloudflare.bindings` (descriptions shown on the deploy screen).
 - **Idempotent sends.** Every send carries an `attemptId`; the background dedupes completed/in-flight attempts. Failures keep the compose open.
 - **No DOM `innerHTML` in extension UI**: use `ui/dom.ts` `h()`; message bodies are data, never markup we insert.
-- **Tests.** `bun test` from the root. Extension DOM tests use happy-dom (`@happy-dom/global-registrator`, registered/unregistered inside the test file). Relay and SMTP/IMAP code are tested against in-memory fake servers (`apps/relay/test/fake-mail.ts`), never the network.
+- **Tests.** `bun test` from the root (unit). Browser E2E lives in `e2e/` as `*.e2e.ts` so `bun test` ignores it; it runs the real extension in Chromium against fixtures, mock HTTPS providers, a real SMTP sink and the real relay handler on Node sockets. When you change Gmail selectors, keep `apps/extension/test/fixtures/gmail.ts` and the E2E in sync. Extension DOM tests use happy-dom (`@happy-dom/global-registrator`, registered/unregistered inside the test file). Relay and SMTP/IMAP code are tested against in-memory fake servers (`apps/relay/test/fake-mail.ts`), never the network.
 - **Copy & SEO.** Landing copy → `apps/web/src/config/landing.ts`; site, nav, footer → `apps/web/src/config/site.ts`; pricing display → `apps/web/src/config/pricing.ts`; brand → `packages/shared/src/brand.ts`. Every page goes through `BaseLayout` (title, description, canonical, OG, JSON-LD). Docs/help pages are Markdown in `apps/web/src/pages/{docs,help}`; keep their settings and secret names in sync with `apps/relay` and the options page.
 - **Docs accuracy.** When you change the relay's secrets, ports, endpoints, or the extension's labels/flows, update `apps/web/src/pages/docs/*`, `help/*`, `store/*` and README together.
 

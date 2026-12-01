@@ -22,3 +22,13 @@ describe("manifest permissions", () => {
     expect(firefox.browser_specific_settings.gecko.data_collection_permissions).toEqual({ required: ["none"] });
   });
 });
+
+describe("e2e build", () => {
+  test("is a clearly named test build and never changes the shipped manifests", () => {
+    const e2e = manifest("e2e", "1.0.0");
+    expect(e2e.name).toContain("E2E");
+    expect(e2e.host_permissions).toContain("https://*/*");
+    expect(manifest("chrome", "1.0.0").host_permissions).toEqual(["https://mail.google.com/*"]);
+    expect(manifest("firefox", "1.0.0").host_permissions).toEqual(["https://mail.google.com/*"]);
+  });
+});

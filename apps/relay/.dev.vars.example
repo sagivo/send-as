@@ -20,3 +20,5 @@ ALLOWED_FROM=
 # Optional: save copies in Gmail's Sent folder with IMAP APPEND.
 GMAIL_ADDRESS=
 GMAIL_APP_PASSWORD=
+# Optional: IMAP server for the Sent copy. Leave blank for Gmail (imap.gmail.com).
+IMAP_HOST=

@@ -288,6 +288,12 @@ describe("controller", () => {
     expect(reached).toBe(true);
   });
 
+  test("when the Send button can't be found at all it still reports that Gmail's layout changed", async () => {
+    const api = await open(brokenCompose);
+    expect(document.querySelector("[data-send-as]")).toBeNull();
+    expect(api.reportHealth).toHaveBeenCalledWith(false, ["send button"]);
+  });
+
   test("a compose opened later is picked up", async () => {
     const api = await open("<div id='host'></div>");
     document.getElementById("host")!.innerHTML = newCompose;
