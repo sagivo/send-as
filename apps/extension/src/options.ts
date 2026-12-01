@@ -1,0 +1,580 @@
+import { checkDomain } from "./core/dns";
+import { isEmail } from "./core/mime";
+import { DOCS_URL, filterLink, filterSteps, PRESETS, RELAY_DEPLOY_URL, REPO_URL } from "./core/presets";
+import { deleteSender, loadSettings, saveSettings, upsertSender } from "./core/settings";
+import { chromeStore } from "./core/store";
+import { SPF_INCLUDES, TransportError, transportFor } from "./core/transports";
+import { relayBase } from "./core/transports/relay-util";
+import {
+  domainOf,
+  type CopyMode,
+  type DnsReport,
+  type Sender,
+  type SendOutcome,
+  type TransportConfig,
+  type TransportKind,
+} from "./core/types";
+import { LockedError, MIN_PASSPHRASE, Vault, WrongPassphraseError } from "./core/vault";
+import { $, h } from "./ui/dom";
+
+const local = chromeStore("local")!;
+const vault = new Vault(local, chromeStore("session"));
+const app = $("#app");
+const fetchFn = globalThis.fetch.bind(globalThis);
+
+/** Per-address panel content that survives re-renders (test results etc.). */
+const panels = new Map<string, Node>();
+
+async function render() {
+  const [settings, exists, unlocked] = await Promise.all([loadSettings(local), vault.exists(), vault.isUnlocked()]);
+  app.replaceChildren(
+    h("h1", {}, "SendAs Bridge"),
+    h(
+      "p",
+      { class: "muted" },
+      "Send from your own address in Gmail. Everything below is stored in this browser only; nothing is sent to us. ",
+    ),
+    h(
+      "p",
+      { class: "small" },
+      h("a", { href: DOCS_URL, target: "_blank", rel: "noreferrer" }, "Setup guide"),
+      " · ",
+      h("a", { href: REPO_URL, target: "_blank", rel: "noreferrer" }, "Source code (MIT)"),
+    ),
+    vaultCard(exists, unlocked),
+    h("h2", {}, "Sending addresses"),
+    ...settings.senders.map((sender) => senderCard(sender, unlocked)),
+    h("div", { class: "row" }, h("button", { class: "primary", onclick: () => openForm() }, "Add a sending address")),
+    h("h2", {}, "Preferences"),
+    h(
+      "label",
+      { class: "row", style: "font-weight:400" },
+      h("input", {
+        type: "checkbox",
+        style: "width:auto",
+        ...(settings.rememberLast ? { checked: true } : {}),
+        onchange: async (e: Event) => {
+          const next = await loadSettings(local);
+          next.rememberLast = (e.target as HTMLInputElement).checked;
+          await saveSettings(local, next);
+        },
+      }),
+      "Start new messages with the address I used last",
+    ),
+  );
+}
+
+// ---- passphrase vault -----------------------------------------------------
+
+function vaultCard(exists: boolean, unlocked: boolean): HTMLElement {
+  const error = h("p", { class: "error small", role: "alert" });
+  const pass = h("input", {
+    type: "password",
+    autocomplete: exists ? "current-password" : "new-password",
+    "aria-label": "Passphrase",
+  });
+  if (!exists) {
+    const confirm = h("input", { type: "password", autocomplete: "new-password", "aria-label": "Repeat passphrase" });
+    return h(
+      "div",
+      { class: "card" },
+      h("h3", {}, "1 · Create a passphrase"),
+      h(
+        "p",
+        { class: "muted" },
+        "It encrypts the API keys and secrets saved in this browser (AES-256-GCM). We can't recover it, so keep it somewhere safe.",
+      ),
+      h("label", {}, "Passphrase"),
+      pass,
+      h("div", { class: "hint" }, `At least ${MIN_PASSPHRASE} characters.`),
+      h("label", {}, "Repeat passphrase"),
+      confirm,
+      error,
+      h(
+        "div",
+        { class: "row" },
+        h(
+          "button",
+          {
+            class: "primary",
+            onclick: async () => {
+              if (pass.value !== confirm.value) return void (error.textContent = "The passphrases don't match.");
+              try {
+                await vault.create(pass.value);
+                await render();
+              } catch (e) {
+                error.textContent = (e as Error).message;
+              }
+            },
+          },
+          "Create passphrase",
+        ),
+      ),
+    );
+  }
+  if (!unlocked) {
+    const submit = async () => {
+      try {
+        await vault.unlock(pass.value);
+        await render();
+      } catch (e) {
+        error.textContent = e instanceof WrongPassphraseError ? e.message : "Couldn't unlock.";
+      }
+    };
+    pass.addEventListener("keydown", (e) => e.key === "Enter" && void submit());
+    return h(
+      "div",
+      { class: "card" },
+      h("h3", {}, "Locked"),
+      h("p", { class: "muted" }, "Enter your passphrase to add or change addresses, and to send from Gmail."),
+      pass,
+      error,
+      h(
+        "div",
+        { class: "row", style: "margin-top:8px" },
+        h("button", { class: "primary", onclick: () => void submit() }, "Unlock"),
+      ),
+    );
+  }
+  return h(
+    "div",
+    { class: "card row" },
+    h("span", { class: "pass" }, "Unlocked"),
+    h("span", { class: "muted grow small" }, "Stays unlocked until you close the browser (or 12 hours)."),
+    h(
+      "button",
+      {
+        onclick: async () => {
+          await vault.lock();
+          await render();
+        },
+      },
+      "Lock now",
+    ),
+  );
+}
+
+// ---- address cards --------------------------------------------------------
+
+function describeTransport(sender: Sender): string {
+  const preset = PRESETS.find((p) => p.kind === sender.transport.kind);
+  return preset?.label.split(" (")[0] ?? sender.transport.kind;
+}
+
+function senderCard(sender: Sender, unlocked: boolean): HTMLElement {
+  const out = h("div", { "aria-live": "polite" }, panels.get(sender.id));
+  const show = (node: Node) => {
+    panels.set(sender.id, node);
+    out.replaceChildren(node);
+  };
+  const busy = async (button: HTMLButtonElement, label: string, work: () => Promise<Node>) => {
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = label;
+    try {
+      show(await work());
+    } catch (error) {
+      show(
+        h(
+          "div",
+          { class: "result error", role: "alert" },
+          error instanceof LockedError
+            ? "Unlock first."
+            : error instanceof Error
+              ? error.message
+              : "Something went wrong.",
+        ),
+      );
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  };
+
+  const buttons = {
+    test: h(
+      "button",
+      { disabled: !unlocked, onclick: () => void busy(buttons.test, "Testing…", () => testConnection(sender)) },
+      "Test connection",
+    ),
+    mail: h(
+      "button",
+      { disabled: !unlocked, onclick: () => void busy(buttons.mail, "Sending…", () => sendTest(sender)) },
+      "Send test email",
+    ),
+    dns: h(
+      "button",
+      { onclick: () => void busy(buttons.dns, "Checking…", () => dnsCheck(sender)) },
+      "Check SPF / DKIM / DMARC",
+    ),
+    filter: h("button", { onclick: () => show(filterPanel(sender)) }, "Gmail filter"),
+  };
+
+  return h(
+    "div",
+    { class: "card" },
+    h(
+      "div",
+      { class: "row" },
+      h(
+        "div",
+        { class: "grow" },
+        h("h3", {}, sender.name ? `${sender.name} <${sender.email}>` : sender.email),
+        h(
+          "p",
+          { class: "muted small" },
+          `via ${describeTransport(sender)} · copy: ${sender.copy === "bcc" ? "BCC to Gmail + filter" : sender.copy === "imap" ? "IMAP Sent folder" : "none"}`,
+        ),
+      ),
+      sender.verifiedAt
+        ? h("span", { class: "badge pass" }, "Verified")
+        : h("span", { class: "badge warn" }, "Not tested"),
+    ),
+    h(
+      "div",
+      { class: "row", style: "margin-top:10px" },
+      buttons.test,
+      buttons.mail,
+      buttons.dns,
+      ...(sender.copy === "bcc" ? [buttons.filter] : []),
+      h("button", { disabled: !unlocked, onclick: () => openForm(sender) }, "Edit"),
+      h(
+        "button",
+        {
+          class: "danger",
+          onclick: async () => {
+            if (!confirm(`Remove ${sender.email}? Its saved key is deleted from this browser.`)) return;
+            await deleteSender(local, sender.id);
+            if (await vault.isUnlocked()) await vault.remove(sender.id);
+            panels.delete(sender.id);
+            await render();
+          },
+        },
+        "Remove",
+      ),
+    ),
+    out,
+  );
+}
+
+async function ensurePermission(sender: Pick<Sender, "transport">): Promise<void> {
+  const origins = transportFor(sender).origins(sender);
+  if (!origins.length || !chrome.permissions) return;
+  if (await chrome.permissions.contains({ origins })) return;
+  if (!(await chrome.permissions.request({ origins }))) {
+    throw new TransportError(
+      `Permission to contact ${origins[0]!.replace("/*", "")} was declined. It's needed to send your mail.`,
+    );
+  }
+}
+
+async function testConnection(sender: Sender): Promise<Node> {
+  // Must be a user-gesture handler: ask for permission first.
+  await ensurePermission(sender);
+  const secret = await vault.get(sender.id);
+  if (!secret) throw new TransportError("No saved key for this address. Edit it and enter the key again.");
+  try {
+    const message = await transportFor(sender).verify(sender, secret, fetchFn);
+    await upsertSender(local, { ...sender, verifiedAt: Date.now() });
+    return result("pass", message);
+  } catch (error) {
+    throw error instanceof TransportError ? error : new Error("The connection test failed.");
+  }
+}
+
+async function sendTest(sender: Sender): Promise<Node> {
+  await ensurePermission(sender);
+  const outcome = (await chrome.runtime.sendMessage({
+    type: "send",
+    senderId: sender.id,
+    attemptId: `test-${crypto.randomUUID()}`,
+    draft: {
+      to: [sender.gmailAddress],
+      cc: [],
+      bcc: [],
+      subject: `SendAs Bridge test: sent as ${sender.email}`,
+      html: `<p>This message was sent from <b>${sender.email}</b> through your own ${describeTransport(sender)} setup.</p><p>If you can read it in Gmail, sending works.</p>`,
+      text: `This message was sent from ${sender.email} through your own ${describeTransport(sender)} setup.\n\nIf you can read it in Gmail, sending works.`,
+    },
+  })) as SendOutcome;
+  if (!outcome.ok) throw new Error(outcome.message);
+  const where =
+    outcome.copy === "filed"
+      ? "A copy was saved to your Gmail Sent folder."
+      : outcome.copy === "failed"
+        ? `But the Gmail copy failed: ${outcome.copyError}`
+        : "Check your Gmail inbox: it should arrive from your address.";
+  return result(outcome.copy === "failed" ? "warn" : "pass", `Test email sent to ${sender.gmailAddress}. ${where}`);
+}
+
+async function dnsCheck(sender: Sender): Promise<Node> {
+  let smtpHost: string | null = null;
+  if (sender.transport.kind === "relay" && (await vault.isUnlocked())) {
+    // Ask your own relay which SMTP server it uses, to check SPF against it.
+    try {
+      await ensurePermission(sender);
+      const secret = await vault.get(sender.id);
+      const response = await fetchFn(`${relayBase(sender.transport.url)}/v1/info`, {
+        headers: { authorization: `Bearer ${secret}` },
+        credentials: "omit",
+      });
+      if (response.ok) smtpHost = ((await response.json()) as { smtpHost?: string }).smtpHost ?? null;
+    } catch {
+      // The SPF check still runs, just without the SMTP-host comparison.
+    }
+  }
+  const report: DnsReport = await checkDomain({
+    domain: domainOf(sender.email),
+    smtpHost,
+    expectInclude: SPF_INCLUDES[sender.transport.kind],
+    dkimSelector: sender.dkimSelector,
+  });
+  const item = (check: DnsReport["spf"]) =>
+    h(
+      "li",
+      {},
+      h(
+        "strong",
+        { class: check.status },
+        `${check.status === "pass" ? "✓" : check.status === "warn" ? "!" : "✗"} ${check.title}`,
+      ),
+      h("div", { class: "small muted" }, check.detail),
+    );
+  return h(
+    "div",
+    { class: "result" },
+    h("p", { class: "muted small" }, `DNS for ${report.domain} (checked via Cloudflare DNS-over-HTTPS)`),
+    h("ul", { class: "plain" }, item(report.spf), item(report.dkim), item(report.dmarc)),
+    h("p", { class: "small muted" }, "Using a custom DKIM selector? Edit the address and enter it."),
+  );
+}
+
+function result(kind: "pass" | "warn" | "fail", text: string): HTMLElement {
+  return h("div", { class: `result ${kind}`, role: "status" }, text);
+}
+
+function filterPanel(sender: Sender): HTMLElement {
+  return h(
+    "div",
+    { class: "result" },
+    h("p", {}, h("strong", {}, "File the BCC copies in Gmail (one-time, 30 seconds)")),
+    h("ol", {}, ...filterSteps(sender.email).map((step) => h("li", {}, step))),
+    h(
+      "p",
+      { class: "small" },
+      h(
+        "a",
+        { href: filterLink(sender.email), target: "_blank", rel: "noreferrer" },
+        "Open Gmail's filter dialog, pre-filled",
+      ),
+      " (if it doesn't open the dialog, follow the steps above).",
+    ),
+  );
+}
+
+// ---- add / edit dialog ----------------------------------------------------
+
+function openForm(existing?: Sender) {
+  const dialog = h("dialog", { "aria-labelledby": "form-title" });
+  const error = h("p", { class: "error small", role: "alert" });
+  const field = (label: string, input: HTMLElement, hint?: string) => [
+    h("label", {}, label),
+    input,
+    hint ? h("div", { class: "hint" }, hint) : null,
+  ];
+
+  const email = h("input", {
+    type: "email",
+    value: existing?.email ?? "",
+    placeholder: "you@yourbiz.com",
+    ...(existing ? { readonly: true } : {}),
+    autocomplete: "off",
+  });
+  const name = h("input", {
+    type: "text",
+    value: existing?.name ?? "",
+    placeholder: "Your Name or Business",
+    autocomplete: "off",
+  });
+  const gmail = h("input", {
+    type: "email",
+    value: existing?.gmailAddress ?? "",
+    placeholder: "you@gmail.com",
+    autocomplete: "off",
+  });
+  const kind = h(
+    "select",
+    {},
+    ...PRESETS.map((p) =>
+      h(
+        "option",
+        { value: p.kind, ...(p.kind === (existing?.transport.kind ?? "relay") ? { selected: true } : {}) },
+        p.label,
+      ),
+    ),
+  );
+  const relayUrl = h("input", {
+    type: "url",
+    value: existing?.transport.kind === "relay" ? existing.transport.url : "",
+    placeholder: "https://sendas-bridge-relay.your-name.workers.dev",
+  });
+  const mgDomain = h("input", {
+    type: "text",
+    value: existing?.transport.kind === "mailgun" ? existing.transport.domain : "",
+    placeholder: "mg.yourbiz.com",
+  });
+  const mgRegion = h(
+    "select",
+    {},
+    h("option", { value: "us" }, "US"),
+    h(
+      "option",
+      {
+        value: "eu",
+        ...(existing?.transport.kind === "mailgun" && existing.transport.region === "eu" ? { selected: true } : {}),
+      },
+      "EU",
+    ),
+  );
+  const secret = h("input", {
+    type: "password",
+    autocomplete: "off",
+    placeholder: existing ? "Leave blank to keep the saved key" : "",
+  });
+  const copy = h(
+    "select",
+    {},
+    h("option", { value: "bcc" }, "BCC to my Gmail + a Gmail filter (recommended)"),
+    h("option", { value: "imap" }, "Save into Gmail's Sent folder (IMAP app password, relay only)"),
+    h("option", { value: "none" }, "Don't keep a copy"),
+  );
+  copy.value = existing?.copy ?? "bcc";
+  const dkim = h("input", {
+    type: "text",
+    value: existing?.dkimSelector ?? "",
+    placeholder: "optional, e.g. selector1",
+    autocomplete: "off",
+  });
+
+  const hint = h("p", { class: "hint" });
+  const relayFields = h(
+    "div",
+    {},
+    ...field("Relay URL", relayUrl, "The address Cloudflare gave your relay after you deployed it."),
+    h(
+      "p",
+      { class: "small" },
+      h("a", { href: RELAY_DEPLOY_URL, target: "_blank", rel: "noreferrer" }, "Deploy your own relay"),
+      " to your Cloudflare account in one click (free).",
+    ),
+  );
+  const mailgunFields = h("div", {}, ...field("Sending domain", mgDomain), ...field("Region", mgRegion));
+  const secretLabel = h("label", {});
+  const sync = () => {
+    const preset = PRESETS.find((p) => p.kind === kind.value)!;
+    hint.textContent = preset.hint;
+    secretLabel.textContent = preset.secretLabel;
+    relayFields.hidden = kind.value !== "relay";
+    mailgunFields.hidden = kind.value !== "mailgun";
+    ($("option[value=imap]", copy) as HTMLOptionElement).disabled = kind.value !== "relay";
+    if (kind.value !== "relay" && copy.value === "imap") copy.value = "bcc";
+  };
+  kind.addEventListener("change", sync);
+
+  const save = h("button", { class: "primary", type: "submit" }, "Save");
+  const form = h(
+    "form",
+    {
+      method: "dialog",
+      onsubmit: async (e: SubmitEvent) => {
+        e.preventDefault();
+        error.textContent = "";
+        try {
+          const transport: TransportConfig =
+            kind.value === "relay"
+              ? { kind: "relay", url: relayBase(relayUrl.value) }
+              : kind.value === "mailgun"
+                ? { kind: "mailgun", domain: mgDomain.value.trim(), region: mgRegion.value as "us" | "eu" }
+                : { kind: kind.value as Exclude<TransportKind, "relay" | "mailgun"> };
+          const address = email.value.trim().toLowerCase();
+          if (!isEmail(address)) throw new Error("Enter the address you want to send from, like you@yourbiz.com.");
+          if (!isEmail(gmail.value.trim()))
+            throw new Error("Enter your Gmail address (it receives or stores the Sent copy).");
+          if (transport.kind === "mailgun" && !transport.domain) throw new Error("Enter your Mailgun sending domain.");
+          if (!existing && !secret.value)
+            throw new Error(`Enter your ${PRESETS.find((p) => p.kind === kind.value)!.secretLabel.toLowerCase()}.`);
+
+          const sender: Sender = {
+            id: existing?.id ?? crypto.randomUUID(),
+            email: address,
+            name: name.value.trim().replace(/[\r\n]/g, " "),
+            gmailAddress: gmail.value.trim().toLowerCase(),
+            transport,
+            copy: copy.value as CopyMode,
+            dkimSelector: dkim.value.trim().toLowerCase() || undefined,
+            // Any change to the connection means it needs testing again.
+            verifiedAt:
+              existing && JSON.stringify(existing.transport) === JSON.stringify(transport) && !secret.value
+                ? existing.verifiedAt
+                : undefined,
+          };
+          save.disabled = true;
+          await ensurePermission(sender); // first await keeps the click's user gesture
+          if (!(await vault.isUnlocked())) throw new LockedError();
+          if (secret.value) await vault.set(sender.id, secret.value.trim());
+          await upsertSender(local, sender);
+          panels.set(
+            sender.id,
+            sender.copy === "bcc"
+              ? filterPanel(sender)
+              : h("div", { class: "result" }, "Saved. Run “Test connection”, then “Send test email”."),
+          );
+          dialog.close();
+          dialog.remove();
+          await render();
+        } catch (err) {
+          error.textContent =
+            err instanceof LockedError
+              ? "Unlock with your passphrase first (top of this page)."
+              : (err as Error).message;
+          save.disabled = false;
+        }
+      },
+    },
+    h("h2", { id: "form-title", style: "margin-top:0" }, existing ? `Edit ${existing.email}` : "Add a sending address"),
+    ...field("Send from", email, "The address recipients will see."),
+    ...field("Display name", name),
+    ...field("Your Gmail address", gmail, "Where copies of what you send are delivered or stored."),
+    ...field("How do you send mail for this address?", kind),
+    hint,
+    relayFields,
+    mailgunFields,
+    secretLabel,
+    secret,
+    ...field("Keep a copy in Gmail", copy, "BCC needs a one-time Gmail filter; we show you how after saving."),
+    ...field("DKIM selector (optional)", dkim, "Only used by the DNS check, when your provider uses a custom one."),
+    error,
+    h(
+      "div",
+      { class: "row", style: "margin-top:16px" },
+      save,
+      h(
+        "button",
+        {
+          type: "button",
+          onclick: () => {
+            dialog.close();
+            dialog.remove();
+          },
+        },
+        "Cancel",
+      ),
+    ),
+  );
+  sync();
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+void render();

@@ -1,0 +1,21 @@
+{
+  "name": "@fast/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "SendAs Bridge browser extension (Chrome MV3 + Firefox): a From picker for Gmail's compose window that sends through your own provider.",
+  "scripts": {
+    "dev": "bun --bun build.ts --watch",
+    "build": "bun --bun build.ts",
+    "package": "bun --bun build.ts --package",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/chrome": "^0.3.9",
+    "happy-dom": "^21.0.4",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2"
+  }
+}
