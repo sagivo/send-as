@@ -26,12 +26,40 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+      # Internal links, anchors and assets of the built site (external links: `bun scripts/check-links.ts --external`).
+      - run: bun scripts/check-links.ts
       - name: Package the extension
         run: bun run package:extension
       - uses: actions/upload-artifact@v7
         with:
           name: extension
           path: apps/extension/dist/*.zip
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: bun install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: bunx playwright install --with-deps chromium
+        working-directory: e2e
+      # Real extension in Chromium against a Gmail compose fixture, mock providers and an SMTP sink.
+      - run: bun run test:e2e
+      - name: Lint the Firefox build (web-ext)
+        run: bun --filter @fast/extension build && bun --filter @fast/e2e lint:firefox
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
 
   deploy:
     needs: check

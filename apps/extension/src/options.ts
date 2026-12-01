@@ -108,12 +108,18 @@ async function render() {
 function vaultCard(exists: boolean, unlocked: boolean): HTMLElement {
   const error = h("p", { class: "error small", role: "alert" });
   const pass = h("input", {
+    id: "vault-pass",
     type: "password",
     autocomplete: exists ? "current-password" : "new-password",
     "aria-label": "Passphrase",
   });
   if (!exists) {
-    const confirm = h("input", { type: "password", autocomplete: "new-password", "aria-label": "Repeat passphrase" });
+    const confirm = h("input", {
+      id: "vault-pass2",
+      type: "password",
+      autocomplete: "new-password",
+      "aria-label": "Repeat passphrase",
+    });
     return h(
       "div",
       { class: "card" },
@@ -123,10 +129,10 @@ function vaultCard(exists: boolean, unlocked: boolean): HTMLElement {
         { class: "muted" },
         "It encrypts the API keys and secrets saved in this browser (AES-256-GCM). We can't recover it, so keep it somewhere safe.",
       ),
-      h("label", {}, "Passphrase"),
+      h("label", { for: "vault-pass" }, "Passphrase"),
       pass,
       h("div", { class: "hint" }, `At least ${MIN_PASSPHRASE} characters.`),
-      h("label", {}, "Repeat passphrase"),
+      h("label", { for: "vault-pass2" }, "Repeat passphrase"),
       confirm,
       error,
       h(
@@ -503,8 +509,14 @@ function filterPanel(sender: Sender): HTMLElement {
 function openForm(existing?: Sender) {
   const dialog = h("dialog", { "aria-labelledby": "form-title" });
   const error = h("p", { class: "error small", role: "alert" });
+  let fieldCount = 0;
+  /** Gives the input an id (if it has none) so its label is programmatically associated. */
+  const associate = (input: HTMLElement) => {
+    if (!input.id) input.id = `field-${++fieldCount}`;
+    return input.id;
+  };
   const field = (label: string, input: HTMLElement, hint?: string) => [
-    h("label", {}, label),
+    h("label", { for: associate(input) }, label),
     input,
     hint ? h("div", { class: "hint" }, hint) : null,
   ];
@@ -563,6 +575,7 @@ function openForm(existing?: Sender) {
     ),
   );
   const secret = h("input", {
+    id: "field-secret",
     type: "password",
     autocomplete: "off",
     placeholder: existing ? "Leave blank to keep the saved key" : "",
@@ -595,7 +608,7 @@ function openForm(existing?: Sender) {
     ),
   );
   const mailgunFields = h("div", {}, ...field("Sending domain", mgDomain), ...field("Region", mgRegion));
-  const secretLabel = h("label", {});
+  const secretLabel = h("label", { for: "field-secret" });
   const sync = () => {
     const preset = PRESETS.find((p) => p.kind === kind.value)!;
     hint.textContent = preset.hint;

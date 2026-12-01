@@ -13,8 +13,14 @@ const handle = createHandler({
   openOptions: () => chrome.runtime.openOptionsPage(),
 });
 
+/**
+ * Only the extension's own pages (popup, settings) may unlock or lock the vault. Content scripts run
+ * in web pages, so their sender URL is that page's address; the browser sets it, a page can't forge it.
+ */
+const isExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url?.startsWith(chrome.runtime.getURL(""));
+
 chrome.runtime.onMessage.addListener((message: Request, sender, sendResponse) => {
-  handle(message, { fromContentScript: !!sender.tab }).then(sendResponse, () =>
+  handle(message, { fromContentScript: !isExtensionPage(sender) }).then(sendResponse, () =>
     sendResponse({ ok: false, message: "Something went wrong." }),
   );
   return true; // keep the channel open for the async response

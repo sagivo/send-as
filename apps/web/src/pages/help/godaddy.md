@@ -70,7 +70,7 @@ The extension also BCCs each message to your Gmail address so a copy exists in G
 
 Want a real Sent Mail copy instead? Your relay can add it over IMAP with a Gmail [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification; see the [relay docs](/docs/relay#settings-and-secrets)).
 
-Keep your existing Gmail **Send mail as** entry until this works. See also the [SMTP presets](/docs/smtp-presets) (GoDaddy's [settings page](https://gdhelp.godaddy.com/help/server-and-port-settings-for-workspace-email-6949) lists `smtpout.secureserver.net` on 465 or 587) and [limits](/docs/limits).
+Keep your existing Gmail **Send mail as** entry until this works. See also the [SMTP presets](/docs/smtp-presets) (GoDaddy's [settings page](https://uk.godaddy.com/help/-6949) lists `smtpout.secureserver.net` on 465 or 587) and [limits](/docs/limits).
 
 ## Common errors
 

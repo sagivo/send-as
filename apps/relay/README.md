@@ -23,6 +23,7 @@ A tiny, stateless Cloudflare Worker that **you deploy to your own Cloudflare acc
 | `SMTP_PASS`          | …                                   | Your SMTP password.                                                                                                                                               |
 | `ALLOWED_FROM`       | `you@yourbiz.com,sales@yourbiz.com` | Addresses it may send as.                                                                                                                                         |
 | `GMAIL_ADDRESS`      | `you@gmail.com`                     | Optional: only for saving copies into Gmail's Sent folder with IMAP APPEND.                                                                                       |
+| `IMAP_HOST`          |                                     | Optional. IMAP server for Sent copies; blank = `imap.gmail.com`.                                                                                                  |
 | `GMAIL_APP_PASSWORD` | …                                   | Optional: a Gmail [app password](https://myaccount.google.com/apppasswords). Gives mailbox access, so prefer the BCC method unless you need the real Sent folder. |
 
 ## API

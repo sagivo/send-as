@@ -1,4 +1,4 @@
-export type Target = "chrome" | "firefox";
+export type Target = "chrome" | "firefox" | "e2e";
 
 /**
  * Permissions are deliberately minimal and each is justified in store/permissions.md:
@@ -27,6 +27,17 @@ export function manifest(target: Target, version: string) {
     options_ui: { page: "options.html", open_in_tab: true },
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
+  if (target === "e2e") {
+    // TEST BUILD ONLY (never packaged): pre-grants hosts because Chrome's permission prompt can't be
+    // clicked in automation. Lets the E2E suite point the extension at local mock servers.
+    return {
+      ...base,
+      name: "SendAs Bridge (E2E)",
+      host_permissions: [...base.host_permissions, "https://*/*", "http://localhost/*"],
+      minimum_chrome_version: "116",
+      background: { service_worker: "background.js" },
+    };
+  }
   if (target === "chrome") {
     return { ...base, minimum_chrome_version: "116", background: { service_worker: "background.js" } };
   }

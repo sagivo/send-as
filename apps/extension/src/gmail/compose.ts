@@ -184,13 +184,30 @@ export function createCompose(root: HTMLElement): ComposeHandle {
   return handle;
 }
 
-/** Calls `onCompose` once per compose window, now and whenever Gmail opens another. */
-export function watchComposes(doc: Document, onCompose: (handle: ComposeHandle) => void): () => void {
+/**
+ * Calls `onCompose` once per compose window, now and whenever Gmail opens another.
+ * If a message editor is on the page but no compose around it can be recognised
+ * (usually: the Send button's markup changed), `onUnrecognised` is told once per editor
+ * so the extension can report that Gmail's layout changed instead of silently doing nothing.
+ */
+export function watchComposes(
+  doc: Document,
+  onCompose: (handle: ComposeHandle) => void,
+  onUnrecognised?: (missing: string[]) => void,
+): () => void {
   const known = new WeakSet<HTMLElement>();
+  const unrecognised = new WeakSet<HTMLElement>();
   const scan = () => {
     for (const editor of all(doc, SELECTORS.body)) {
       const root = composeRootFor(editor);
-      if (root && !known.has(root)) {
+      if (!root) {
+        if (!unrecognised.has(editor)) {
+          unrecognised.add(editor);
+          onUnrecognised?.(["send button"]);
+        }
+        continue;
+      }
+      if (!known.has(root)) {
         known.add(root);
         onCompose(createCompose(root));
       }

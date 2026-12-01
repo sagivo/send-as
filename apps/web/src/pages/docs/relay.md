@@ -43,6 +43,7 @@ Browser extensions can't open SMTP connections, and most hosting (cPanel, GoDadd
 | `ALLOWED_FROM`       | yes      | Comma-separated addresses the relay may send as, e.g. `you@yourbiz.com`. Anything else is refused.                                                                          |
 | `GMAIL_ADDRESS`      | no       | Your Gmail address. With the next setting, enables adding a copy to Sent Mail over IMAP.                                                                                    |
 | `GMAIL_APP_PASSWORD` | no       | A Gmail [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification). Store as a **secret**.                                               |
+| `IMAP_HOST`          | no       | IMAP server for the Sent copy. Leave blank for Gmail (`imap.gmail.com`).                                                                                                    |
 
 The relay's authors can't see any of these. They live as variables and secrets on your Worker.
 

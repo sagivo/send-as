@@ -19,6 +19,8 @@ const MAX_RECIPIENTS = 100;
 const EMAIL_RE = /^[\x21-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const VERSION = "0.1.0";
 const ALLOWED_PORTS = [465, 587, 2465, 2525];
+/** IMAP server for the Sent copy: Gmail unless IMAP_HOST says otherwise (used to test against another server). */
+const imapHost = (env: Env) => env.IMAP_HOST?.trim() || "imap.gmail.com";
 
 type Json = Record<string, unknown>;
 
@@ -167,7 +169,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (env.GMAIL_ADDRESS && env.GMAIL_APP_PASSWORD) {
       try {
         const mailbox = await imapCheck({
-          host: "imap.gmail.com",
+          host: imapHost(env),
           port: 993,
           username: env.GMAIL_ADDRESS,
           password: env.GMAIL_APP_PASSWORD,
@@ -222,7 +224,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return reply({ ok: false, message: "The message's From address isn't allowed on this relay." }, 403, origin);
     try {
       await imapAppendSent(
-        { host: "imap.gmail.com", port: 993, username: env.GMAIL_ADDRESS, password: env.GMAIL_APP_PASSWORD },
+        { host: imapHost(env), port: 993, username: env.GMAIL_ADDRESS, password: env.GMAIL_APP_PASSWORD },
         raw,
       );
       return reply({ ok: true }, 200, origin);

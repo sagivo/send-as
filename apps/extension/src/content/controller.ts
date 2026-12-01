@@ -201,7 +201,11 @@ export function startContent(
     active.push(entry);
   };
 
-  const stop = watchComposes(doc, (handle) => void onCompose(handle));
+  const stop = watchComposes(
+    doc,
+    (handle) => void onCompose(handle),
+    (missing) => void api.reportHealth(false, missing),
+  );
   return () => {
     stop();
     doc.removeEventListener("click", onClick, true);
