@@ -61,4 +61,4 @@ export const posthogHosts = (region: "us" | "eu") => ({
 });
 
 /** Paths that should never be indexed or listed in the sitemap. */
-export const NOINDEX_PATHS = ["/dashboard", "/forgot-password", "/reset-password", "/404"];
+export const NOINDEX_PATHS = ["/dashboard", "/admin", "/forgot-password", "/reset-password", "/404"];

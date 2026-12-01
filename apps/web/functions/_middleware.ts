@@ -1,5 +1,5 @@
 /**
- * Dashboard guard at the edge: visitors without a session cookie are
+ * Dashboard and admin guard at the edge: visitors without a session cookie are
  * redirected to /signin before any HTML is sent (no flash of the app shell).
  * The cookie is fully validated by the API on the first request.
  *
@@ -9,7 +9,8 @@ const SESSION_COOKIES = ["__Secure-better-auth.session_token", "better-auth.sess
 
 export const onRequest: PagesFunction = async ({ request, next }) => {
   const url = new URL(request.url);
-  if (url.pathname === "/dashboard" || url.pathname.startsWith("/dashboard/")) {
+  const guarded = ["/dashboard", "/admin"].some((base) => url.pathname === base || url.pathname.startsWith(`${base}/`));
+  if (guarded) {
     const cookie = request.headers.get("cookie") ?? "";
     const hasSession = SESSION_COOKIES.some((name) => cookie.includes(`${name}=`));
     if (!hasSession) {

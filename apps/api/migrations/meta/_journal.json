@@ -15,6 +15,20 @@
       "when": 1794787856940,
       "tag": "0001_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796141180775,
+      "tag": "0002_admin_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796141187303,
+      "tag": "0003_admin_indexes",
+      "breakpoints": true
     }
   ]
 }

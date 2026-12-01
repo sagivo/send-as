@@ -1,6 +1,7 @@
 import { stripe } from "@better-auth/stripe";
 import { brand, PAID_PLANS } from "@fast/shared";
 import { betterAuth } from "better-auth/minimal";
+import { admin } from "better-auth/plugins/admin";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
@@ -252,7 +253,15 @@ export function createAuth(env: Env, waitUntil: WaitUntil = () => {}) {
       backgroundTasks: { handler: background },
     },
 
-    plugins: billing ? [billing] : [],
+    plugins: [
+      // Provides the banned-user fields and refuses sign-in for deactivated
+      // accounts. Admin access itself is decided by ADMIN_EMAILS (see
+      // middleware/admin.ts); no one is ever given the plugin's own "admin" role.
+      admin({
+        bannedUserMessage: "This account has been deactivated. Contact support if you think this is a mistake.",
+      }),
+      ...(billing ? [billing] : []),
+    ],
   });
 }
 

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "../db";
 import { account, user } from "../db/schema";
+import { isAdmin } from "../lib/admin";
 import { requireAuth, withSession } from "../middleware/auth";
 import { currentSubscriptionQuery, planOf } from "../lib/subscription";
 import type { AuthedEnv } from "../types";
@@ -53,6 +54,7 @@ export const accountRoutes = new Hono<AuthedEnv>()
       plan: planOf(sub),
       hasBillingAccount: "stripeCustomerId" in me && !!me.stripeCustomerId,
       providers: accounts.map((a) => a.providerId),
+      isAdmin: isAdmin(c.env, me),
     };
     c.header("cache-control", "private, no-store");
     return c.json(body);

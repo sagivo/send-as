@@ -20,6 +20,8 @@
     "EMAIL_FROM": "noreply@example.com",
     "POSTHOG_HOST": "https://us.i.posthog.com",
     "POSTHOG_KEY": "",
+    // Comma-separated emails allowed into /admin (must be verified emails).
+    "ADMIN_EMAILS": "",
   },
   // Secrets are set with `wrangler secret put` (locally: .dev.vars). Only
   // BETTER_AUTH_SECRET is required; GOOGLE_* and STRIPE_* switch those

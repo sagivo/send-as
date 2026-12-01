@@ -97,6 +97,12 @@ For production:
 
 Templates live in `apps/api/src/emails/index.ts`: verify email, reset password, and welcome (sent after verification or on Google sign-up).
 
+### Admin dashboard
+
+`/admin` shows sign-up and revenue numbers, a searchable user list, and basic operations: deactivate/reactivate a user (blocks sign-in and signs them out everywhere), sign out everywhere, and resend a verification email.
+
+Access is limited to emails listed in `ADMIN_EMAILS` (comma-separated, in `apps/api/wrangler.jsonc` vars, or `.dev.vars` locally). The email must also be **verified**, so nobody can get in by registering an admin's address. Every `/api/admin/*` call is checked on the server; the page itself is only a shell. Admins can't be deactivated from the dashboard. Payment figures come from synced Stripe subscriptions and plan prices, not invoices.
+
 ### PostHog analytics
 
 - **Client:** set `PUBLIC_POSTHOG_KEY` in `apps/web/.env` (and in your CI/Pages build env). Pageviews are automatic.

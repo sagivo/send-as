@@ -4,6 +4,7 @@ import { getDb } from "./db";
 import { session, verification } from "./db/schema";
 import { getAuth } from "./lib/auth";
 import { accountRoutes } from "./routes/account";
+import { adminRoutes } from "./routes/admin";
 import { fileRoutes } from "./routes/files";
 import { proRoutes } from "./routes/pro";
 import type { AppEnv } from "./types";
@@ -54,6 +55,7 @@ app.on(["GET", "POST"], "/auth/*", (c) => getAuth(c.env).handler(c.req.raw));
 
 app.route("/", fileRoutes);
 app.route("/", accountRoutes);
+app.route("/", adminRoutes);
 app.route("/", proRoutes);
 
 export default {

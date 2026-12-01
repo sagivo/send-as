@@ -1,0 +1,421 @@
+---
+import PageHeader from "../../components/dashboard/PageHeader.astro";
+import Icon from "../../components/ui/Icon.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+
+const tiles = [
+  { key: "total", label: "Total users" },
+  { key: "today", label: "New today" },
+  { key: "last7Days", label: "New, last 7 days" },
+  { key: "last30Days", label: "New, last 30 days" },
+  { key: "subscribers", label: "Paying subscribers" },
+  { key: "mrr", label: "Monthly recurring revenue" },
+];
+---
+
+<AdminLayout title="Admin">
+  <PageHeader title="Admin" description="Users, sign-ups and revenue at a glance." />
+
+  <div data-stats-error class="alert alert-danger mb-6" role="alert" hidden>
+    <p class="flex-1" data-message></p>
+    <button type="button" class="btn btn-secondary btn-sm" data-retry>
+      Try again
+    </button>
+  </div>
+
+  <section aria-label="Key numbers" class="grid grid-cols-2 gap-3 lg:grid-cols-3">
+    {tiles.map((tile) => (
+      <div class="card p-4 sm:p-5">
+        <p class="text-sm text-muted-foreground">{tile.label}</p>
+        <p class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl" data-tile={tile.key}>
+          <span class="skeleton inline-block h-8 w-16"></span>
+        </p>
+        <p class="mt-1 min-h-4 text-xs text-muted-foreground" data-tile-note={tile.key}></p>
+      </div>
+    ))}
+  </section>
+
+  <section class="card mt-6 p-4 sm:p-6" aria-labelledby="signups-title">
+    <div class="flex items-baseline justify-between gap-4">
+      <h2 id="signups-title" class="font-semibold">
+        Sign-ups, last 30 days
+      </h2>
+      <p class="text-sm text-muted-foreground" data-signups-total></p>
+    </div>
+    <div class="mt-4 flex h-40 items-end gap-1" data-chart role="img" aria-label="Daily sign-ups">
+      <div class="skeleton h-full w-full"></div>
+    </div>
+    <div class="mt-2 flex justify-between text-xs text-muted-foreground" data-chart-axis></div>
+  </section>
+
+  <section class="card mt-6 p-4 sm:p-6" aria-labelledby="payments-title">
+    <h2 id="payments-title" class="font-semibold">
+      Payments
+    </h2>
+    <p class="mt-1 text-sm text-muted-foreground" data-billing-summary></p>
+    <div class="mt-4 overflow-x-auto">
+      <table class="w-full min-w-[32rem] text-left text-sm">
+        <thead class="text-xs text-muted-foreground">
+          <tr>
+            <th class="py-2 pr-4 font-medium">Customer</th>
+            <th class="py-2 pr-4 font-medium">Plan</th>
+            <th class="py-2 pr-4 font-medium">Status</th>
+            <th class="py-2 font-medium">Current period started</th>
+          </tr>
+        </thead>
+        <tbody data-payments class="divide-y"></tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-xs text-muted-foreground">
+      Figures come from synced subscriptions and plan prices, not Stripe invoices. Open the Stripe dashboard for refunds
+      and exact revenue.
+    </p>
+  </section>
+
+  <section class="card mt-6 p-4 sm:p-6" aria-labelledby="users-title">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h2 id="users-title" class="font-semibold">
+        Users <span class="font-normal text-muted-foreground" data-users-count></span>
+      </h2>
+      <form data-search class="flex gap-2" role="search">
+        <label for="user-search" class="sr-only">
+          Search users
+        </label>
+        <input
+          id="user-search"
+          name="q"
+          type="search"
+          class="input sm:w-64"
+          placeholder="Search name or email"
+          autocomplete="off"
+          maxlength="100"
+        />
+        <button type="submit" class="btn btn-secondary">
+          <Icon name="Search" /> Search
+        </button>
+      </form>
+    </div>
+
+    <div class="mt-4 overflow-x-auto">
+      <table class="w-full min-w-[44rem] text-left text-sm">
+        <thead class="text-xs text-muted-foreground">
+          <tr>
+            <th class="py-2 pr-4 font-medium">User</th>
+            <th class="py-2 pr-4 font-medium">Plan</th>
+            <th class="py-2 pr-4 font-medium">Joined</th>
+            <th class="py-2 pr-4 font-medium">Status</th>
+            <th class="py-2 text-right font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody data-users class="divide-y"></tbody>
+      </table>
+    </div>
+    <p class="py-8 text-center text-sm text-muted-foreground" data-users-empty hidden>
+      No users found.
+    </p>
+
+    <div class="mt-4 flex items-center justify-between gap-3">
+      <button type="button" class="btn btn-secondary btn-sm" data-prev>
+        Previous
+      </button>
+      <span class="text-sm text-muted-foreground" data-page></span>
+      <button type="button" class="btn btn-secondary btn-sm" data-next>
+        Next
+      </button>
+    </div>
+  </section>
+
+  <dialog
+    data-deactivate-dialog
+    class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border bg-card p-6 text-foreground shadow-xl backdrop:bg-black/50"
+  >
+    <form method="dialog" data-deactivate-form>
+      <h2 class="text-lg font-semibold">
+        Deactivate <span data-deactivate-name></span>?
+      </h2>
+      <p class="mt-2 text-sm text-muted-foreground">
+        They're signed out everywhere and can't sign in until you reactivate them. Their data and subscription are kept;
+        cancel billing in Stripe separately if needed.
+      </p>
+      <label for="deactivate-reason" class="label mt-4">
+        Reason (optional, only visible to admins)
+      </label>
+      <input id="deactivate-reason" name="reason" class="input" maxlength="200" autocomplete="off" />
+      <div class="mt-6 flex justify-end gap-2">
+        <button type="button" class="btn btn-secondary" data-cancel>
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-danger">
+          Deactivate
+        </button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import type { AdminStats, AdminUser, AdminUserList } from "@fast/shared";
+  import { getPlan } from "@fast/shared";
+  import { api, ApiError } from "../../lib/api";
+  import { requireMe } from "../../lib/dashboard";
+  import { setLoading } from "../../lib/forms";
+  import { toast } from "../../lib/toast";
+
+  const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+
+  const me = await requireMe();
+  if (!me.isAdmin) await new Promise<never>(() => {}); // the layout is redirecting away
+
+  const number = new Intl.NumberFormat();
+  const date = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
+
+  /** Builds an element with text content only: user-provided strings are never parsed as HTML. */
+  function h(tag: string, className = "", text = "", ...children: Node[]) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    node.append(...children);
+    return node;
+  }
+  const cell = (className: string, ...children: Node[]) => h("td", `py-3 ${className}`, "", ...children);
+  const badge = (label: string, tone: string) => h("span", `badge ${tone}`, label);
+
+  function onError(error: unknown) {
+    if (error instanceof ApiError && error.status === 401) {
+      window.location.replace(`/signin?next=${encodeURIComponent("/admin")}`);
+    } else if (error instanceof ApiError && error.status === 403) {
+      window.location.replace("/dashboard");
+    }
+    return error instanceof Error ? error.message : "Something went wrong.";
+  }
+
+  // ---- Stats -------------------------------------------------------------
+  const STATUS_LABEL: Record<string, string> = { active: "Active", trialing: "Trial", past_due: "Payment failed" };
+  const STATUS_TONE: Record<string, string> = {
+    active: "bg-success-soft text-success",
+    trialing: "bg-accent text-accent-foreground",
+    past_due: "bg-danger-soft text-danger",
+  };
+
+  function renderStats(stats: AdminStats) {
+    const money = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: stats.billing.currency,
+      maximumFractionDigits: 0,
+    });
+    const tiles: Record<string, [string, string]> = {
+      total: [number.format(stats.users.total), `${number.format(stats.users.verified)} verified`],
+      today: [number.format(stats.users.today), ""],
+      last7Days: [number.format(stats.users.last7Days), ""],
+      last30Days: [number.format(stats.users.last30Days), ""],
+      subscribers: [
+        number.format(stats.billing.activeSubscribers + stats.billing.pastDue),
+        [
+          stats.billing.trialing && `${stats.billing.trialing} on trial`,
+          stats.billing.pastDue && `${stats.billing.pastDue} payment failed`,
+          stats.billing.canceling && `${stats.billing.canceling} canceling`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ],
+      mrr: [money.format(stats.billing.mrr), "Estimated from plan prices"],
+    };
+    for (const [key, [value, note]] of Object.entries(tiles)) {
+      $(`[data-tile="${key}"]`).textContent = value;
+      $(`[data-tile-note="${key}"]`).textContent = note;
+    }
+    if (stats.users.deactivated) {
+      $('[data-tile-note="total"]').textContent += ` · ${stats.users.deactivated} deactivated`;
+    }
+
+    const max = Math.max(1, ...stats.signupsByDay.map((d) => d.count));
+    const chart = $("[data-chart]");
+    chart.replaceChildren(
+      ...stats.signupsByDay.map((day) => {
+        const bar = h("div", "min-h-px flex-1 rounded-t bg-brand/80");
+        bar.style.height = `${Math.max(2, (day.count / max) * 100)}%`;
+        bar.title = `${date(day.date + "T00:00:00Z")}: ${day.count}`;
+        return bar;
+      }),
+    );
+    chart.setAttribute(
+      "aria-label",
+      `Daily sign-ups, last 30 days. Peak ${max} per day, ${stats.users.last30Days} in total.`,
+    );
+    $("[data-signups-total]").textContent = `${number.format(stats.users.last30Days)} total`;
+    $("[data-chart-axis]").replaceChildren(
+      h("span", "", date(stats.signupsByDay[0]!.date + "T00:00:00Z")),
+      h("span", "", "Today"),
+    );
+
+    const plans = stats.billing.byPlan.map((p) => `${p.count} ${getPlan(p.plan).name}`).join(", ");
+    $("[data-billing-summary]").textContent = stats.billing.recent.length
+      ? `${plans} · ${money.format(stats.billing.mrr)}/month recurring`
+      : "No paying customers yet.";
+    $("[data-payments]").replaceChildren(
+      ...stats.billing.recent.map((sub) =>
+        h(
+          "tr",
+          "",
+          "",
+          cell("pr-4", h("span", "break-all", sub.email ?? sub.userId)),
+          cell("pr-4", document.createTextNode(getPlan(sub.plan).name)),
+          cell(
+            "pr-4",
+            badge(
+              sub.cancelAtPeriodEnd ? "Canceling" : (STATUS_LABEL[sub.status] ?? sub.status),
+              sub.cancelAtPeriodEnd ? "bg-warning-soft text-warning" : (STATUS_TONE[sub.status] ?? "bg-muted"),
+            ),
+          ),
+          cell("", document.createTextNode(date(sub.periodStart))),
+        ),
+      ),
+    );
+  }
+
+  async function loadStats() {
+    try {
+      renderStats(await api<AdminStats>("/admin/stats"));
+      $("[data-stats-error]").hidden = true;
+    } catch (error) {
+      $("[data-stats-error] [data-message]").textContent = onError(error);
+      $("[data-stats-error]").hidden = false;
+    }
+  }
+  $("[data-retry]").addEventListener("click", () => {
+    void loadStats();
+    void loadUsers();
+  });
+
+  // ---- Users -------------------------------------------------------------
+  let query = "";
+  let page = 1;
+  let lastPage = 1;
+
+  function userRow(user: AdminUser) {
+    const actions = h("div", "flex flex-wrap justify-end gap-1.5");
+    const action = (label: string, run: (button: HTMLButtonElement) => Promise<void>, className = "btn-secondary") => {
+      const button = h("button", `btn ${className} btn-sm`, label) as HTMLButtonElement;
+      button.type = "button";
+      button.addEventListener("click", () => void run(button));
+      actions.append(button);
+    };
+
+    if (user.deactivated) {
+      action("Reactivate", (button) => post(button, user, "reactivate", "User reactivated."));
+    } else if (!user.isAdmin && user.id !== me.user.id) {
+      action("Deactivate", async () => askDeactivate(user), "btn-danger");
+    }
+    if (!user.isAdmin || user.id !== me.user.id) {
+      action("Sign out everywhere", async (button) => {
+        if (confirm(`Sign ${user.email} out of every device?`)) {
+          await post(button, user, "revoke-sessions", "Sessions revoked.");
+        }
+      });
+    }
+    if (!user.emailVerified && !user.deactivated) {
+      action("Resend verification", (button) => post(button, user, "resend-verification", "Verification email sent."));
+    }
+
+    const name = h("div", "font-medium break-all", user.name);
+    if (user.isAdmin) name.append(" ", badge("Admin", "bg-accent text-accent-foreground"));
+    const status = h("div", "flex flex-wrap gap-1");
+    if (user.deactivated) {
+      const deactivated = badge("Deactivated", "bg-danger-soft text-danger");
+      if (user.deactivatedReason) deactivated.title = user.deactivatedReason;
+      status.append(deactivated);
+    } else {
+      status.append(badge("Active", "bg-success-soft text-success"));
+    }
+    if (!user.emailVerified) status.append(badge("Unverified", "bg-warning-soft text-warning"));
+
+    const plan = getPlan(user.plan).name + (user.subscriptionStatus === "past_due" ? " (payment failed)" : "");
+    return h(
+      "tr",
+      "",
+      "",
+      cell("pr-4", name, h("div", "text-xs text-muted-foreground break-all", user.email)),
+      cell("pr-4", document.createTextNode(plan)),
+      cell("pr-4 whitespace-nowrap", document.createTextNode(date(user.createdAt))),
+      cell("pr-4", status),
+      cell("", actions),
+    );
+  }
+
+  async function loadUsers() {
+    try {
+      const params = new URLSearchParams({ page: String(page) });
+      if (query) params.set("q", query);
+      const list = await api<AdminUserList>(`/admin/users?${params}`);
+      lastPage = Math.max(1, Math.ceil(list.total / list.pageSize));
+      if (page > lastPage) {
+        page = lastPage;
+        return loadUsers();
+      }
+      $("[data-users]").replaceChildren(...list.users.map(userRow));
+      $("[data-users-empty]").hidden = list.users.length > 0;
+      $("[data-users-count]").textContent = `(${number.format(list.total)})`;
+      $("[data-page]").textContent = `Page ${page} of ${lastPage}`;
+      $<HTMLButtonElement>("[data-prev]").disabled = page <= 1;
+      $<HTMLButtonElement>("[data-next]").disabled = page >= lastPage;
+    } catch (error) {
+      toast(onError(error), "error");
+    }
+  }
+
+  async function post(button: HTMLButtonElement, user: AdminUser, action: string, success: string, body?: unknown) {
+    setLoading(button, true);
+    try {
+      await api(`/admin/users/${encodeURIComponent(user.id)}/${action}`, {
+        method: "POST",
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      toast(success);
+      await Promise.all([loadUsers(), loadStats()]);
+    } catch (error) {
+      toast(onError(error), "error");
+      setLoading(button, false);
+    }
+  }
+
+  // ---- Deactivate dialog ---------------------------------------------------
+  const dialog = $<HTMLDialogElement>("[data-deactivate-dialog]");
+  const dialogForm = $<HTMLFormElement>("[data-deactivate-form]");
+  let pending: AdminUser | null = null;
+
+  function askDeactivate(user: AdminUser) {
+    pending = user;
+    $("[data-deactivate-name]").textContent = user.email;
+    dialogForm.reset();
+    dialog.showModal();
+  }
+  $("[data-cancel]").addEventListener("click", () => dialog.close());
+  dialogForm.addEventListener("submit", async () => {
+    const user = pending;
+    pending = null;
+    if (!user) return;
+    const submit = dialogForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const reason = new FormData(dialogForm).get("reason");
+    await post(submit, user, "deactivate", "User deactivated.", { reason });
+    setLoading(submit, false);
+  });
+
+  // ---- Search & paging -----------------------------------------------------
+  $<HTMLFormElement>("[data-search]").addEventListener("submit", (event) => {
+    event.preventDefault();
+    query = String(new FormData(event.currentTarget as HTMLFormElement).get("q") ?? "").trim();
+    page = 1;
+    void loadUsers();
+  });
+  $("[data-prev]").addEventListener("click", () => {
+    page = Math.max(1, page - 1);
+    void loadUsers();
+  });
+  $("[data-next]").addEventListener("click", () => {
+    page = Math.min(lastPage, page + 1);
+    void loadUsers();
+  });
+
+  await Promise.all([loadStats(), loadUsers()]);
+</script>

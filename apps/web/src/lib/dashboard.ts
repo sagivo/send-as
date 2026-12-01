@@ -31,7 +31,7 @@ export function renderAvatars(user: Me["user"]) {
   });
 }
 
-/** Fills [data-me="name|email|firstName|plan"] and toggles [data-show-plan]. */
+/** Fills [data-me="name|email|firstName|plan"] and toggles [data-show-plan] and [data-admin-only]. */
 export function renderMe(me: Me) {
   const values: Record<string, string> = {
     name: me.user.name,
@@ -46,6 +46,7 @@ export function renderMe(me: Me) {
     const wanted = el.dataset.showPlan!; // "free" | "paid" | a plan id
     el.hidden = !(wanted === me.plan || (wanted === "paid" && me.plan !== "free"));
   });
+  document.querySelectorAll<HTMLElement>("[data-admin-only]").forEach((el) => (el.hidden = !me.isAdmin));
   renderAvatars(me.user);
 }
 

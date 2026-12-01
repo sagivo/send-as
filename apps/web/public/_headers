@@ -25,3 +25,7 @@
 
 /dashboard*
   X-Robots-Tag: noindex
+
+/admin*
+  X-Robots-Tag: noindex
+  Cache-Control: private, no-store

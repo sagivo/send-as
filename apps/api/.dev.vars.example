@@ -20,3 +20,6 @@ STRIPE_PRICE_PRO=
 
 # PostHog project API key (optional — server-side events are skipped when empty)
 POSTHOG_KEY=
+
+# Comma-separated emails allowed into /admin (the email must be verified)
+ADMIN_EMAILS=
