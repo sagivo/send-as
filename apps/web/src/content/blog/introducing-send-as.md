@@ -2,7 +2,8 @@
 title: "Introducing Send As: keep sending as you@yourbiz.com from Gmail"
 description: "Google ends Gmail's “Send mail as” for non-Google addresses in January 2027. Send As puts a From picker back in Gmail and sends through your own SMTP server."
 pubDate: 2026-12-01
-tags: ["Announcements", "Product"]
+tags: ["Product", "Announcements"]
+related: ["how-send-as-works-no-servers", "hosted-relay-vs-manual-setup", "send-as-limitations-attachments-mobile"]
 ---
 
 For years, a small business could run on a simple setup: buy a domain, get `you@yourbiz.com` from a web host, forward it to a free Gmail account, and use Gmail's **Send mail as** to reply from the business address. One inbox, a professional address, no monthly fee.

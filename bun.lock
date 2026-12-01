@@ -23,6 +23,24 @@
         "typescript": "^7.0.2",
       },
     },
+    "apps/hosted": {
+      "name": "@fast/hosted",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/node": "^26.6.6",
+        "typescript": "^7.0.2",
+        "wrangler": "^4.162.0",
+      },
+    },
+    "apps/licence": {
+      "name": "@fast/licence",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/node": "^26.6.6",
+        "typescript": "^7.0.2",
+        "wrangler": "^4.162.0",
+      },
+    },
     "apps/relay": {
       "name": "@fast/relay",
       "version": "0.1.0",
@@ -277,6 +295,10 @@
     "@fast/e2e": ["@fast/e2e@workspace:e2e"],
 
     "@fast/extension": ["@fast/extension@workspace:apps/extension"],
+
+    "@fast/hosted": ["@fast/hosted@workspace:apps/hosted"],
+
+    "@fast/licence": ["@fast/licence@workspace:apps/licence"],
 
     "@fast/relay": ["@fast/relay@workspace:apps/relay"],
 

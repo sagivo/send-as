@@ -3,35 +3,64 @@ import PostCard from "../../components/blog/PostCard.astro";
 import Icon from "../../components/ui/Icon.astro";
 import { site } from "../../config/site";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
-import { getPosts } from "../../lib/blog";
+import { getPosts, groupByTag } from "../../lib/blog";
 import { breadcrumbLd } from "../../lib/seo";
 
 const posts = await getPosts();
 const [latest, ...rest] = posts;
+const topics = groupByTag(posts);
 ---
 
 <MarketingLayout
   title="Blog"
-  description={`Guides, product updates and lessons learned from the ${site.name} team.`}
+  description="Guides on Gmail's January 2027 “Send mail as” removal: what changes, your alternatives, and how to keep sending from your own domain address."
   image="/og/blog.png"
-  jsonLd={breadcrumbLd([
-    { name: "Home", path: "/" },
-    { name: "Blog", path: "/blog" },
-  ])}
+  jsonLd={[
+    breadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Blog", path: "/blog" },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "Blog",
+      name: `${site.name} blog`,
+      url: new URL("/blog", site.url).href,
+      blogPost: posts.map((post) => ({
+        "@type": "BlogPosting",
+        headline: post.data.title,
+        url: new URL(`/blog/${post.id}`, site.url).href,
+        datePublished: post.data.pubDate.toISOString(),
+      })),
+    },
+  ]}
 >
   <section class="container-page py-14 sm:py-20">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="max-w-2xl">
         <p class="eyebrow">Blog</p>
-        <h1 class="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Ideas, guides & updates</h1>
+        <h1 class="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Gmail “Send as” ending: guides & answers</h1>
         <p class="mt-4 text-lg text-pretty text-muted-foreground">
-          Practical lessons on building, launching and growing products people love.
+          Google removes “Send mail as” for non-Google addresses in January 2027. Start with the
+          <a href="/gmail-send-as-removed-2027" class="link">
+            full explainer
+          </a>
+          , then pick the guide that matches your setup.
         </p>
       </div>
       <a href="/rss.xml" class="btn btn-secondary btn-sm self-start sm:self-auto">
         <Icon name="Rss" /> RSS
       </a>
     </div>
+
+    <ul class="mt-8 flex flex-wrap gap-2" aria-label="Topics">
+      {topics.map((topic) => (
+        <li>
+          <a href={`/blog/topic/${topic.slug}`} class="badge bg-accent px-3 py-1.5 text-sm text-accent-foreground">
+            {topic.tag} <span class="opacity-70">{topic.posts.length}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
 
     {posts.length === 0 ? (
       <p class="mt-14 text-muted-foreground">No posts yet — check back soon.</p>

@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The optional hosted Send As relay (the default, $5 per address per month).
+  // It stores accounts, verified domains and subscription state in D1. It never
+  // stores or logs message content: observability is off and nothing is console.log'd.
+  //
+  // Setup:
+  //   wrangler d1 create send-as-hosted   (put the id below)
+  //   wrangler d1 execute send-as-hosted --remote --file schema.sql
+  // Secrets (wrangler secret put):
+  //   SESSION_SECRET         random, 32+ chars; signs session tokens
+  //   RESEND_API_KEY         our upstream sending account
+  //   STRIPE_SECRET_KEY      restricted key: Checkout Sessions write
+  //   STRIPE_WEBHOOK_SECRET  whsec_… of POST /stripe/webhook
+  "name": "send-as-hosted",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": false },
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "send-as-hosted", "database_id": "REPLACE_WITH_D1_ID" }],
+  "vars": {
+    // Google OAuth client ID (type "Web application"; redirect URI https://<extension-id>.chromiumapp.org/).
+    "GOOGLE_CLIENT_ID": "REPLACE_WITH_GOOGLE_CLIENT_ID",
+    // Keep "false" until billing goes live (same switch as BILLING_LIVE in the extension).
+    "BILLING_ENFORCED": "false",
+    "STRIPE_PRICE_ID": "REPLACE_WITH_STRIPE_PRICE_ID",
+    "SUCCESS_URL": "https://getsendas.com/docs/hosted#paid",
+    "CANCEL_URL": "https://getsendas.com/docs/hosted#cancelled",
+  },
+}

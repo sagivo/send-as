@@ -107,3 +107,15 @@ describe("licence status and enforcement", () => {
     expect(await store.get("licence")).toBeUndefined();
   });
 });
+
+describe("hosted addresses", () => {
+  test("are billed by the relay: always allowed and never use up a licence", () => {
+    const list = [
+      { id: "a", transport: { kind: "hosted" } },
+      { id: "b", transport: { kind: "resend" } },
+      { id: "c", transport: { kind: "resend" } },
+    ];
+    const one = { kind: "active", licence: { addresses: 1 } } as unknown as Parameters<typeof licensedSenders>[1];
+    expect(licensedSenders(list, one).map((s) => s.id)).toEqual(["a", "b"]);
+  });
+});

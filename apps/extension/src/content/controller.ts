@@ -1,5 +1,6 @@
 import { senderForThread } from "../core/reply";
-import type { Draft, PublicSender, SendOutcome, StateResponse } from "../core/types";
+import type { Draft, GmailAccount, PublicSender, SendOutcome, StateResponse } from "../core/types";
+import { readAccount } from "../gmail/account";
 import { watchComposes, type ComposeHandle } from "../gmail/compose";
 import { resolveThread } from "../gmail/thread";
 import { createPicker, type Picker } from "../ui/picker";
@@ -12,6 +13,7 @@ export interface ContentApi {
   openUnlock(): Promise<void>;
   openSettings(): Promise<void>;
   reportHealth(ok: boolean, missing: string[]): Promise<void>;
+  reportAccount?(account: GmailAccount): Promise<void>;
 }
 
 interface Active {
@@ -157,6 +159,18 @@ export function startContent(
   doc.addEventListener("click", onClick, true);
   doc.addEventListener("keydown", onKey, true);
 
+  // Tell the options page who is signed in, so adding an address is mostly pre-filled.
+  let lastAccount = "";
+  const reportAccount = () => {
+    const account = readAccount(doc);
+    const key = account ? `${account.email}|${account.name}` : "";
+    if (!account || key === lastAccount) return;
+    lastAccount = key;
+    void api.reportAccount?.(account)?.catch(() => {});
+  };
+  reportAccount();
+  const accountTimer = setInterval(reportAccount, 5000);
+
   const onCompose = async (handle: ComposeHandle) => {
     const health = handle.health();
     void api.reportHealth(health.ok, health.missing);
@@ -208,6 +222,7 @@ export function startContent(
   );
   return () => {
     stop();
+    clearInterval(accountTimer);
     doc.removeEventListener("click", onClick, true);
     doc.removeEventListener("keydown", onKey, true);
     for (const entry of active) entry.picker.element.remove();

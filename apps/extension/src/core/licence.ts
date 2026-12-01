@@ -140,10 +140,19 @@ export function allowedAddresses(status: LicenceStatus): number | null {
   return status.kind === "active" ? status.licence.addresses : 0;
 }
 
-/** The addresses covered by the licence: the oldest N, in the order they were added. */
-export function licensedSenders<T extends Pick<Sender, "id">>(senders: T[], status: LicenceStatus): T[] {
+/**
+ * The addresses covered by the licence: the oldest N, in the order they were added.
+ * Addresses on the Send As relay are billed by the relay itself, so they never use up (or need) a licence.
+ */
+export function licensedSenders<T extends { id: string; transport?: { kind: string } }>(
+  senders: T[],
+  status: LicenceStatus,
+): T[] {
   const allowed = allowedAddresses(status);
-  return allowed === null ? senders : senders.slice(0, allowed);
+  if (allowed === null) return senders;
+  const hosted = (s: T) => s.transport?.kind === "hosted";
+  const covered = new Set(senders.filter((s) => !hosted(s)).slice(0, allowed));
+  return senders.filter((s) => hosted(s) || covered.has(s));
 }
 
 export async function saveLicence(store: Store, token: string, publicKey?: string): Promise<LicencePayload> {

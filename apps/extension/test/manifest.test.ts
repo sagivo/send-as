@@ -9,6 +9,8 @@ describe("manifest permissions", () => {
       expect(m.host_permissions).toEqual(["https://mail.google.com/*"]);
       // Broad hosts are optional and requested one origin at a time.
       expect(m.optional_host_permissions).toEqual(["https://*/*"]);
+      // Google sign-in (Send As relay only) is optional too.
+      expect(m.optional_permissions).toEqual(["identity"]);
       expect(JSON.stringify(m)).not.toContain("<all_urls>");
       expect(m.content_scripts[0]!.matches).toEqual(["https://mail.google.com/*"]);
       expect(m.content_security_policy.extension_pages).toBe("script-src 'self'; object-src 'self'");

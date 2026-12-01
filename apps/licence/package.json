@@ -1,0 +1,20 @@
+{
+  "name": "@fast/licence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Send As licence fulfilment: a stateless Cloudflare Worker that receives Stripe's invoice.paid webhook and emails a signed licence key. It never sees mail or credentials.",
+  "scripts": {
+    "dev": "wrangler dev --port 8789",
+    "deploy": "wrangler deploy",
+    "deploy:test": "wrangler deploy --env test",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types --env-interface Env --strict-vars false"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.162.0"
+  }
+}

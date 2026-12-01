@@ -44,13 +44,13 @@ export const features = {
     },
     {
       icon: "Network",
-      title: "Nothing goes through us",
-      text: "There is no Send As server, account or relay. The extension sends from your browser to your own provider, or to a relay you run yourself.",
+      title: "Your choice who sees your mail",
+      text: "The default Send As relay is the easy path. Prefer nothing to go through us? Send straight from your browser to your own provider, or to a relay you run yourself. No account needed.",
     },
     {
       icon: "Plug",
-      title: "Two ways to send",
-      text: "Paste an API key for Resend, Postmark, SendGrid or Mailgun. On cPanel, GoDaddy or any SMTP-only host, deploy a tiny relay to your own Cloudflare account with one button.",
+      title: "Three ways to send",
+      text: "Sign in with Google and use the Send As relay ($5 per address per month). Or paste an API key for Resend, Postmark, SendGrid or Mailgun. Or, on cPanel, GoDaddy or any SMTP-only host, deploy a tiny relay to your own Cloudflare account.",
     },
     {
       icon: "Inbox",

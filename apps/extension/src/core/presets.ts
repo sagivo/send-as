@@ -4,6 +4,15 @@ import type { TransportKind } from "./types";
 export const RELAY_DEPLOY_URL =
   "https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay";
 
+/** The Send As relay: the default, $5 per address per month. The only server we operate. */
+export const HOSTED_URL = "https://relay.getsendas.com";
+/** Google OAuth client ID (public by design) used only to prove which Google account is signing in. */
+export const GOOGLE_CLIENT_ID = "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+
+/** The hands-on guide for running everything yourself, with no account and nothing through us. */
+export const MANUAL_URL = "https://getsendas.com/docs/manual";
+export const PRICE_PER_ADDRESS = 5;
+
 export const DOCS_URL = "https://getsendas.com/docs/setup";
 export const REPO_URL = "https://github.com/sagivo/send-as";
 
@@ -15,6 +24,12 @@ export interface TransportPreset {
 }
 
 export const PRESETS: TransportPreset[] = [
+  {
+    kind: "hosted",
+    label: "Send As relay ($5 per address per month)",
+    hint: "The easy default: sign in with Google, add the DNS records for your domain, and we send for you. Your message passes through our relay, which stores no message content. Prefer to keep everything yours? Pick another option.",
+    secretLabel: "",
+  },
   {
     kind: "relay",
     label: "My own relay (cPanel, GoDaddy, any SMTP host)",

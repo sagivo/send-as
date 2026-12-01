@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Send As licence fulfilment. Stateless: no database, no storage, no logs.
+  // Stripe calls POST /stripe/webhook on invoice.paid; the Worker signs a
+  // licence key for the subscription's quantity and emails it to the buyer.
+  //
+  // Secrets (wrangler secret put, per environment):
+  //   STRIPE_WEBHOOK_SECRET  whsec_…  signing secret of the webhook endpoint
+  //   STRIPE_SECRET_KEY      a restricted key with READ access to Subscriptions and Customers
+  //   LICENCE_PRIVATE_KEY    the P-256 private key (JWK JSON) from `bun scripts/licence.ts keygen`
+  //   RESEND_API_KEY         used to email the key
+  "name": "send-as-licence",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": false },
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    // Events whose livemode differs are refused, so test payments can never mint live keys.
+    "EXPECTED_LIVEMODE": "true",
+    "LICENCE_FROM": "Send As <licence@getsendas.com>",
+  },
+  "env": {
+    "test": {
+      "name": "send-as-licence-test",
+      "workers_dev": true,
+      "preview_urls": false,
+      "observability": { "enabled": false },
+      "vars": {
+        "EXPECTED_LIVEMODE": "false",
+        "LICENCE_FROM": "Send As <licence@getsendas.com>",
+      },
+    },
+  },
+}

@@ -8,12 +8,14 @@ let startContent: typeof import("../src/content/controller").startContent;
 let createCompose: typeof import("../src/gmail/compose").createCompose;
 let composeRootFor: typeof import("../src/gmail/compose").composeRootFor;
 let htmlToText: typeof import("../src/gmail/text").htmlToText;
+let readAccount: typeof import("../src/gmail/account").readAccount;
 
 beforeAll(async () => {
   GlobalRegistrator.register();
   ({ startContent } = await import("../src/content/controller"));
   ({ createCompose, composeRootFor } = await import("../src/gmail/compose"));
   ({ htmlToText } = await import("../src/gmail/text"));
+  ({ readAccount } = await import("../src/gmail/account"));
 });
 afterAll(() => GlobalRegistrator.unregister());
 
@@ -394,5 +396,19 @@ describe("attach files and threading", () => {
       references: ["<a@x>", "<b@x>", "<m@x>"],
     });
     expect(parseOriginalHeaders("no headers here")).toBeNull();
+  });
+});
+
+describe("account detection", () => {
+  test("reads name and address from Gmail's account button", () => {
+    mount('<a aria-label="Google Account: Sam Smith  \n(Sam@Gmail.com)"></a>');
+    expect(readAccount(document)).toEqual({ email: "sam@gmail.com", name: "Sam Smith" });
+  });
+  test("falls back to the tab title, and returns null when nothing is there", () => {
+    mount("");
+    document.title = "Inbox (3) - sam@gmail.com - Gmail";
+    expect(readAccount(document)).toEqual({ email: "sam@gmail.com", name: "" });
+    document.title = "Gmail";
+    expect(readAccount(document)).toBeNull();
   });
 });

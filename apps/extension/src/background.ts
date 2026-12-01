@@ -26,7 +26,7 @@ chrome.runtime.onMessage.addListener((message: Request, sender, sendResponse) =>
   return true; // keep the channel open for the async response
 });
 
-// First run: open settings so setup starts right away.
+// First run: open the welcome flow (sign in → addresses → payment → set up) so setup starts right away.
 chrome.runtime.onInstalled.addListener((details) => {
-  if (details.reason === "install") void chrome.runtime.openOptionsPage();
+  if (details.reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL("app.html") });
 });

@@ -5,8 +5,8 @@ import BrandIcon from "../../components/ui/BrandIcon.astro";
 import Icon from "../../components/ui/Icon.astro";
 import { site } from "../../config/site";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
-import { formatPostDate, getPosts, readingTime, type Post } from "../../lib/blog";
-import { articleLd, breadcrumbLd } from "../../lib/seo";
+import { formatPostDate, getPosts, readingTime, relatedPosts, tagSlug, type Post } from "../../lib/blog";
+import { articleLd, breadcrumbLd, faqLd } from "../../lib/seo";
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -19,12 +19,13 @@ interface Props {
 }
 
 const { post, posts } = Astro.props;
-const { Content } = await render(post);
-const { title, description, pubDate, updatedDate, author, tags } = post.data;
+const { Content, headings } = await render(post);
+const { title, description, pubDate, updatedDate, author, tags, faqs } = post.data;
+const toc = headings.filter((heading) => heading.depth === 2);
 const path = `/blog/${post.id}`;
 const image = `/og/blog/${post.id}.png`;
 const url = new URL(path, site.url).href;
-const more = posts.filter((p) => p.id !== post.id).slice(0, 2);
+const more = relatedPosts(post, posts, 3);
 const share = {
   x: `https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`,
   linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
@@ -44,6 +45,7 @@ const share = {
       { name: "Blog", path: "/blog" },
       { name: title, path },
     ]),
+    ...(faqs.length ? [faqLd(faqs)] : []),
   ]}
 >
   <article class="container-page py-10 sm:py-16">
@@ -69,7 +71,9 @@ const share = {
       <header class="mt-8">
         <div class="flex flex-wrap gap-2">
           {tags.map((tag) => (
-            <span class="badge bg-accent text-accent-foreground">{tag}</span>
+            <a href={`/blog/topic/${tagSlug(tag)}`} class="badge bg-accent text-accent-foreground hover:bg-accent/70">
+              {tag}
+            </a>
           ))}
         </div>
         <h1 class="mt-4 text-[2rem] leading-tight font-bold tracking-tight text-balance sm:text-5xl">{title}</h1>
@@ -95,9 +99,45 @@ const share = {
         </div>
       </header>
 
+      {toc.length >= 3 && (
+        <nav aria-labelledby="toc-title" class="mt-8 rounded-2xl border bg-card p-5">
+          <h2 id="toc-title" class="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+            In this article
+          </h2>
+          <ol class="mt-3 grid gap-1.5 text-[15px] sm:grid-cols-2">
+            {toc.map((heading) => (
+              <li>
+                <a href={`#${heading.slug}`} class="link">
+                  {heading.text}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+
       <div class="prose-custom mt-10 text-[17px] leading-[1.75]">
         <Content />
       </div>
+
+      {faqs.length > 0 && (
+        <section aria-labelledby="faq-title" class="mt-14">
+          <h2 id="faq-title" class="text-2xl font-semibold tracking-tight">
+            Frequently asked questions
+          </h2>
+          <div class="mt-4 divide-y rounded-2xl border bg-card">
+            {faqs.map((faq) => (
+              <details class="group p-5 [&_summary::-webkit-details-marker]:hidden">
+                <summary class="flex cursor-pointer list-none items-start justify-between gap-4 font-medium">
+                  <h3 class="text-base font-medium">{faq.q}</h3>
+                  <Icon name="ChevronDown" class="mt-1 size-4 shrink-0 transition group-open:rotate-180" />
+                </summary>
+                <p class="mt-3 text-pretty text-muted-foreground">{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
       <footer class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
         <a href="/blog" class="link inline-flex items-center gap-1.5 text-sm">
@@ -143,7 +183,7 @@ const share = {
         <h2 id="more-title" class="text-xl font-semibold tracking-tight">
           Keep reading
         </h2>
-        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {more.map((p) => (
             <PostCard post={p} headingLevel="h3" />
           ))}

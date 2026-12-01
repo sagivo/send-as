@@ -5,7 +5,8 @@ export type Target = "chrome" | "firefox" | "e2e";
  *  - storage: keep settings and the encrypted secrets in this browser.
  *  - host permission for mail.google.com: the compose-window hook (content script).
  *  - optional host permissions: requested one origin at a time, only for the
- *    sending service the user chooses (their own relay, Resend, Postmark…).
+ *    sending service the user chooses (the Send As relay, their own relay, Resend, Postmark…).
+ *  - optional "identity": Google sign-in for the Send As relay; never requested otherwise.
  * No tabs, no cookies, no webRequest, no <all_urls>, no remote code.
  */
 export function manifest(target: Target, version: string) {
@@ -14,12 +15,14 @@ export function manifest(target: Target, version: string) {
     name: "Send As",
     version,
     description:
-      "Send from your own address in Gmail. Adds a From picker to compose and sends through your own provider. Nothing goes through us.",
+      "Send from your own address in Gmail. Adds a From picker to compose and sends through the Send As relay or your own provider.",
     homepage_url: "https://github.com/sagivo/send-as",
     icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
     permissions: ["storage"],
     host_permissions: ["https://mail.google.com/*"],
     optional_host_permissions: ["https://*/*"],
+    // Only requested when the user chooses "Sign in with Google" for the Send As relay.
+    optional_permissions: ["identity"],
     content_scripts: [
       { matches: ["https://mail.google.com/*"], js: ["content.js"], run_at: "document_idle", all_frames: false },
     ],

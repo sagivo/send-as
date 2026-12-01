@@ -17,6 +17,7 @@ const senders: Record<string, Sender> = {
     email: "sam@biz.com",
     transport: { kind: "relay", url: "https://r.example.workers.dev/" },
   },
+  hosted: { ...base, id: "hosted", email: "sam@biz.com", transport: { kind: "hosted" } },
   resend: { ...base, id: "resend", email: "sam@biz.com", transport: { kind: "resend" } },
   postmark: { ...base, id: "postmark", email: "sam@biz.com", transport: { kind: "postmark" } },
   sendgrid: { ...base, id: "sendgrid", email: "sam@biz.com", transport: { kind: "sendgrid" } },
@@ -53,6 +54,34 @@ beforeEach(async () => {
   await vault.create("correct horse");
   await saveSettings(settings, { ...DEFAULT_SETTINGS, senders: Object.values(senders) });
   for (const id of Object.keys(senders)) await vault.set(id, `secret-${id}`);
+});
+
+describe("Send As relay (hosted) transport", () => {
+  test("posts the message as JSON to the Send As relay with the session token", async () => {
+    const result = await sendDraft(deps(), "hosted", { ...draft, cc: ["cc@example.com"] });
+    expect(result).toMatchObject({ ok: true });
+    const call = calls[0]!;
+    expect(call.url).toBe("https://relay.getsendas.com/v1/send");
+    expect((call.init.headers as Record<string, string>).authorization).toBe("Bearer secret-hosted");
+    expect(call.json.message).toMatchObject({
+      from: { email: "sam@biz.com", name: "Sam" },
+      to: ["client@example.com"],
+      cc: ["cc@example.com"],
+      subject: "Invoice",
+    });
+    expect(call.json.message.bcc).toContain("sam@gmail.com");
+  });
+  test("surfaces the relay's message (e.g. billing) and marks 401 as an auth error", async () => {
+    respond = () =>
+      new Response(JSON.stringify({ ok: false, message: "Subscribe first", stage: "billing" }), { status: 402 });
+    expect(await sendDraft(deps(), "hosted", draft)).toMatchObject({
+      ok: false,
+      code: "transport",
+      message: "Subscribe first",
+    });
+    respond = () => new Response("{}", { status: 401 });
+    expect(await sendDraft(deps(), "hosted", draft)).toMatchObject({ ok: false, retryable: false });
+  });
 });
 
 describe("relay transport", () => {

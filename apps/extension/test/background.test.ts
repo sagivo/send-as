@@ -115,3 +115,12 @@ describe("background handler", () => {
     expect(openOptions).toHaveBeenCalled();
   });
 });
+
+describe("account report", () => {
+  test("stores a valid Gmail account, ignores junk", async () => {
+    await handle({ type: "account", account: { email: "Sam@Gmail.com", name: "Sam\nS" } }, gmail);
+    expect(await settings.get("gmailAccount")).toEqual({ email: "sam@gmail.com", name: "Sam S" });
+    await handle({ type: "account", account: { email: "nope", name: "x" } }, gmail);
+    expect(await settings.get("gmailAccount")).toEqual({ email: "sam@gmail.com", name: "Sam S" });
+  });
+});

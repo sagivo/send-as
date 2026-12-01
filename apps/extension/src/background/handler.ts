@@ -1,4 +1,5 @@
 import { getLicenceStatus, licensedSenders, type LicenceStatus } from "../core/licence";
+import { isEmail } from "../core/mime";
 import { sendDraft } from "../core/send";
 import { loadSettings, saveSettings } from "../core/settings";
 import type { Store } from "../core/store";
@@ -81,6 +82,15 @@ export function createHandler(deps: HandlerDeps) {
       case "health": {
         const record: HealthRecord = { ok: request.ok, missing: request.missing, at: Date.now() };
         await deps.settings.set("health", record);
+        return;
+      }
+      case "account": {
+        const { email, name } = request.account ?? {};
+        if (typeof email !== "string" || !isEmail(email) || email.length > 254) return;
+        await deps.settings.set("gmailAccount", {
+          email: email.toLowerCase(),
+          name: typeof name === "string" ? name.replace(/[\r\n]/g, " ").slice(0, 100) : "",
+        });
         return;
       }
       case "openUnlock":

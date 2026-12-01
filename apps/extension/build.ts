@@ -15,7 +15,7 @@ const root = import.meta.dir;
 const dist = `${root}/dist`;
 const e2e = process.argv.includes("--e2e");
 const targets: Target[] = e2e ? ["e2e"] : ["chrome", "firefox"];
-const entries = ["background", "content", "popup", "options"] as const;
+const entries = ["background", "content", "popup", "options", "app"] as const;
 const iconSource = `${root}/assets/icon.svg`; // copy of apps/web/public/favicon.svg
 
 async function build() {
@@ -39,7 +39,7 @@ async function build() {
       throw new Error("Build failed");
     }
     await cp(`${root}/src/ui/styles.css`, `${out}/styles.css`);
-    for (const page of ["popup.html", "options.html"]) await cp(`${root}/src/${page}`, `${out}/${page}`);
+    for (const page of ["popup.html", "options.html", "app.html"]) await cp(`${root}/src/${page}`, `${out}/${page}`);
     await writeFile(`${out}/manifest.json`, `${JSON.stringify(manifest(target, pkg.version), null, 2)}\n`);
     const svg = await Bun.file(iconSource).arrayBuffer();
     for (const size of [16, 32, 48, 128]) {

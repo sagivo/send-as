@@ -1,6 +1,7 @@
 export type CopyMode = "bcc" | "imap" | "none";
 
 export type TransportConfig =
+  | { kind: "hosted" }
   | { kind: "relay"; url: string }
   | { kind: "resend" }
   | { kind: "postmark" }
@@ -99,7 +100,14 @@ export type Request =
   | { type: "unlock"; passphrase: string }
   | { type: "lock" }
   | { type: "openUnlock" }
-  | { type: "health"; ok: boolean; missing: string[] };
+  | { type: "health"; ok: boolean; missing: string[] }
+  | { type: "account"; account: GmailAccount };
+
+/** Who is signed in to Gmail, read from the page. Not a secret; stored locally to prefill the add form. */
+export interface GmailAccount {
+  email: string;
+  name: string;
+}
 
 export interface HealthRecord {
   ok: boolean;

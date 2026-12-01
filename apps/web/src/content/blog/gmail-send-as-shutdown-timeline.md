@@ -2,7 +2,9 @@
 title: "Gmail send-as shutdown timeline: what changes in January 2027"
 description: "A plain-English timeline of Google's removal of Gmail “Send mail as” for non-Google addresses, Gmailify and POP, what keeps working, and what to do before the cut-off."
 pubDate: 2026-12-02
-tags: ["Gmail", "Guides"]
+tags: ["Gmail change 2027"]
+related:
+  ["gmail-send-mail-as-ending-january-2027", "before-gmail-send-as-ends-checklist", "gmail-send-as-alternatives-2027"]
 ---
 
 Google's help page on the change is short, so here is what it says, in order, and what it means if you use a custom-domain address in Gmail. Source: [Google's notice](https://support.google.com/mail/answer/17101213?hl=en).

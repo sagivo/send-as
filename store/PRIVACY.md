@@ -4,14 +4,14 @@ Canonical copy: https://getsendas.com/privacy (source: `apps/web/src/pages/priva
 
 > **Draft, pending legal review.** This policy describes how the product is designed to work. It has not yet been reviewed by a lawyer and may change before public launch.
 
-Send As is an open-source browser extension plus a static website. This policy covers both. The short version: **the extension collects nothing, and we run no server that your mail or credentials pass through.** The [privacy model](/docs/privacy-model) explains the details and the limits.
+Send As is an open-source browser extension plus a static website. This policy covers both. The short version: **the extension collects nothing, and by default no mail passes through a server we run, unless you choose the optional Send As relay.** The [privacy model](/docs/privacy-model) explains the details and the limits.
 
 ## The browser extension
 
 - **No data collection.** The extension has no backend, no accounts, no analytics and no telemetry. It doesn't send information about you, your mail or your usage to us or to anyone else except as described below.
 - **What it stores, locally.** Your settings and your credentials (such as an email provider API key or your relay's secret) are stored in your browser's extension storage on your device. Secrets are encrypted with a passphrase you choose (AES-256-GCM, with a key derived using PBKDF2). We have no copy and can't recover a forgotten passphrase.
 - **What it reads on Gmail.** On `mail.google.com` the extension reads the compose window you're using (recipients, subject, body, the From field) to add the From picker and to send the message you're writing. It doesn't read your inbox or other messages, and it uses no Google sign-in and no Gmail API.
-- **Where messages go.** When you send from a custom address, the extension sends the message to the destination **you configured**: your email provider's API (such as Resend, Postmark, SendGrid or Mailgun), or a relay Worker running in your own Cloudflare account. Those services handle your message under their own terms. Messages never go to servers operated by Send As.
+- **Where messages go.** When you send from a custom address, the extension sends the message to the destination **you configured**: your email provider's API (such as Resend, Postmark, SendGrid or Mailgun), or a relay Worker running in your own Cloudflare account. Those services handle your message under their own terms. Messages go to servers operated by Send As only if you choose the optional Send As relay: then your message passes through our relay to our email provider, and we store your Google account email (from Google sign-in, identity only), your verified domains and your subscription state, but never message content or logs.
 - **DNS checks.** The setup check queries public DNS over HTTPS (for example Cloudflare's resolver) for your domain's SPF, DKIM and DMARC records. Those queries contain your domain name and go to the DNS resolver, not to us.
 
 ## The relay (if you deploy one)

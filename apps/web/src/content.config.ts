@@ -12,7 +12,12 @@ const blog = defineCollection({
     pubDate: z.coerce.date(),
     updatedDate: z.coerce.date().optional(),
     author: z.string().default(site.author),
+    /** The first tag is the primary topic (shown on cards, OG image and the tag hub). */
     tags: z.array(z.string()).default([]),
+    /** Question-and-answer pairs: rendered visibly at the end of the post and emitted as FAQPage JSON-LD. */
+    faqs: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
+    /** Slugs of posts to show first under "Keep reading". Otherwise related posts are picked by shared tags. */
+    related: z.array(z.string()).default([]),
     /** Drafts are visible in `bun dev` but excluded from builds. */
     draft: z.boolean().default(false),
   }),

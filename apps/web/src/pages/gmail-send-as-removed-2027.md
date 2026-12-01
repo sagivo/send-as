@@ -86,3 +86,10 @@ Because it works by adding to Gmail's page rather than through a Google API, Gma
 3. Check your domain's SPF, DKIM and DMARC. Sending from your own server only gets delivered reliably if these are right.
 4. Decide how to get a copy of sent mail into Gmail.
 5. Test with a message to another address you own before relying on it.
+
+## More answers from the blog
+
+- **Understand the change:** [Will Gmail Send As stop working? 10 quick answers](/blog/will-gmail-send-as-stop-working-faq) · [Check if your Gmail uses Send mail as or POP](/blog/check-if-gmail-uses-send-mail-as-or-pop) · [What you lose when Gmailify ends](/blog/gmailify-ending-what-you-lose)
+- **Plan your move:** [A dated checklist before January](/blog/before-gmail-send-as-ends-checklist) · [Gmail Send As alternatives compared](/blog/gmail-send-as-alternatives-2027) · [Do you need Google Workspace?](/blog/do-you-need-google-workspace-for-custom-domain-email)
+- **Fix delivery:** [SPF, DKIM and DMARC explained](/blog/spf-dkim-dmarc-explained-for-gmail-senders) · [Emails from your domain going to spam](/blog/custom-domain-emails-going-to-spam)
+- Browse every [topic in the blog](/blog).

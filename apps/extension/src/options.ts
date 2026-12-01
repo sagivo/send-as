@@ -12,7 +12,7 @@ import {
   type LicenceStatus,
 } from "./core/licence";
 import { isEmail } from "./core/mime";
-import { DOCS_URL, filterLink, filterSteps, PRESETS, RELAY_DEPLOY_URL, REPO_URL } from "./core/presets";
+import { DOCS_URL, filterLink, filterSteps, MANUAL_URL, PRESETS, RELAY_DEPLOY_URL, REPO_URL } from "./core/presets";
 import { deleteSender, loadSettings, saveSettings, upsertSender } from "./core/settings";
 import { chromeStore } from "./core/store";
 import { SPF_INCLUDES, TransportError, transportFor } from "./core/transports";
@@ -21,6 +21,7 @@ import {
   domainOf,
   type CopyMode,
   type DnsReport,
+  type GmailAccount,
   type Sender,
   type SendOutcome,
   type TransportConfig,
@@ -45,16 +46,18 @@ async function render() {
     getLicenceStatus(local),
   ]);
   app.replaceChildren(
-    h("h1", {}, "Send As"),
+    h("h1", {}, "Advanced settings"),
     h(
       "p",
       { class: "muted" },
-      "Send from your own address in Gmail. Everything below is stored in this browser only; nothing is sent to us. ",
+      "Manual setup: use your own relay or email provider. Everything below is stored in this browser only; nothing is sent to us. Looking for the easy way? Open the extension and choose “Manage addresses”.",
     ),
     h(
       "p",
       { class: "small" },
-      h("a", { href: DOCS_URL, target: "_blank", rel: "noreferrer" }, "Setup guide"),
+      h("a", { href: MANUAL_URL, target: "_blank", rel: "noreferrer" }, "Manual setup guide"),
+      " · ",
+      h("a", { href: DOCS_URL, target: "_blank", rel: "noreferrer" }, "Setup basics"),
       " · ",
       h("a", { href: REPO_URL, target: "_blank", rel: "noreferrer" }, "Source code (MIT)"),
     ),
@@ -78,7 +81,7 @@ async function render() {
                   : `Your licence covers ${allowed} address${allowed === 1 ? "" : "es"}. Increase the quantity in Manage billing, then paste the new licence key.`,
               );
             }
-            openForm();
+            void openForm();
           },
         },
         "Add a sending address",
@@ -369,7 +372,13 @@ function senderCard(sender: Sender, unlocked: boolean): HTMLElement {
       buttons.mail,
       buttons.dns,
       ...(sender.copy === "bcc" ? [buttons.filter] : []),
-      h("button", { disabled: !unlocked, onclick: () => openForm(sender) }, "Edit"),
+      sender.transport.kind === "hosted"
+        ? h(
+            "button",
+            { onclick: () => void chrome.tabs.create({ url: chrome.runtime.getURL("app.html") }) },
+            "Manage in Send As",
+          )
+        : h("button", { disabled: !unlocked, onclick: () => void openForm(sender) }, "Edit"),
       h(
         "button",
         {
@@ -506,7 +515,16 @@ function filterPanel(sender: Sender): HTMLElement {
 
 // ---- add / edit dialog ----------------------------------------------------
 
-function openForm(existing?: Sender) {
+async function openForm(existing?: Sender) {
+  const [settings, unlocked, detected] = await Promise.all([
+    loadSettings(local),
+    vault.isUnlocked(),
+    local.get<GmailAccount>("gmailAccount"),
+  ]);
+  // A new address usually shares the setup (relay / provider + key) of one you already have.
+  const base = existing ? undefined : unlocked ? [...settings.senders].reverse().find((s) => s.verifiedAt) : undefined;
+  const template = existing ?? base;
+  const gmailKnown = existing?.gmailAddress ?? base?.gmailAddress ?? detected?.email ?? "";
   const dialog = h("dialog", { "aria-labelledby": "form-title" });
   const error = h("p", { class: "error small", role: "alert" });
   let fieldCount = 0;
@@ -530,35 +548,35 @@ function openForm(existing?: Sender) {
   });
   const name = h("input", {
     type: "text",
-    value: existing?.name ?? "",
+    value: existing?.name ?? base?.name ?? detected?.name ?? "",
     placeholder: "Your Name or Business",
     autocomplete: "off",
   });
   const gmail = h("input", {
     type: "email",
-    value: existing?.gmailAddress ?? "",
+    value: gmailKnown,
     placeholder: "you@gmail.com",
     autocomplete: "off",
   });
   const kind = h(
     "select",
     {},
-    ...PRESETS.map((p) =>
+    ...PRESETS.filter((p) => p.kind !== "hosted").map((p) =>
       h(
         "option",
-        { value: p.kind, ...(p.kind === (existing?.transport.kind ?? "relay") ? { selected: true } : {}) },
+        { value: p.kind, ...(p.kind === (template?.transport.kind ?? "relay") ? { selected: true } : {}) },
         p.label,
       ),
     ),
   );
   const relayUrl = h("input", {
     type: "url",
-    value: existing?.transport.kind === "relay" ? existing.transport.url : "",
+    value: template?.transport.kind === "relay" ? template.transport.url : "",
     placeholder: "https://send-as-relay.your-name.workers.dev",
   });
   const mgDomain = h("input", {
     type: "text",
-    value: existing?.transport.kind === "mailgun" ? existing.transport.domain : "",
+    value: template?.transport.kind === "mailgun" ? template.transport.domain : "",
     placeholder: "mg.yourbiz.com",
   });
   const mgRegion = h(
@@ -569,7 +587,7 @@ function openForm(existing?: Sender) {
       "option",
       {
         value: "eu",
-        ...(existing?.transport.kind === "mailgun" && existing.transport.region === "eu" ? { selected: true } : {}),
+        ...(template?.transport.kind === "mailgun" && template.transport.region === "eu" ? { selected: true } : {}),
       },
       "EU",
     ),
@@ -578,7 +596,7 @@ function openForm(existing?: Sender) {
     id: "field-secret",
     type: "password",
     autocomplete: "off",
-    placeholder: existing ? "Leave blank to keep the saved key" : "",
+    placeholder: existing ? "Leave blank to keep the saved key" : base ? "Leave blank to reuse the saved key" : "",
   });
   const copy = h(
     "select",
@@ -587,7 +605,7 @@ function openForm(existing?: Sender) {
     h("option", { value: "imap" }, "Save into Gmail's Sent folder (IMAP app password, relay only)"),
     h("option", { value: "none" }, "Don't keep a copy"),
   );
-  copy.value = existing?.copy ?? "bcc";
+  copy.value = template?.copy ?? "bcc";
   const dkim = h("input", {
     type: "text",
     value: existing?.dkimSelector ?? "",
@@ -620,6 +638,16 @@ function openForm(existing?: Sender) {
   };
   kind.addEventListener("change", sync);
 
+  const connection = h(
+    "div",
+    {},
+    ...field("How do you send mail for this address?", kind),
+    hint,
+    relayFields,
+    mailgunFields,
+    secretLabel,
+    secret,
+  );
   const save = h("button", { class: "primary", type: "submit" }, "Test & save");
   const form = h(
     "form",
@@ -634,13 +662,14 @@ function openForm(existing?: Sender) {
               ? { kind: "relay", url: relayBase(relayUrl.value) }
               : kind.value === "mailgun"
                 ? { kind: "mailgun", domain: mgDomain.value.trim(), region: mgRegion.value as "us" | "eu" }
-                : { kind: kind.value as Exclude<TransportKind, "relay" | "mailgun"> };
+                : { kind: kind.value as Exclude<TransportKind, "relay" | "mailgun" | "hosted"> };
           const address = email.value.trim().toLowerCase();
           if (!isEmail(address)) throw new Error("Enter the address you want to send from, like you@yourbiz.com.");
           if (!isEmail(gmail.value.trim()))
             throw new Error("Enter your Gmail address (it receives or stores the Sent copy).");
           if (transport.kind === "mailgun" && !transport.domain) throw new Error("Enter your Mailgun sending domain.");
-          if (!existing && !secret.value)
+          const reuse = existing ?? (base?.transport.kind === transport.kind ? base : undefined);
+          if (!reuse && !secret.value)
             throw new Error(`Enter your ${PRESETS.find((p) => p.kind === kind.value)!.secretLabel.toLowerCase()}.`);
 
           const sender: Sender = {
@@ -657,7 +686,7 @@ function openForm(existing?: Sender) {
           save.textContent = "Testing connection…";
           await ensurePermission(sender); // first await keeps the click's user gesture
           if (!(await vault.isUnlocked())) throw new LockedError();
-          const key = secret.value.trim() || (existing ? await vault.get(existing.id) : undefined);
+          const key = secret.value.trim() || (reuse ? await vault.get(reuse.id) : undefined);
           if (!key) throw new Error("No saved key for this address. Enter it again.");
           // The connection must work before the address is saved.
           try {
@@ -668,7 +697,7 @@ function openForm(existing?: Sender) {
             );
           }
           sender.verifiedAt = Date.now();
-          if (secret.value) await vault.set(sender.id, secret.value.trim());
+          if (secret.value || !existing) await vault.set(sender.id, key);
           await upsertSender(local, sender);
           panels.set(
             sender.id,
@@ -692,19 +721,30 @@ function openForm(existing?: Sender) {
     h("h2", { id: "form-title", style: "margin-top:0" }, existing ? `Edit ${existing.email}` : "Add a sending address"),
     ...field("Send from", email, "The address recipients will see."),
     ...field("Display name", name),
-    ...field("Your Gmail address", gmail, "Where copies of what you send are delivered or stored."),
-    ...field("How do you send mail for this address?", kind),
-    hint,
-    relayFields,
-    mailgunFields,
-    secretLabel,
-    secret,
-    ...field(
-      "Keep a copy in Gmail",
-      copy,
-      "BCC is the safest: it needs no Gmail password, only a one-time filter (shown after saving). It counts as one more recipient with providers that limit sends. IMAP needs a Gmail app password, which gives access to your whole mailbox.",
+    ...(gmailKnown ? [] : field("Your Gmail address", gmail, "Open Gmail once and this fills in by itself.")),
+    base
+      ? h(
+          "p",
+          { class: "hint" },
+          `Same setup as ${base.email}: ${describeTransport(base)}${base.transport.kind === "relay" ? ` at ${new URL(base.transport.url).host}` : ""}. Change it under Advanced.`,
+        )
+      : null,
+    base ? null : connection,
+    h(
+      "details",
+      { class: "advanced", ...(existing ? { open: true } : {}) },
+      h("summary", {}, "Advanced"),
+      base ? connection : null,
+      ...(gmailKnown
+        ? field("Your Gmail address", gmail, "Where copies of what you send are delivered or stored.")
+        : []),
+      ...field(
+        "Keep a copy in Gmail",
+        copy,
+        "BCC is the safest: it needs no Gmail password, only a one-time filter (shown after saving). IMAP needs a Gmail app password, which gives access to your whole mailbox.",
+      ),
+      ...field("DKIM selector (optional)", dkim, "Only used by the DNS check, when your provider uses a custom one."),
     ),
-    ...field("DKIM selector (optional)", dkim, "Only used by the DNS check, when your provider uses a custom one."),
     error,
     h(
       "div",

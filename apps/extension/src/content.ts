@@ -10,6 +10,7 @@ const api: ContentApi = {
   remember: (senderId) => call<void>({ type: "remember", senderId }),
   openUnlock: () => call<void>({ type: "openUnlock" }),
   openSettings: () => call<void>({ type: "openUnlock" }),
+  reportAccount: (account) => call<void>({ type: "account", account }),
   reportHealth: (ok, missing) => call<void>({ type: "health", ok, missing }),
 };
 

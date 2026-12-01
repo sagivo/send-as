@@ -1,6 +1,6 @@
 # Send As
 
-> Keep sending from `you@yourbiz.com` in Gmail after Google removes "Send mail as" (January 2027). Open source (MIT). **Nothing goes through us.**
+> Keep sending from `you@yourbiz.com` in Gmail after Google removes "Send mail as" (January 2027). Open source (MIT). The default is the optional Send As relay ($5 per address per month); or send through your own provider or relay and **nothing goes through us.**
 
 In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't host, plus Gmail's POP fetching and Gmailify ([Google's notice](https://support.google.com/mail/answer/17101213?hl=en)). Forwarding into Gmail keeps working, so reading is fine. Send As brings back the sending half:
 

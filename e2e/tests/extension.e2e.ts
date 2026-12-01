@@ -95,6 +95,7 @@ async function addAddress(
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Send from").fill(options.email);
   await dialog.getByLabel("Display name").fill("Sam Tester");
+  await dialog.getByText("Advanced", { exact: true }).click(); // holds the copy options (and the setup, when reusing one)
   await dialog.getByLabel("Your Gmail address").fill(GMAIL_COPY);
   await dialog.getByLabel("How do you send mail for this address?").selectOption(options.transport);
   if (options.transport === "relay") await dialog.getByLabel("Relay URL").fill(options.relayUrl!);
@@ -120,11 +121,9 @@ test.beforeAll(async () => {
   await routeGmail(context);
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   extensionId = new URL(worker.url()).host;
-  // The install handler opens the settings tab; wait for it rather than guessing when.
-  await expect
-    .poll(() => context.pages().some((p) => p.url().includes("options.html")), { timeout: 15_000 })
-    .toBe(true);
-  firstRunPage = context.pages().find((p) => p.url().includes("options.html"))!;
+  // The install handler opens the welcome tab; wait for it rather than guessing when.
+  await expect.poll(() => context.pages().some((p) => p.url().includes("app.html")), { timeout: 15_000 }).toBe(true);
+  firstRunPage = context.pages().find((p) => p.url().includes("app.html"))!;
 });
 
 test.afterAll(async () => {
@@ -132,11 +131,28 @@ test.afterAll(async () => {
   await Promise.all([providers.stop(), sink.stop(), relay.stop()]);
 });
 
-test("first run: create a passphrase, nothing is sendable yet", async () => {
-  // On first install the extension opens its own settings tab: that's where setup starts.
+test("first run: welcome flow starts with Google sign-in, with a manual route beside it", async () => {
+  // On first install the extension opens its welcome page: sign in is the first thing.
   const page = firstRunPage;
-  await expect(page).toHaveURL(optionsUrl());
-  await expect(page.getByRole("heading", { name: "Send As", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/app.html`);
+  await expect(page.getByRole("heading", { name: /Send from your own address/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set it up manually" })).toHaveAttribute("href", /\/docs\/manual$/);
+  await page.close();
+
+  // The popup offers the same two routes: Google login first, manual second.
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  const buttons = popup.getByRole("button");
+  await expect(buttons.nth(0)).toHaveText("Log in with Google");
+  await expect(buttons.nth(1)).toHaveText("Set it up manually (no account)");
+  await popup.close();
+});
+
+test("advanced settings: create a passphrase, nothing is sendable yet", async () => {
+  const page = await context.newPage();
+  await page.goto(optionsUrl());
+  await expect(page.getByRole("heading", { name: "Advanced settings", exact: true })).toBeVisible();
   await expect(page.getByText("Billing isn't live yet")).toBeVisible();
   await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
   await page.getByLabel("Repeat passphrase").fill(PASSPHRASE);

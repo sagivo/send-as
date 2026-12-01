@@ -1,0 +1,19 @@
+{
+  "name": "@fast/hosted",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Send As hosted relay: the optional, paid default. Google sign-in, domain verification and sending through an upstream provider. It stores accounts and domains, never message content.",
+  "scripts": {
+    "dev": "wrangler dev --port 8790",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types --env-interface Env --strict-vars false"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.162.0"
+  }
+}

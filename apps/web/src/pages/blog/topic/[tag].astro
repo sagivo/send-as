@@ -1,0 +1,94 @@
+---
+import PostCard from "../../../components/blog/PostCard.astro";
+import Icon from "../../../components/ui/Icon.astro";
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { getPosts, groupByTag } from "../../../lib/blog";
+import { breadcrumbLd } from "../../../lib/seo";
+
+/** What each topic hub is about: the intro is real copy for search, not filler. */
+const intros: Record<string, string> = {
+  "Gmail change 2027":
+    "Google is removing Gmail's “Send mail as” for non-Google addresses, Gmailify and POP fetching in January 2027. What changes, what keeps working and what to do before the cut-off.",
+  Alternatives:
+    "Every realistic way to keep sending from your own address after January 2027, compared honestly: Google Workspace, your provider's webmail, desktop mail clients and browser extensions.",
+  Setup:
+    "Step-by-step guides for forwarding a custom domain into Gmail, choosing SMTP settings and sending from your own address with your own provider.",
+  Deliverability:
+    "SPF, DKIM and DMARC in plain English, how to read Gmail's “Show original”, and how to stop mail from your own domain landing in spam.",
+  "Privacy & security":
+    "Where your credentials and messages go, how to judge a Gmail “Send as” replacement and what Send As can and can't protect you from.",
+  Product: "How Send As works, what it costs, what it can't do yet and how to choose between the ways of running it.",
+  Announcements: "News and launch posts from the Send As team.",
+};
+
+export async function getStaticPaths() {
+  const groups = groupByTag(await getPosts());
+  return groups.map((group) => ({ params: { tag: group.slug }, props: { group, groups } }));
+}
+
+const { group, groups } = Astro.props;
+const path = `/blog/topic/${group.slug}`;
+const description = intros[group.tag] ?? `Articles about ${group.tag} from the Send As team.`;
+---
+
+<MarketingLayout
+  title={`${group.tag}: guides and articles`}
+  description={description}
+  image="/og/blog.png"
+  jsonLd={[
+    breadcrumbLd([
+      { name: "Home", path: "/" },
+      { name: "Blog", path: "/blog" },
+      { name: group.tag, path },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: group.tag,
+      description,
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: group.posts.map((post, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          url: new URL(`/blog/${post.id}`, Astro.site).href,
+          name: post.data.title,
+        })),
+      },
+    },
+  ]}
+>
+  <section class="container-page py-14 sm:py-20">
+    <nav aria-label="Breadcrumb" class="text-sm text-muted-foreground">
+      <a href="/blog" class="inline-flex items-center gap-1.5 hover:text-foreground">
+        <Icon name="ArrowLeft" class="size-4" /> All articles
+      </a>
+    </nav>
+    <p class="eyebrow mt-8">Topic</p>
+    <h1 class="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">{group.tag}</h1>
+    <p class="mt-4 max-w-2xl text-lg text-pretty text-muted-foreground">{description}</p>
+
+    <ul class="mt-8 flex flex-wrap gap-2" aria-label="Topics">
+      {groups.map((g) => (
+        <li>
+          <a
+            href={`/blog/topic/${g.slug}`}
+            aria-current={g.slug === group.slug ? "page" : undefined}
+            class:list={[
+              "badge px-3 py-1.5 text-sm",
+              g.slug === group.slug ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground",
+            ]}
+          >
+            {g.tag} <span class="opacity-70">{g.posts.length}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {group.posts.map((post) => (
+        <PostCard post={post} />
+      ))}
+    </div>
+  </section>
+</MarketingLayout>
