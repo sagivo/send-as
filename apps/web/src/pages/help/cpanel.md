@@ -2,7 +2,7 @@
 layout: ../../layouts/GuideLayout.astro
 title: Send as your cPanel email address from Gmail
 crumb: cPanel
-description: "Send as a cPanel hosting mailbox (you@yourbiz.com) from Gmail with SendAs Bridge: deploy your own relay with your SMTP settings, keep forwarding into Gmail, and check SPF, DKIM and DMARC."
+description: "Send as a cPanel hosting mailbox (you@yourbiz.com) from Gmail with Send As: deploy your own relay with your SMTP settings, keep forwarding into Gmail, and check SPF, DKIM and DMARC."
 parent:
   name: Setup guides
   path: /help
@@ -16,7 +16,7 @@ For mailboxes created in **cPanel** at a web host (Namecheap, HostGator, Bluehos
 
 - A mailbox in cPanel, for example `you@yourbiz.com`, and its password. This is the _mailbox_ password, not your cPanel login.
 - A Gmail address that receives your mail and will hold the copies.
-- The [SendAs Bridge extension](/install) and a free Cloudflare account.
+- The [Send As extension](/install) and a free Cloudflare account.
 
 ## 1. Find your SMTP settings
 
@@ -45,7 +45,7 @@ If your host only offers 587, use `587` with `starttls`. Ports 465, 587, 2465 an
 
 Forward your business address to Gmail in cPanel: **Email → Forwarders → Add Forwarder**, enter `you@yourbiz.com` as the address and your Gmail address as the destination.
 
-SendAs Bridge checks SPF, DKIM and DMARC for you during setup. In cPanel, **Email → Email Deliverability** shows your domain's SPF and DKIM status and offers to repair them:
+Send As checks SPF, DKIM and DMARC for you during setup. In cPanel, **Email → Email Deliverability** shows your domain's SPF and DKIM status and offers to repair them:
 
 - **SPF:** one TXT record at the domain starting `v=spf1` that includes your host's mail servers (cPanel normally writes this) and ends in `~all` or `-all`. Keep it to **one** record; if you add another sending service, merge its include into this one.
 - **DKIM:** a TXT record at `default._domainkey.yourbiz.com`. cPanel uses the selector `default`, which we check automatically.

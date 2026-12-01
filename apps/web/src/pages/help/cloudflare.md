@@ -10,18 +10,18 @@ published: December 1, 2026
 updated: December 1, 2026
 ---
 
-**Cloudflare Email Routing receives and forwards mail; it has no mailbox and no SMTP server.** (Cloudflare's docs: it "processes incoming emails with Workers or forwards them to destination addresses.") Cloudflare Email Routing and ImprovMX's free plan only forward inbound mail; neither sends. That is why Gmail's “Send mail as” was the missing half. After Google removes it, you need an **outbound provider** to send as `you@yourbiz.com`. SendAs Bridge works with it in two ways:
+**Cloudflare Email Routing receives and forwards mail; it has no mailbox and no SMTP server.** (Cloudflare's docs: it "processes incoming emails with Workers or forwards them to destination addresses.") Cloudflare Email Routing and ImprovMX's free plan only forward inbound mail; neither sends. That is why Gmail's “Send mail as” was the missing half. After Google removes it, you need an **outbound provider** to send as `you@yourbiz.com`. Send As works with it in two ways:
 
 - **Direct send (simplest):** use Resend, Postmark, SendGrid or Mailgun. You paste an API key into the extension and the browser sends straight to the provider's HTTPS API. No relay needed.
 - **Via your own relay:** use an SMTP provider such as Brevo, Amazon SES or Fastmail. Deploy the open-source [relay](/docs/relay) to your own Cloudflare account and the extension sends through it.
 
-Cloudflare also has its own email _sending_ service. It is a separate product and, at the time of writing, in beta. SendAs Bridge support for it is planned, not available yet.
+Cloudflare also has its own email _sending_ service. It is a separate product and, at the time of writing, in beta. Send As support for it is planned, not available yet.
 
 ## What you need
 
 - A domain on Cloudflare DNS with Email Routing forwarding `you@yourbiz.com` to your Gmail.
 - An account at an outbound provider (below). Most have a free or low-cost tier.
-- The [SendAs Bridge extension](/install).
+- The [Send As extension](/install).
 
 ## 1. Keep incoming mail forwarding
 

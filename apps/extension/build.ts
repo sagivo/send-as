@@ -48,12 +48,12 @@ async function build() {
 
 async function zipAll() {
   for (const target of targets) {
-    const zip = `${dist}/sendas-bridge-${target}-${pkg.version}.zip`;
+    const zip = `${dist}/send-as-${target}-${pkg.version}.zip`;
     await $`cd ${dist}/${target} && zip -qr -X ${zip} .`;
     console.log(`Packaged ${zip}`);
   }
   // Mozilla asks for the source of bundled code: ship the extension sources + build notes.
-  const source = `${dist}/sendas-bridge-source-${pkg.version}.zip`;
+  const source = `${dist}/send-as-source-${pkg.version}.zip`;
   await $`cd ${root}/.. && zip -qr -X ${source} extension -x "extension/node_modules/*" "extension/dist/*"`;
   console.log(`Packaged ${source}`);
 }

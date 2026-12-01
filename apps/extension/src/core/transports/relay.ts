@@ -1,7 +1,7 @@
 import { errorFromRelay, relayBase } from "./relay-util";
 import { request, TransportError, type Transport } from "./types";
 
-/** Your own SendAs Bridge relay (a Cloudflare Worker in your account) → your SMTP server. */
+/** Your own Send As relay (a Cloudflare Worker in your account) → your SMTP server. */
 export const relay: Transport = {
   label: "My own relay (SMTP)",
   origins: ({ transport }) => (transport.kind === "relay" ? [`${new URL(relayBase(transport.url)).origin}/*`] : []),

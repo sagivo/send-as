@@ -13,7 +13,7 @@ faqs:
   - q: "Are Google Workspace addresses affected?"
     a: "No. Gmail-to-Gmail aliases and Google Workspace addresses are not affected."
   - q: "How can I keep sending from my custom domain in Gmail?"
-    a: "Options are moving the mailbox to Google Workspace, sending from your provider's own webmail or a desktop mail client, or using an open-source browser extension such as SendAs Bridge that adds a From picker to Gmail and sends through your own email provider."
+    a: "Options are moving the mailbox to Google Workspace, sending from your provider's own webmail or a desktop mail client, or using an open-source browser extension such as Send As that adds a From picker to Gmail and sends through your own email provider."
 ---
 
 Google has announced that in **January 2027** Gmail will stop letting you send as an address that isn't a Google account. If you read mail in a free Gmail account but send as `you@yourbusiness.com` through your web host, that stops working. This page explains what changes and what your options are. It is based on [Google's help page on the change](https://support.google.com/mail/answer/17101213?hl=en).
@@ -58,13 +58,13 @@ Google says the features keep working until January 2027, though from Q3 to Q4 2
 | Google Workspace with your domain | Yes                              | Paid per user                                                                      | Moves your mailbox to Google. Google's own suggestion for businesses. Best if you want one vendor. |
 | Your provider's webmail or app    | No                               | Usually included                                                                   | Simple, but you read in Gmail and reply somewhere else. Easy to forget.                            |
 | Desktop mail client (IMAP/SMTP)   | No                               | Free                                                                               | Google lists this as an alternative. A second inbox to manage.                                     |
-| Forwarding plus **SendAs Bridge** | Yes (desktop Chrome and Firefox) | Open source; $5 per address a month once billing opens (no charge during the beta) | Browser extension; relies on Gmail's page, which can change; attachments aren't supported yet.     |
+| Forwarding plus **Send As**       | Yes (desktop Chrome and Firefox) | Open source; $5 per address a month once billing opens (no charge during the beta) | Browser extension; relies on Gmail's page, which can change; attachments aren't supported yet.     |
 
 None of these is right for everyone. If you are happy to move to Workspace, that is the most future-proof choice. If you want to keep a free Gmail and your current host, read on.
 
-## How SendAs Bridge works
+## How Send As works
 
-[SendAs Bridge](/install) is an open-source (MIT) browser extension. **There is no account and no server of ours in the path.**
+[Send As](/install) is an open-source (MIT) browser extension. **There is no account and no server of ours in the path.**
 
 1. The extension adds a **From** picker to Gmail's compose, reply and forward windows. When you reply, it preselects the address the conversation was sent to.
 2. When you send from your business address, the extension sends the message itself. Either **directly to your email provider's HTTPS API** (Resend, Postmark, SendGrid or Mailgun, with your own API key), or, for SMTP-only hosts such as cPanel and GoDaddy, to a tiny [relay you deploy to your own Cloudflare account](/docs/relay) that sends it over SMTP.
@@ -77,7 +77,7 @@ Because it works by adding to Gmail's page rather than through a Google API, Gma
 
 ## Related guides
 
-[Which aliases survive](/guides/which-gmail-aliases-survive) · [Gmailify replacement](/guides/gmailify-replacement) · [POP3 alternative](/guides/pop3-alternative) · [Custom domain without Workspace](/guides/custom-domain-email-without-workspace) · [Workspace vs SendAs Bridge](/guides/google-workspace-vs-sendasbridge) · [Free SMTP providers](/guides/free-smtp-for-your-domain) · [Yahoo](/guides/send-as-yahoo-from-gmail) · [Outlook/Hotmail](/guides/outlook-hotmail-send-as) · [Keeping a Sent copy](/guides/file-a-sent-copy-in-gmail) · [All guides](/guides) · [Limits](/docs/limits)
+[Which aliases survive](/guides/which-gmail-aliases-survive) · [Gmailify replacement](/guides/gmailify-replacement) · [POP3 alternative](/guides/pop3-alternative) · [Custom domain without Workspace](/guides/custom-domain-email-without-workspace) · [Workspace vs Send As](/guides/google-workspace-vs-sendas) · [Free SMTP providers](/guides/free-smtp-for-your-domain) · [Yahoo](/guides/send-as-yahoo-from-gmail) · [Outlook/Hotmail](/guides/outlook-hotmail-send-as) · [Keeping a Sent copy](/guides/file-a-sent-copy-in-gmail) · [All guides](/guides) · [Limits](/docs/limits)
 
 ## A checklist before January
 

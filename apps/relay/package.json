@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "SendAs Bridge relay: a stateless Cloudflare Worker you deploy to your own account. It forwards messages from the browser extension to your SMTP server. No storage, no logs.",
+  "description": "Send As relay: a stateless Cloudflare Worker you deploy to your own account. It forwards messages from the browser extension to your SMTP server. No storage, no logs.",
   "scripts": {
     "dev": "wrangler dev --port 8788",
     "deploy": "wrangler deploy",
@@ -17,7 +17,7 @@
     "wrangler": "^4.162.0"
   },
   "cloudflare": {
-    "label": "SendAs Bridge relay",
+    "label": "Send As relay",
     "products": [
       "Workers"
     ],

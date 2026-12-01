@@ -45,7 +45,7 @@ async function render() {
     getLicenceStatus(local),
   ]);
   app.replaceChildren(
-    h("h1", {}, "SendAs Bridge"),
+    h("h1", {}, "Send As"),
     h(
       "p",
       { class: "muted" },
@@ -222,7 +222,7 @@ function billingCard(status: LicenceStatus, used: number): HTMLElement {
   switch (status.kind) {
     case "beta":
       headline =
-        "Billing isn't live yet. Every feature works without a licence while SendAs Bridge is in beta, and nothing is charged.";
+        "Billing isn't live yet. Every feature works without a licence while Send As is in beta, and nothing is charged.";
       break;
     case "active":
       headline = `Licensed for ${status.licence.addresses} address${status.licence.addresses === 1 ? "" : "es"} ($${monthlyCost(status.licence.addresses)} a month). ${
@@ -418,7 +418,7 @@ async function sendTest(sender: Sender): Promise<Node> {
       to: [sender.gmailAddress],
       cc: [],
       bcc: [],
-      subject: `SendAs Bridge test: sent as ${sender.email}`,
+      subject: `Send As test: sent as ${sender.email}`,
       html: `<p>This message was sent from <b>${sender.email}</b> through your own ${describeTransport(sender)} setup.</p><p>If you can read it in Gmail, sending works.</p>`,
       text: `This message was sent from ${sender.email} through your own ${describeTransport(sender)} setup.\n\nIf you can read it in Gmail, sending works.`,
     },
@@ -542,7 +542,7 @@ function openForm(existing?: Sender) {
   const relayUrl = h("input", {
     type: "url",
     value: existing?.transport.kind === "relay" ? existing.transport.url : "",
-    placeholder: "https://sendas-bridge-relay.your-name.workers.dev",
+    placeholder: "https://send-as-relay.your-name.workers.dev",
   });
   const mgDomain = h("input", {
     type: "text",

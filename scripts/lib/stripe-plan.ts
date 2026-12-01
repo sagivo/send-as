@@ -7,7 +7,7 @@
  * `planStripeSetup` is pure (it only describes the requests), so it is tested
  * without the network. scripts/stripe-setup.ts sends them.
  */
-export const LOOKUP_KEY = "sendas_bridge_address_monthly";
+export const LOOKUP_KEY = "send_as_address_monthly";
 export const UNIT_AMOUNT_CENTS = 500;
 export const MAX_ADDRESSES_IN_LINK = 100;
 
@@ -28,10 +28,9 @@ export function planStripeSetup(options: { successUrl?: string } = {}): StripeRe
       method: "POST",
       path: "/v1/products",
       body: {
-        name: "SendAs Bridge: send-as address",
-        description:
-          "One custom-domain send-as address in the SendAs Bridge Gmail extension. Billed per address, per month.",
-        "metadata[app]": "sendas-bridge",
+        name: "Send As: send-as address",
+        description: "One custom-domain send-as address in the Send As Gmail extension. Billed per address, per month.",
+        "metadata[app]": "send-as",
       },
     },
     {
@@ -64,8 +63,8 @@ export function planStripeSetup(options: { successUrl?: string } = {}): StripeRe
         billing_address_collection: "auto",
         "after_completion[type]": "redirect",
         "after_completion[redirect][url]": success,
-        "metadata[app]": "sendas-bridge",
-        "subscription_data[metadata][app]": "sendas-bridge",
+        "metadata[app]": "send-as",
+        "subscription_data[metadata][app]": "send-as",
       },
     },
     {
@@ -73,7 +72,7 @@ export function planStripeSetup(options: { successUrl?: string } = {}): StripeRe
       method: "POST",
       path: "/v1/billing_portal/configurations",
       body: {
-        "business_profile[headline]": "Manage your SendAs Bridge addresses",
+        "business_profile[headline]": "Manage your Send As addresses",
         "features[invoice_history][enabled]": "true",
         "features[payment_method_update][enabled]": "true",
         "features[subscription_cancel][enabled]": "true",
@@ -83,7 +82,7 @@ export function planStripeSetup(options: { successUrl?: string } = {}): StripeRe
         "features[subscription_update][proration_behavior]": "create_prorations",
         "features[subscription_update][products][0][product]": "{product}",
         "features[subscription_update][products][0][prices][0]": "{price}",
-        "metadata[app]": "sendas-bridge",
+        "metadata[app]": "send-as",
       },
     },
   ];

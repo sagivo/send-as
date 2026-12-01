@@ -19,11 +19,11 @@ Cloudflare Email Routing is the most popular free way to receive `you@yourbiz.co
 
 ## What Routing does and doesn't do
 
-Per [Cloudflare's docs](https://developers.cloudflare.com/email-routing/) (checked 2026-12-01), Email Routing "processes incoming emails with Workers or forwards them to destination addresses." It does not send. Cloudflare's **Email Sending** is a separate, outbound product that was labelled **beta** when we checked. It works with the Workers Free and Paid plans, but per its docs free accounts can send only to verified destination addresses; sending to any other recipient requires Workers Paid. It can send through a Workers binding, a REST API or authenticated SMTP. SendAs Bridge doesn't have a ready-made integration for it yet.
+Per [Cloudflare's docs](https://developers.cloudflare.com/email-routing/) (checked 2026-12-01), Email Routing "processes incoming emails with Workers or forwards them to destination addresses." It does not send. Cloudflare's **Email Sending** is a separate, outbound product that was labelled **beta** when we checked. It works with the Workers Free and Paid plans, but per its docs free accounts can send only to verified destination addresses; sending to any other recipient requires Workers Paid. It can send through a Workers binding, a REST API or authenticated SMTP. Send As doesn't have a ready-made integration for it yet.
 
 ## What to pair it with
 
-| Outbound option                         | How SendAs Bridge uses it                                                  |
+| Outbound option                         | How Send As uses it                                                        |
 | --------------------------------------- | -------------------------------------------------------------------------- |
 | Resend, Postmark, SendGrid, Mailgun     | Directly from the browser with your API key; no relay                      |
 | Brevo, SMTP2GO, Mailjet, a mailbox host | Through the [relay you deploy to your own Cloudflare account](/docs/relay) |

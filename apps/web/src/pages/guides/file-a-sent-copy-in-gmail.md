@@ -2,7 +2,7 @@
 layout: ../../layouts/GuideLayout.astro
 title: How to keep a Sent copy in Gmail when you send as another address
 crumb: Sent copy in Gmail
-description: "Compare the three ways SendAs Bridge can file a copy of what you send: BCC to yourself with a Gmail filter, IMAP save into the real Sent folder, or no copy. With the trade-offs and the filter steps."
+description: "Compare the three ways Send As can file a copy of what you send: BCC to yourself with a Gmail filter, IMAP save into the real Sent folder, or no copy. With the trade-offs and the filter steps."
 parent:
   name: Guides
   path: /guides
@@ -17,7 +17,7 @@ faqs:
     a: "No. Google says app passwords need 2-Step Verification and may not be available if 2-Step Verification uses only security keys, for work or school accounts, or with Advanced Protection."
 ---
 
-When you send as `you@yourbiz.com` through your own provider, Gmail never sees the message, so nothing lands in Gmail's **Sent** folder. SendAs Bridge lets you choose how to keep a copy. You choose per address in the extension's settings.
+When you send as `you@yourbiz.com` through your own provider, Gmail never sees the message, so nothing lands in Gmail's **Sent** folder. Send As lets you choose how to keep a copy. You choose per address in the extension's settings.
 
 ## The three modes
 

@@ -2,20 +2,20 @@
 layout: ../../layouts/GuideLayout.astro
 title: Limits and known gaps
 crumb: Limits
-description: "What SendAs Bridge can't do yet or doesn't do: attachments, recipients, provider quotas, scheduled and undo send, mobile apps, Outlook.com, Proton, inline images, threading and Gmail layout changes."
+description: "What Send As can't do yet or doesn't do: attachments, recipients, provider quotas, scheduled and undo send, mobile apps, Outlook.com, Proton, inline images, threading and Gmail layout changes."
 parent:
   name: Docs
   path: /docs
 published: December 1, 2026
 updated: December 1, 2026
 faqs:
-  - q: "Does SendAs Bridge work in the Gmail mobile app?"
+  - q: "Does Send As work in the Gmail mobile app?"
     a: "No. It's a desktop browser extension (Chrome and Firefox). Gmail's mobile apps have no extensions."
   - q: "How big can attachments be?"
     a: "About 14 MB in total, and only files added with the extension's own Attach files button. Gmail's paperclip attachments can't be read, so a message that has them is refused with a Send with Gmail instead button."
 ---
 
-We would rather you know the gaps before you rely on this. Everything here is true of the current beta. If you hit a limit that matters to you, [Google Workspace](/guides/google-workspace-vs-sendasbridge) or your provider's own app may be the better choice.
+We would rather you know the gaps before you rely on this. Everything here is true of the current beta. If you hit a limit that matters to you, [Google Workspace](/guides/google-workspace-vs-sendas) or your provider's own app may be the better choice.
 
 ## Where it works
 
@@ -51,7 +51,7 @@ We would rather you know the gaps before you rely on this. Everything here is tr
 
 ## It's an extension on Gmail's page
 
-Gmail has no official extension API for compose, so SendAs Bridge works by reading and adding to Gmail's page in your browser. Google can change that page at any time. When the extension can't find what it needs it **stops hooking in and Gmail sends normally**, and its popup shows **“Gmail's layout changed”** with what it couldn't find. A fix then needs an update, which is a store review away. The Gmail-facing code is kept in one small module to make that quick. Google's own [notice](https://support.google.com/mail/answer/17101213?hl=en) cautions that extensions imitating “Send as” carry security and privacy risks: read the [privacy model](/docs/privacy-model).
+Gmail has no official extension API for compose, so Send As works by reading and adding to Gmail's page in your browser. Google can change that page at any time. When the extension can't find what it needs it **stops hooking in and Gmail sends normally**, and its popup shows **“Gmail's layout changed”** with what it couldn't find. A fix then needs an update, which is a store review away. The Gmail-facing code is kept in one small module to make that quick. Google's own [notice](https://support.google.com/mail/answer/17101213?hl=en) cautions that extensions imitating “Send as” carry security and privacy risks: read the [privacy model](/docs/privacy-model).
 
 ## Not built in yet
 

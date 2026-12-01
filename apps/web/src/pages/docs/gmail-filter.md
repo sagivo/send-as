@@ -2,7 +2,7 @@
 layout: ../../layouts/GuideLayout.astro
 title: Create the Gmail filter for your sent copies
 crumb: Gmail filter
-description: A one-time Gmail filter files the copy of each message SendAs Bridge BCCs to you, under a label, without any Google permission.
+description: A one-time Gmail filter files the copy of each message Send As BCCs to you, under a label, without any Google permission.
 parent:
   name: Docs
   path: /docs
@@ -10,7 +10,7 @@ published: December 1, 2026
 updated: December 1, 2026
 ---
 
-When you send as `you@yourbiz.com`, the message goes out through your own provider, not through Gmail, so Gmail doesn't know about it. To keep the conversation in Gmail, SendAs Bridge **BCCs your own Gmail address**. A copy then arrives like any other mail. A one-time filter files it under a label so it doesn't clutter your inbox.
+When you send as `you@yourbiz.com`, the message goes out through your own provider, not through Gmail, so Gmail doesn't know about it. To keep the conversation in Gmail, Send As **BCCs your own Gmail address**. A copy then arrives like any other mail. A one-time filter files it under a label so it doesn't clutter your inbox.
 
 This needs no Google permission: you create the filter yourself in Gmail's settings.
 

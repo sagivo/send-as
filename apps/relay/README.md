@@ -1,4 +1,4 @@
-# SendAs Bridge relay
+# Send As relay
 
 A tiny, stateless Cloudflare Worker that **you deploy to your own Cloudflare account**. The browser extension sends it a finished email; it opens an SMTP connection to your provider (via `cloudflare:sockets`, ports 465/587/2465/2525), sends it, and forgets it. Use it for SMTP-only hosts (cPanel, GoDaddy, most hosting). If your provider has an HTTPS email API (Resend, Postmark, SendGrid, Mailgun), you don't need it: the extension calls that directly.
 
@@ -7,7 +7,7 @@ A tiny, stateless Cloudflare Worker that **you deploy to your own Cloudflare acc
 ## What it does and doesn't do
 
 - **No storage, no logs.** No database, KV or R2; observability is off in `wrangler.jsonc`; the code never logs.
-- **Your credentials, your account.** SMTP/IMAP passwords are Worker secrets in your Cloudflare account. SendAs Bridge never hosts a relay and never sees them.
+- **Your credentials, your account.** SMTP/IMAP passwords are Worker secrets in your Cloudflare account. Send As never hosts a relay and never sees them.
 - **Authenticated.** Every `/v1/*` call needs `Authorization: Bearer <RELAY_SECRET>` (compared in constant time). No cookies and no CORS for web pages, so other sites can't call it from a browser.
 - **Locked to your addresses.** `/v1/send` only sends as addresses in `ALLOWED_FROM` (default: `SMTP_USER`), and the message's `From:` header must match.
 
@@ -27,13 +27,13 @@ A tiny, stateless Cloudflare Worker that **you deploy to your own Cloudflare acc
 
 ## API
 
-| Call              | Auth | Purpose                                                                    |
-| ----------------- | ---- | -------------------------------------------------------------------------- |
-| `GET /`           | none | Health check (`{"name":"sendas-bridge-relay","ok":true}`), reveals nothing |
-| `GET /v1/info`    | yes  | Allowed From addresses, SMTP host/port, whether IMAP is configured         |
-| `POST /v1/verify` | yes  | Log in to SMTP (and Gmail IMAP) without sending                            |
-| `POST /v1/send`   | yes  | `{ from, recipients[], raw }` → SMTP                                       |
-| `POST /v1/append` | yes  | `{ raw }` → IMAP APPEND to Gmail's Sent folder                             |
+| Call              | Auth | Purpose                                                              |
+| ----------------- | ---- | -------------------------------------------------------------------- |
+| `GET /`           | none | Health check (`{"name":"send-as-relay","ok":true}`), reveals nothing |
+| `GET /v1/info`    | yes  | Allowed From addresses, SMTP host/port, whether IMAP is configured   |
+| `POST /v1/verify` | yes  | Log in to SMTP (and Gmail IMAP) without sending                      |
+| `POST /v1/send`   | yes  | `{ from, recipients[], raw }` → SMTP                                 |
+| `POST /v1/append` | yes  | `{ raw }` → IMAP APPEND to Gmail's Sent folder                       |
 
 ## Develop
 

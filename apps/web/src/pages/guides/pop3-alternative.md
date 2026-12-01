@@ -50,7 +50,7 @@ Where forwarding isn't available, the realistic choices are the provider's app, 
 
 ## Sending is a separate problem
 
-Forwarding solves reading. Replying _as_ the other address was also done through Gmail and also ends. For a custom domain, [SendAs Bridge](/gmail-send-as-removed-2027) restores that. For Yahoo, Outlook.com or iCloud, see the [Yahoo guide](/guides/send-as-yahoo-from-gmail) and [Outlook/Hotmail guide](/guides/outlook-hotmail-send-as).
+Forwarding solves reading. Replying _as_ the other address was also done through Gmail and also ends. For a custom domain, [Send As](/gmail-send-as-removed-2027) restores that. For Yahoo, Outlook.com or iCloud, see the [Yahoo guide](/guides/send-as-yahoo-from-gmail) and [Outlook/Hotmail guide](/guides/outlook-hotmail-send-as).
 
 ## Sources
 

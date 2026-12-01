@@ -47,7 +47,7 @@ button { font: inherit; border: 0; background: none; color: #055bcc; cursor: poi
 export function createPicker(options: PickerOptions): Picker {
   const { doc } = options;
   const host = doc.createElement("div");
-  host.setAttribute("data-sendas-bridge", "picker");
+  host.setAttribute("data-send-as", "picker");
   const shadow = host.attachShadow({ mode: "open" });
   const style = doc.createElement("style");
   style.textContent = STYLE;
@@ -61,7 +61,7 @@ export function createPicker(options: PickerOptions): Picker {
   label.htmlFor = "from";
   const brand = doc.createElement("span");
   brand.className = "brand";
-  brand.textContent = "SendAs Bridge";
+  brand.textContent = "Send As";
   const status = doc.createElement("div");
   status.className = "status info";
   status.setAttribute("role", "status");

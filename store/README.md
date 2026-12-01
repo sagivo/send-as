@@ -1,15 +1,15 @@
 # Store submission package
 
-Everything needed to submit SendAs Bridge to the **Chrome Web Store** and **Firefox Add-ons (AMO)**. Nothing here has been submitted: both stores need an account and credentials that only the owner can provide (see "What you need to provide").
+Everything needed to submit Send As to the **Chrome Web Store** and **Firefox Add-ons (AMO)**. Nothing here has been submitted: both stores need an account and credentials that only the owner can provide (see "What you need to provide").
 
 ## Build the upload files
 
 ```sh
 bun install
 bun run package:extension      # → apps/extension/dist/
-#   sendas-bridge-chrome-<version>.zip      upload to the Chrome Web Store
-#   sendas-bridge-firefox-<version>.zip     upload to AMO
-#   sendas-bridge-source-<version>.zip      AMO "source code" upload (bundled, un-minified code)
+#   send-as-chrome-<version>.zip      upload to the Chrome Web Store
+#   send-as-firefox-<version>.zip     upload to AMO
+#   send-as-source-<version>.zip      AMO "source code" upload (bundled, un-minified code)
 ```
 
 Bump the version in `apps/extension/package.json` for every submission (both stores reject a repeated version).
@@ -37,11 +37,11 @@ Bump the version in `apps/extension/package.json` for every submission (both sto
 
 1. A free AMO developer account (<https://addons.mozilla.org/developers/>).
 2. API credentials (`WEB_EXT_API_KEY` = JWT issuer, `WEB_EXT_API_SECRET`) from <https://addons.mozilla.org/developers/addon/api/key/> to publish with `web-ext sign --channel=listed` / the AMO API.
-3. Confirm or change the add-on id in `apps/extension/manifest.ts` (`sendas-bridge@sagivo.github.io`). It is **permanent** after the first upload.
+3. Confirm or change the add-on id in `apps/extension/manifest.ts` (`send-as@getsendas.com`). It is **permanent** after the first upload.
 
 **Paid licence (when billing opens):** both stores require paid features to be disclosed in the listing (done in the listing text). The Chrome Web Store no longer sells extensions, so payment runs through Stripe, outside the store (see `PLAN.md` §6).
 
 **For both**
 
-- A real support contact. The site and policy currently use the placeholder `support@sendasbridge.com`, whose domain isn't bought yet. Either buy the domain and create the mailbox, or switch to a GitHub issues link.
+- A real support contact. The site and policy currently use `support@getsendas.com`. Create that mailbox (email routing on getsendas.com), or switch to a GitHub issues link.
 - Review timelines are outside our control; extensions with host access to `mail.google.com` can be reviewed more slowly. The permission justifications are written to pre-empt the usual questions.

@@ -21,7 +21,7 @@ You need an outbound server that is allowed to send as `you@yourbiz.com`. These 
 
 ## The table
 
-| Provider                     | Free tier (checked 2026-12-01)                                                                          | Works in SendAs Bridge as…       | Catch                                                                                                |
+| Provider                     | Free tier (checked 2026-12-01)                                                                          | Works in Send As as…             | Catch                                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | **Resend**                   | 3,000 emails a month, 100 a day, 3 domains                                                              | Direct (API key) or relay (SMTP) | Daily cap; verify your domain first                                                                  |
 | **Brevo**                    | 300 emails a day ([Brevo's pages](https://www.brevo.com/free-smtp-server/))                             | Relay (SMTP key)                 | Daily cap; verify each sender; we couldn't check from Brevo whether free emails carry branding       |
@@ -42,7 +42,7 @@ Your host's own mailbox (cPanel, GoDaddy, Fastmail, Zoho…) can also send; see 
 - **Branding or footers** on free plans.
 - **Shared IP addresses.** Your reputation is partly the neighbours'. Paid plans offer dedicated IPs.
 - **Approval gates.** Postmark reviews new accounts; others may suspend new accounts that look like spam.
-- **Quotas count recipients.** SendAs Bridge's default Sent copy is a BCC to your own Gmail, which may count as one more recipient with some providers. Check how yours counts, or choose [another copy mode](/guides/file-a-sent-copy-in-gmail).
+- **Quotas count recipients.** The default Sent copy in Send As is a BCC to your own Gmail, which may count as one more recipient with some providers. Check how yours counts, or choose [another copy mode](/guides/file-a-sent-copy-in-gmail).
 - **Terms of service risk.** Providers can change limits or terms, and can close free accounts.
 
 ## Which should I pick?

@@ -2,7 +2,7 @@
 layout: ../../layouts/GuideLayout.astro
 title: "Privacy model: what we see, what your relay sees"
 crumb: Privacy model
-description: SendAs Bridge has no backend, no accounts and no Google permissions. Here is exactly where your credentials and messages go, and what we can't protect you from.
+description: Send As has no backend, no accounts and no Google permissions. Here is exactly where your credentials and messages go, and what we can't protect you from.
 parent:
   name: Docs
   path: /docs
@@ -10,11 +10,11 @@ published: December 1, 2026
 updated: December 1, 2026
 ---
 
-SendAs Bridge is designed so that **we are not in the path**. This page is the threat model in plain language: who can see what, and where the limits are.
+Send As is designed so that **we are not in the path**. This page is the threat model in plain language: who can see what, and where the limits are.
 
 ## What we see: nothing
 
-- There is **no SendAs Bridge server**, account, database or hosted relay. The extension has no endpoint of ours to call.
+- There is **no Send As server**, account, database or hosted relay. The extension has no endpoint of ours to call.
 - The extension has **no analytics and no telemetry**.
 - We use **no Google sign-in and no Gmail API scopes**, so we can't read your mailbox.
 - This website is static. The only analytics are on the marketing site, and only if a key is configured.

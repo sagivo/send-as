@@ -123,7 +123,7 @@ export function startContent(
           entry.picker.setStatus(`Sent as ${sender.email}. You can close this window.${thread}`, "success");
       }, closeDelay);
     } else if (outcome.code === "locked") {
-      entry.picker.setStatus("SendAs Bridge is locked.", "error", {
+      entry.picker.setStatus("Send As is locked.", "error", {
         label: "Unlock",
         run: () => void api.openUnlock(),
       });

@@ -43,7 +43,7 @@ Google's own text lists Hotmail and Yahoo as examples; custom-domain addresses h
 ## What this means for you
 
 - **Custom domain on Google Workspace:** nothing changes.
-- **Custom domain on cPanel, GoDaddy, Cloudflare Email Routing and a free Gmail:** receiving (forwarding) keeps working; sending as that address from Gmail ends. See the [setup guide](/docs/setup) or [Workspace comparison](/guides/google-workspace-vs-sendasbridge).
+- **Custom domain on cPanel, GoDaddy, Cloudflare Email Routing and a free Gmail:** receiving (forwarding) keeps working; sending as that address from Gmail ends. See the [setup guide](/docs/setup) or [Workspace comparison](/guides/google-workspace-vs-sendas).
 - **A second Gmail address you own:** a Gmail-to-Gmail alias is unaffected.
 
 ## Before January

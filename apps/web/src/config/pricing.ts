@@ -13,7 +13,7 @@ export const pricing = {
   /** Whole USD per address per month. */
   pricePerAddress: 5,
   live: false,
-  note: "Billing isn't live yet. While SendAs Bridge is in beta every feature works without a licence, and nothing on this page can be purchased.",
+  note: "Billing isn't live yet. While Send As is in beta every feature works without a licence, and nothing on this page can be purchased.",
   features: [
     "Unlimited addresses: you pay $5 for each one",
     "Direct send through Resend, Postmark, SendGrid or Mailgun",
