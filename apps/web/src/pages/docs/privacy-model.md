@@ -38,7 +38,7 @@ To add the From picker and send, the extension runs on `mail.google.com` and rea
 
 ## Extension permissions
 
-The extension asks the browser for only two things up front: **storage** (to keep settings and your encrypted keys) and access to **`mail.google.com`** (to add the picker to compose). It requests access to your sending service, for example your relay's address or `api.resend.com`, **one site at a time** when you save an address, and the browser shows each prompt. It doesn't ask for tabs, cookies, browsing history or access to all sites, and it loads no remote code. The permission list is checked by an automated test and explained in the [store submission notes](https://github.com/sagivo/sendas-bridge/blob/main/store/permissions.md).
+The extension asks the browser for only two things up front: **storage** (to keep settings and your encrypted keys) and access to **`mail.google.com`** (to add the picker to compose). It requests access to your sending service, for example your relay's address or `api.resend.com`, **one site at a time** when you save an address, and the browser shows each prompt. It doesn't ask for tabs, cookies, browsing history or access to all sites, and it loads no remote code. The permission list is checked by an automated test and explained in the [store submission notes](https://github.com/sagivo/send-as/blob/main/store/permissions.md).
 
 ## Limits and risks
 
@@ -52,4 +52,4 @@ The extension asks the browser for only two things up front: **storage** (to kee
 
 ## How to verify it
 
-The extension and relay source are in the [GitHub repository](https://github.com/sagivo/sendas-bridge). Check the extension's network requests in your browser's developer tools: you should only see calls to your own provider or relay.
+The extension and relay source are in the [GitHub repository](https://github.com/sagivo/send-as). Check the extension's network requests in your browser's developer tools: you should only see calls to your own provider or relay.

@@ -25,7 +25,7 @@ Setup takes about five minutes. The extension checks your domain's **SPF, DKIM a
 - **No backend, no accounts.** There is no Send As server, so there's nothing of ours to breach, rate-limit or shut down. The site you're reading is static.
 - **No Google permissions.** Using Gmail's API to file a copy in Sent needs a restricted scope and an annual security assessment. We skipped it: the extension works on Gmail's page in your browser instead, and the BCC-and-filter copy needs no permission.
 - **Credentials stay with you.** API keys are stored in your browser, encrypted with a passphrase you choose. Relay credentials are secrets on your own Worker.
-- **Open source (MIT).** The extension and the relay are in [the repository](https://github.com/sagivo/sendas-bridge), so you can read and build them yourself.
+- **Open source (MIT).** The extension and the relay are in [the repository](https://github.com/sagivo/send-as), so you can read and build them yourself.
 
 ## What it can't do yet
 

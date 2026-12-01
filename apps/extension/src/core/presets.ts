@@ -2,10 +2,10 @@ import type { TransportKind } from "./types";
 
 /** Opens Cloudflare's one-click deploy for the relay in the user's own account. */
 export const RELAY_DEPLOY_URL =
-  "https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/sendas-bridge/tree/main/apps/relay";
+  "https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay";
 
 export const DOCS_URL = "https://sendas-bridge-web.pages.dev/docs/setup";
-export const REPO_URL = "https://github.com/sagivo/sendas-bridge";
+export const REPO_URL = "https://github.com/sagivo/send-as";
 
 export interface TransportPreset {
   kind: TransportKind;

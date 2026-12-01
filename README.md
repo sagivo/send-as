@@ -38,7 +38,7 @@ The settings page opens on first install: create a passphrase, add an address (i
 ## Using it
 
 1. **Pick a transport.** Resend, Postmark, SendGrid, Mailgun: paste an API key (needs a verified sending domain at the provider). Anything else (cPanel, GoDaddy, Fastmail, Brevo…): deploy the relay.
-2. **Relay:** click [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/sendas-bridge/tree/main/apps/relay), fill in the secrets (`RELAY_SECRET`, `SMTP_*`, `ALLOWED_FROM`), then paste the Worker's URL and `RELAY_SECRET` into the extension. Details in [`apps/relay/README.md`](apps/relay/README.md).
+2. **Relay:** click [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay), fill in the secrets (`RELAY_SECRET`, `SMTP_*`, `ALLOWED_FROM`), then paste the Worker's URL and `RELAY_SECRET` into the extension. Details in [`apps/relay/README.md`](apps/relay/README.md).
 3. **Gmail copy:** the default adds your Gmail as an envelope-only BCC; create the one-time filter the extension shows you. Optional: IMAP APPEND via your relay with a Gmail app password.
 4. **Write in Gmail.** Choose the address in **From**. Replies preselect the address the conversation was sent to. "Send with Gmail instead" is always one click away.
 

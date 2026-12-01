@@ -16,7 +16,7 @@ Browser extensions can't open SMTP connections, and most hosting (cPanel, GoDadd
 
 ## What the relay is
 
-- A single open-source Worker, MIT-licensed, in [`apps/relay`](https://github.com/sagivo/sendas-bridge/tree/main/apps/relay) of the repository.
+- A single open-source Worker, MIT-licensed, in [`apps/relay`](https://github.com/sagivo/send-as/tree/main/apps/relay) of the repository.
 - **Stateless.** No database, no storage, no logs of messages, subjects or recipients.
 - It connects to your SMTP server with Cloudflare's outbound sockets on **port 465 or 587** (also 2465 and 2525). Port 25 isn't available to Workers.
 - With `starttls`, if your server doesn't offer STARTTLS the relay **stops before sending your password**; it never falls back to plain text.
@@ -26,7 +26,7 @@ Browser extensions can't open SMTP connections, and most hosting (cPanel, GoDadd
 ## Deploy it
 
 1. You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up). Workers' free plan is enough for personal volume, but check Cloudflare's current limits.
-2. Press the button: [**Deploy to Cloudflare**](https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/sendas-bridge/tree/main/apps/relay). Cloudflare copies the relay into a repository in your GitHub account and deploys it to your Cloudflare account.
+2. Press the button: [**Deploy to Cloudflare**](https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay). Cloudflare copies the relay into a repository in your GitHub account and deploys it to your Cloudflare account.
 3. Fill in the [settings](#settings-and-secrets) when asked. If a value isn't offered during deployment, add it afterwards under **Workers & Pages → your Worker → Settings → Variables and Secrets**, and use **Secret** for passwords.
 4. Note the Worker's address, like `https://sendas-relay.your-subdomain.workers.dev`. You'll enter it in the extension.
 
