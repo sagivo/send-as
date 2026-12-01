@@ -141,21 +141,23 @@ Looked for a cleaner no-scope approach and found none that works reliably. Ideas
 
 ## 6. Business model and pricing — decision needed
 
-Original brief: $4–6 per address/month or $15/month team, Stripe-ready, not live. A later research note recommended
-staying on an **accounts + Stripe + dashboard + optional server-side vault** model (Chrome-first, DNS checkup,
-cPanel/GoDaddy/Cloudflare help, team billing) and a limited free tier as a go-to-market wedge. That conflicts with the
-hard requirement that nothing goes through us (§1): accounts, billing and a server-side vault are exactly what that
-requirement removes, and the product could then no longer say "no server, no logs, passwords stay with you". So the
-build follows §1, and the options for Sagiv are:
+Original brief: $4–6 per address/month or $15/month team, Stripe-ready, not live. A later research note suggested an
+accounts + Stripe + dashboard model with an optional server-side vault. **That is dropped:** the hard requirements win.
+Credentials are never stored or encrypted on any server of ours. They live only in the extension (passphrase vault) or in
+the user's own relay Worker, and no server of ours ever sees mail content. If accounts or Stripe licensing exist at all
+they may only handle _commercial_ data (an email address for the receipt, a licence key, a payment), never mail content
+or credentials, and nothing in the extension may depend on them to send.
 
-| Option                                                                                | Fits §1?                                                                                  | Notes                                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Free + MIT, paid support/convenience via an offline-verifiable licence key**     | yes                                                                                       | Ed25519-signed key checked in the extension, no phone-home; sold with Stripe Payment Links; per-address $4–6 or $15 team stays the price list. Needs a tiny fulfilment script, no user data on our side. |
-| B. Free tier (1 address, all features) as the wedge; paid for more addresses/team     | yes                                                                                       | Same licence mechanism; gate is cosmetic in an open-source client, so it sells convenience, signed builds and support, not exclusivity.                                                                  |
-| C. Accounts + Stripe + dashboard (+ optional encrypted server vault for multi-device) | **no** — needs a backend that stores account/billing data (and, for a vault, credentials) | Possible later as an _opt-in_ team product with honest disclosure, kept separate from the default extension. Would drop the "no server" claim for those users.                                           |
+Options for Sagiv (nothing is built, charged or wired to Stripe):
 
-The website pricing page shows "free & open source" with Solo $5 / Team $15 as _planned, not live_. Nothing is
-charged or wired to Stripe. **Sagiv decides**; do not change live pricing without that decision.
+| Option                                                                                 | Notes                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Free + MIT, paid via an offline-verifiable licence key**                          | Ed25519-signed key checked inside the extension, no phone-home. Sold with Stripe Payment Links; $4–6 per address or $15 team stays the price list. Needs a small fulfilment script; we keep only the buyer's email and key. |
+| B. Free tier (1 address, every feature) as a go-to-market wedge; paid for more         | Same licence mechanism. In an open-source client the gate is cosmetic, so this sells convenience, signed store builds and support, not exclusivity.                                                                         |
+| C. Accounts only for billing/licence delivery (no mail data, no credentials, no vault) | Possible later if A's fulfilment becomes a chore. It must stay out of the send path entirely and be disclosed in the privacy policy.                                                                                        |
+
+The website pricing page shows "free & open source" with Solo $5 / Team $15 as _planned, not live_. **Sagiv decides**;
+do not change live pricing without that decision.
 
 ## 7. Repository
 
@@ -171,7 +173,7 @@ store/           Chrome Web Store + AMO listings, permission justifications, pri
 
 | When                   | Milestone                                                                                                                                                         | Status                           |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| **Week 1** (Dec 1–7)   | PLAN, public repo, CI. Relay Worker + extension core (vault, transports, send, DNS, Gmail adapter, options/popup). Site, docs, help pages. Site on Cloudflare.    | ✅ done in the first PR          |
+| **Week 1** (Dec 1–7)   | PLAN, repo, CI. Relay Worker + extension core (vault, transports, send, DNS, Gmail adapter, options/popup). Site, docs, help pages. Site on Cloudflare.           | ✅ done in the first PR          |
 | **Week 2** (Dec 8–14)  | **Manual QA in real Gmail** (new/reply/forward, light/dark, multi-account) and fix selectors. QA 3 SMTP hosts through the relay and 2 API providers. Screenshots. | ⏳ needs Sagiv's Gmail           |
 | **Week 3** (Dec 15–21) | Submit to Chrome Web Store (unlisted first) and AMO. Buy domain, point Pages at it, real support mailbox. Legal review of privacy/terms. 10 beta users.           | ⏳ needs Sagiv's accounts/domain |
 | **Week 4** (Dec 22–31) | Fix beta feedback, publish listings publicly, launch posts (the two Reddit threads, relevant communities), decide pricing/licence.                                | ⏳                               |
@@ -212,13 +214,13 @@ brand, code or licence scheme was reused.
 
 **Rejected / not applicable**
 
-| Idea                                                                                   | Why                                                                                                                               |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Their prices, offline licence-key format, "no account" positioning, Firefox/Edge-first | Different business model; we are Chrome-first (Firefox also built). Licence option A in §6 is our own design, pending a decision. |
-| Accounts + Stripe + dashboard + server-side encrypted vault as the main path           | Conflicts with the hard "nothing goes through us" requirement (§1, §6). Offered as option C, not built.                           |
-| Hosted relay operated by the vendor                                                    | We never host one; the relay is user-owned. Self-hosting is the **only** mode, so the "shutdown-survival" story is built in.      |
-| Any copied copy, screenshots, branding, legal text                                     | Content is written in our own voice; policies are our own drafts pending legal review.                                            |
-| Outlook.com/Hotmail (Microsoft OAuth) and Proton (needs a local Bridge)                | Documented as known gaps; Graph transport is on the roadmap, Proton can't use a cloud relay.                                      |
+| Idea                                                                                                 | Why                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Their prices, offline licence-key format, "no account" positioning, Firefox/Edge-first               | Different business model; we are Chrome-first (Firefox also built). Licence option A in §6 is our own design, pending a decision.                                                             |
+| Accounts + Stripe + dashboard as the main path, and any server-side credential vault (even optional) | Conflicts with the hard "nothing goes through us / no creds on our servers" requirement (§1, §5, §6). Dropped from the MVP; only licence/billing-only accounts (option C) could return later. |
+| Hosted relay operated by the vendor                                                                  | We never host one; the relay is user-owned. Self-hosting is the **only** mode, so the "shutdown-survival" story is built in.                                                                  |
+| Any copied copy, screenshots, branding, legal text                                                   | Content is written in our own voice; policies are our own drafts pending legal review.                                                                                                        |
+| Outlook.com/Hotmail (Microsoft OAuth) and Proton (needs a local Bridge)                              | Documented as known gaps; Graph transport is on the roadmap, Proton can't use a cloud relay.                                                                                                  |
 
 **Honest trade-offs vs that product:** we have no hosted relay to "just work" in one click: SMTP-only hosts need the
 one-time Deploy-to-Cloudflare step; API-key providers need none. In exchange nothing of ours is in the mail path.
@@ -230,5 +232,5 @@ one-time Deploy-to-Cloudflare step; API-key providers need none. In exchange not
 3. **Domain** (placeholder `sendasbridge.com` is not bought; the site runs on `sendas-bridge-web.pages.dev`), plus a real **support mailbox** (the privacy policy/footer currently show `support@sendasbridge.com`).
 4. **Real-Gmail QA** of the DOM adapter (agent had no Gmail session) and screenshots.
 5. **Legal review** of privacy/terms (drafts, marked as such on the site).
-6. **Pricing/licensing decision** (§6: A, B or C); Stripe is not part of this build. Also: the repo is currently **private** (the earlier "public, since it's open source" instruction and the later "private" note conflict, and the automated permission check blocked making it public) — say which you want.
+6. **Pricing/licensing decision** (§6: A, B or C); Stripe is not part of this build. Also: the GitHub repo is **private** by decision and stays private until you flip it: it is ready to be made public (no secrets in the tree or history, MIT licence in place) with `gh repo edit sagivo/sendas-bridge --visibility public --accept-visibility-change-consequences`. Note the git history contains the commit author email from your git config.
 7. Did **not**: create a Google Cloud project/OAuth consent screen (not needed), publish to any store, buy anything.
