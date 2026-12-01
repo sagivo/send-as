@@ -4,12 +4,14 @@ import { betterAuth } from "better-auth/minimal";
 import { admin } from "better-auth/plugins/admin";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { eq } from "drizzle-orm";
-import Stripe from "stripe";
+import { eq, or } from "drizzle-orm";
 import { getDb } from "./db";
 import * as schema from "./db/schema";
 import { capture, getBrowserIdentity, identify } from "./lib/analytics";
+import { syncCredits } from "./lib/credits";
 import { sendEmail } from "./lib/email";
+import { rewardReferrer } from "./lib/referrals";
+import { createStripe } from "./lib/stripe";
 import { resetPasswordEmail, verifyEmail, welcomeEmail } from "./emails";
 
 type Env = CloudflareBindings;
@@ -27,17 +29,32 @@ export function createAuth(env: Env, waitUntil: WaitUntil = () => {}) {
 
   // Billing is optional in development: without a Stripe key the plugin (and
   // its /api/auth/subscription/* endpoints) are simply not mounted.
-  const stripeClient = env.STRIPE_SECRET_KEY
-    ? new Stripe(env.STRIPE_SECRET_KEY, {
-        httpClient: Stripe.createFetchHttpClient(),
-      })
-    : null;
+  const stripeClient = createStripe(env);
 
   const billing =
     stripeClient &&
     stripe({
       stripeClient,
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+      // Pay the referrer after their referral's first real payment. Throwing
+      // makes Stripe retry the webhook; the reward is idempotent.
+      onEvent: async (event) => {
+        if (event.type !== "invoice.paid") return;
+        const invoice = event.data.object;
+        const customerId = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+        if (!customerId || !invoice.amount_paid) return;
+        const [payer] = await db
+          .select({ id: schema.user.id })
+          .from(schema.user)
+          .where(eq(schema.user.stripeCustomerId, customerId));
+        const referrerId = payer && (await rewardReferrer(db, payer.id));
+        if (referrerId) {
+          background(syncCredits(stripeClient, db, referrerId));
+          background(
+            capture(env, { distinctId: referrerId, event: "referral_rewarded", properties: { referee: payer.id } }),
+          );
+        }
+      },
       // Customers are created lazily at first checkout, keeping signup fast.
       createCustomerOnSignUp: false,
       subscription: {
@@ -49,12 +66,25 @@ export function createAuth(env: Env, waitUntil: WaitUntil = () => {}) {
             priceId: getPriceId(env, plan.id),
             limits: plan.limits,
           })),
-        getCheckoutSessionParams: async () => ({
-          params: {
-            allow_promotion_codes: true,
-            billing_address_collection: "auto",
-          },
-        }),
+        getCheckoutSessionParams: async ({ user }) => {
+          // The Stripe customer exists by now. Put any credits (admin grants,
+          // referral rewards) on its balance so the first invoice uses them. If
+          // that fails, fail the checkout rather than charge the full price.
+          try {
+            await syncCredits(stripeClient, db, user.id);
+          } catch (error) {
+            console.error("[credits] sync at checkout failed", error);
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              message: "We couldn't apply your account credit. Please try again in a moment.",
+            });
+          }
+          return {
+            params: {
+              allow_promotion_codes: true,
+              billing_address_collection: "auto",
+            },
+          };
+        },
         onSubscriptionComplete: async ({ subscription, plan }) => {
           background(
             capture(env, {
@@ -186,9 +216,16 @@ export function createAuth(env: Env, waitUntil: WaitUntil = () => {}) {
             cursor = listed.truncated ? listed.cursor : undefined;
           } while (cursor);
         },
-        // Subscription rows reference the user without a foreign key.
+        // These tables reference the user without a foreign key.
         afterDelete: async (user) => {
-          await db.delete(schema.subscription).where(eq(schema.subscription.referenceId, user.id));
+          await db.batch([
+            db.delete(schema.subscription).where(eq(schema.subscription.referenceId, user.id)),
+            db.delete(schema.credit).where(eq(schema.credit.userId, user.id)),
+            db.delete(schema.referralCode).where(eq(schema.referralCode.userId, user.id)),
+            db
+              .delete(schema.referral)
+              .where(or(eq(schema.referral.refereeId, user.id), eq(schema.referral.referrerId, user.id))),
+          ]);
         },
       },
     },

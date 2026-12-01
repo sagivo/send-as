@@ -33,6 +33,45 @@ import DashboardLayout from "../../layouts/DashboardLayout.astro";
     </div>
   </section>
 
+  <section class="card mt-8 p-5 sm:p-6" aria-labelledby="credit-title" data-credit-section hidden>
+    <h2 id="credit-title" class="text-sm font-medium text-muted-foreground">
+      Account credit
+    </h2>
+    <p class="mt-1 text-2xl font-bold tracking-tight" data-credit-balance></p>
+    <p class="mt-1 text-sm text-muted-foreground" data-credit-detail></p>
+
+    <div class="mt-5 border-t pt-5" data-referral hidden>
+      <h3 class="font-semibold">Invite friends, earn credit</h3>
+      <p class="mt-1 text-sm text-muted-foreground" data-referral-detail></p>
+      <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input class="input" readonly aria-label="Your referral link" data-referral-link />
+        <button type="button" class="btn btn-secondary" data-referral-copy>
+          <Icon name="Copy" /> Copy link
+        </button>
+      </div>
+      <p class="mt-2 text-xs text-muted-foreground" data-referral-count></p>
+    </div>
+
+    <form class="mt-5 border-t pt-5" data-redeem hidden>
+      <label for="redeem-code" class="label">
+        Have a referral code?
+      </label>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <input
+          id="redeem-code"
+          name="code"
+          class="input uppercase sm:max-w-xs"
+          maxlength="32"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="btn btn-secondary">
+          Apply code
+        </button>
+      </div>
+    </form>
+  </section>
+
   <section class="mt-8" data-show-plan="free" hidden aria-labelledby="upgrade-title">
     <h2 id="upgrade-title" class="text-lg font-semibold">
       Upgrade your plan
@@ -73,10 +112,13 @@ import DashboardLayout from "../../layouts/DashboardLayout.astro";
 </DashboardLayout>
 
 <script>
-  import { getPlan, formatPrice } from "@fast/shared";
+  import type { MyCredits } from "@fast/shared";
+  import { getPlan, formatMoney, formatPrice, PAID_PLANS } from "@fast/shared";
+  import { api, ApiError } from "../../lib/api";
   import { billingErrorMessage, openBillingPortal, resumeSubscription, startCheckout } from "../../lib/billing";
   import { consumeParams, formatDate, renderMe, requireMe } from "../../lib/dashboard";
   import { setLoading } from "../../lib/forms";
+  import { clearReferral, pendingReferral } from "../../lib/referral";
   import { getMe } from "../../lib/session";
   import { toast } from "../../lib/toast";
 
@@ -143,6 +185,83 @@ import DashboardLayout from "../../layouts/DashboardLayout.astro";
       toast("Welcome back! Your subscription will renew as usual.");
     }),
   );
+
+  // ---- Credit & referrals --------------------------------------------------
+  const creditSection = document.querySelector<HTMLElement>("[data-credit-section]")!;
+  const redeemForm = document.querySelector<HTMLFormElement>("[data-redeem]")!;
+
+  async function redeem(code: string): Promise<boolean> {
+    try {
+      const { credit } = await api<{ credit: number }>("/referral/redeem", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      });
+      clearReferral();
+      toast(`${formatMoney(credit, PAID_PLANS[0]?.currency ?? "USD")} credit added. It's applied when you upgrade.`);
+      return true;
+    } catch (error) {
+      // Keep the code while the email is unverified; drop it once it can never work.
+      if (!(error instanceof ApiError) || error.status !== 403) clearReferral();
+      if (error instanceof ApiError && error.status !== 0) toast(error.message, "error");
+      return false;
+    }
+  }
+
+  async function renderCredits() {
+    let credits: MyCredits;
+    try {
+      credits = await api<MyCredits>("/credits");
+    } catch {
+      return; // Credit is a bonus: never block the billing page on it.
+    }
+    const { referral } = credits;
+    const money = (amount: number) => formatMoney(amount, credits.currency);
+    creditSection.hidden = !(credits.balance > 0 || referral.code);
+    document.querySelector<HTMLElement>("[data-credit-balance]")!.textContent = money(credits.balance);
+    document.querySelector<HTMLElement>("[data-credit-detail]")!.textContent =
+      credits.balance > 0
+        ? me.plan === "free"
+          ? "Applied automatically when you upgrade."
+          : "Applied automatically to your next invoice."
+        : "No credit right now.";
+
+    const referralBox = document.querySelector<HTMLElement>("[data-referral]")!;
+    referralBox.hidden = !referral.code;
+    if (referral.code) {
+      const { referrer, referee } = referral.rewards;
+      document.querySelector<HTMLElement>("[data-referral-detail]")!.textContent =
+        `Friends get ${money(referee)} off when they sign up with your link. You get ${money(referrer)} credit after their first payment.`;
+      document.querySelector<HTMLInputElement>("[data-referral-link]")!.value = new URL(
+        referral.path,
+        window.location.origin,
+      ).href;
+      document.querySelector<HTMLElement>("[data-referral-count]")!.textContent = referral.referred
+        ? `${referral.referred} ${referral.referred === 1 ? "person has" : "people have"} signed up with your link.`
+        : "";
+    }
+    redeemForm.hidden = !referral.code || referral.redeemed || !!me.subscription;
+  }
+
+  document.querySelector<HTMLButtonElement>("[data-referral-copy]")!.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.querySelector<HTMLInputElement>("[data-referral-link]")!.value);
+      toast("Link copied.");
+    } catch {
+      document.querySelector<HTMLInputElement>("[data-referral-link]")!.select();
+    }
+  });
+  redeemForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = redeemForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    setLoading(submit, true);
+    if (await redeem(String(new FormData(redeemForm).get("code")))) await renderCredits();
+    setLoading(submit, false);
+  });
+
+  // A code remembered from sign-up (/signup?ref=…) is redeemed once the email is verified.
+  const remembered = pendingReferral();
+  if (remembered && me.user.emailVerified && !me.subscription) await redeem(remembered);
+  await renderCredits();
 
   if (checkout === "success") {
     // The subscription is usually synced before Stripe redirects back, but a

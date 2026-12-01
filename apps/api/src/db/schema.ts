@@ -5,6 +5,8 @@
  * Add your product's tables below, then run `pnpm db:generate` to create a
  * migration and `pnpm db:migrate` to apply it locally.
  */
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+
 export * from "./auth-schema";
 
 // Example:
@@ -17,3 +19,57 @@ export * from "./auth-schema";
 //   name: text("name").notNull(),
 //   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 // });
+
+/**
+ * Credit ledger: the history of every grant and deduction. `syncedAt` is set
+ * once the amount has been pushed to the Stripe customer balance (that happens
+ * at checkout at the latest, since the customer may not exist before then).
+ * `dedupeKey` makes automatic grants (e.g. referral rewards) idempotent.
+ */
+export const credit = sqliteTable(
+  "credit",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id").notNull(),
+    /** Minor units (cents); negative deducts. */
+    amount: integer("amount").notNull(),
+    kind: text("kind", { enum: ["admin", "referral"] }).notNull(),
+    note: text("note"),
+    createdBy: text("created_by"),
+    dedupeKey: text("dedupe_key"),
+    syncedAt: integer("synced_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index("credit_user_idx").on(table.userId, table.createdAt),
+    uniqueIndex("credit_dedupe_idx").on(table.dedupeKey),
+  ],
+);
+
+/** Each user's shareable referral code (created on first view). */
+export const referralCode = sqliteTable(
+  "referral_code",
+  {
+    userId: text("user_id").primaryKey(),
+    code: text("code").notNull(),
+  },
+  (table) => [uniqueIndex("referral_code_idx").on(table.code)],
+);
+
+/** One row per referred user: who referred them and whether the referrer was paid. */
+export const referral = sqliteTable(
+  "referral",
+  {
+    refereeId: text("referee_id").primaryKey(),
+    referrerId: text("referrer_id").notNull(),
+    rewardedAt: integer("rewarded_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("referral_referrer_idx").on(table.referrerId)],
+);

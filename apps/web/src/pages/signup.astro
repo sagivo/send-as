@@ -75,8 +75,11 @@ import AuthLayout from "../layouts/AuthLayout.astro";
   import { getRedirectTarget } from "../lib/auth-flow";
   import { authClient, unwrap } from "../lib/auth-client";
   import { field, navigate, onSubmit } from "../lib/forms";
+  import { captureReferral } from "../lib/referral";
   import { setAuthHint } from "../lib/session";
   import { flash } from "../lib/toast";
+
+  captureReferral();
 
   onSubmit(document.querySelector<HTMLFormElement>("#signup-form"), async (data) => {
     const { token } = await unwrap(

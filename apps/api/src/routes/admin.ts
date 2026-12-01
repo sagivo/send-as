@@ -11,9 +11,10 @@ import { Hono, type Context } from "hono";
 import { getDb } from "../db";
 import { session, subscription, user } from "../db/schema";
 import { adminEmails, isAdmin } from "../lib/admin";
-import { capture } from "../lib/analytics";
+import { audit, findTarget } from "../lib/admin-audit";
 import { getAuth } from "../lib/auth";
 import { planOf } from "../lib/subscription";
+import { adminCreditRoutes } from "./admin-credits";
 import { requireAdmin } from "../middleware/admin";
 import { requireAuth, withSession } from "../middleware/auth";
 import type { AuthedEnv } from "../types";
@@ -241,31 +242,6 @@ export const adminRoutes = new Hono<AuthedEnv>()
     await getAuth(c.env).api.sendVerificationEmail({ body: { email: target.email } });
     audit(c, "resend_verification", target);
     return c.json({ ok: true });
-  });
+  })
 
-async function findTarget(c: Context<AuthedEnv>) {
-  const id = c.req.param("id") ?? "";
-  const [row] = await getDb(c.env.DB)
-    .select({ id: user.id, email: user.email, emailVerified: user.emailVerified })
-    .from(user)
-    .where(eq(user.id, id))
-    .limit(1);
-  return row;
-}
-
-/** Logs the admin action and mirrors it to analytics; never delays or fails the response. */
-function audit(
-  c: Context<AuthedEnv>,
-  action: string,
-  target: { id: string; email: string },
-  extra: Record<string, unknown> = {},
-) {
-  console.log(`[admin] ${c.var.user.email} ${action} ${target.id} (${target.email})`);
-  c.executionCtx.waitUntil(
-    capture(c.env, {
-      distinctId: c.var.user.id,
-      event: "admin_action",
-      properties: { action, targetUserId: target.id, ...extra },
-    }).catch((error) => console.error("[admin] audit capture failed", error)),
-  );
-}
+  .route("/", adminCreditRoutes);

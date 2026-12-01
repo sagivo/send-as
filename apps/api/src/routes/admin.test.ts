@@ -73,6 +73,10 @@ describe("admin access", () => {
       ["/admin/users", "GET"],
       ["/admin/users/u2/deactivate", "POST"],
       ["/admin/users/u2/revoke-sessions", "POST"],
+      ["/admin/users/u2/credits", "GET"],
+      ["/admin/users/u2/credits", "POST"],
+      ["/admin/promo-codes", "GET"],
+      ["/admin/promo-codes", "POST"],
     ] as const) {
       expect((await call(path, method)).status).toBe(403);
     }
@@ -143,5 +147,36 @@ describe("deactivation", () => {
     expect((await call("/admin/users/u1/resend-verification", "POST")).status).toBe(400);
     insertUser("u3", "new@example.com", { verified: 0 });
     expect((await call("/admin/users/u3/resend-verification", "POST")).status).toBe(200);
+  });
+});
+
+describe("credits", () => {
+  const grant = (amount: unknown, note: unknown = "goodwill", id = "u1") =>
+    call(`/admin/users/${id}/credits`, "POST", { amount, note });
+
+  test("grants are recorded in the ledger with the admin and a note", async () => {
+    const res = await grant(12.5);
+    expect(res.status).toBe(200);
+    const summary = await res.json<any>();
+    expect(summary.balance).toBe(1250);
+    expect(summary.entries[0]).toMatchObject({ amount: 1250, kind: "admin", note: "goodwill", createdBy: ADMIN.email });
+    expect((await (await call("/admin/users/u1/credits")).json<any>()).balance).toBe(1250);
+  });
+
+  test("validates amount and requires a note", async () => {
+    for (const amount of [0, "5", null, 1001, -1001, NaN]) expect((await grant(amount)).status).toBe(400);
+    expect((await grant(5, "  ")).status).toBe(400);
+    expect((await grant(5, 42)).status).toBe(400);
+    expect((await call("/admin/users/nope/credits", "POST", { amount: 5, note: "x" })).status).toBe(404);
+  });
+
+  test("can't deduct more than the balance", async () => {
+    await grant(10);
+    expect((await grant(-10.01)).status).toBe(400);
+    expect((await (await grant(-4)).json<any>()).balance).toBe(600);
+  });
+
+  test("promo codes report missing billing instead of failing", async () => {
+    expect((await call("/admin/promo-codes")).status).toBe(503);
   });
 });

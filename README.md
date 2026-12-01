@@ -103,6 +103,12 @@ Templates live in `apps/api/src/emails/index.ts`: verify email, reset password, 
 
 Access is limited to emails listed in `ADMIN_EMAILS` (comma-separated, in `apps/api/wrangler.jsonc` vars, or `.dev.vars` locally). The email must also be **verified**, so nobody can get in by registering an admin's address. Every `/api/admin/*` call is checked on the server; the page itself is only a shell. Admins can't be deactivated from the dashboard. Payment figures come from synced Stripe subscriptions and plan prices, not invoices.
 
+### Credits, promo codes and referrals
+
+- **Credits.** In `/admin`, "Credit" on a user's row adds or removes credit (with a required note). Every change is kept in the `credit` ledger. Credit reaches Stripe's customer balance, which Stripe applies to the next invoice, so it is used at checkout. A user without a Stripe customer yet is synced when they start checkout; if that sync fails, checkout fails instead of charging full price. Credit keeps applying to later invoices until it runs out.
+- **Promo codes.** The "Promo codes" panel creates and deactivates Stripe promotion codes (percent or fixed amount, first payment / N months / forever, max uses, expiry). Customers enter them at Stripe Checkout.
+- **Referrals.** Each user gets a link (`/signup?ref=CODE`) on the billing page. The new user gets credit when they redeem the code (verified email, no earlier subscription), and the referrer is paid on the new user's first non-zero invoice (`invoice.paid` webhook). Amounts live in `REFERRAL_REWARDS` in `packages/shared/src/credits.ts`; set both to 0 to turn referrals off.
+
 ### PostHog analytics
 
 - **Client:** set `PUBLIC_POSTHOG_KEY` in `apps/web/.env` (and in your CI/Pages build env). Pageviews are automatic.
