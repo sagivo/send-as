@@ -17,6 +17,12 @@ SendAs Bridge: a browser extension (Chrome MV3 + Firefox) that adds a "From" pic
 - **Permissions stay minimal** (`storage` + `mail.google.com`; other origins optional, one at a time). `test/manifest.test.ts` enforces this; justify any change in `store/permissions.md`.
 - Content scripts (Gmail pages) must never be able to unlock/lock the vault or read secrets (`background/handler.ts` enforces it). Only trusted (real user) clicks and keys may trigger a relayed send (`requireTrusted` in `content/controller.ts`).
 
+## Pricing and licences
+
+- **One price: $5 per send-as address per month, unlimited addresses** (Stripe: one recurring per-unit price, quantity = number of addresses). No free tier, no team plan. Billing is **not live** (`BILLING_LIVE = false`); keep every price mention on the site, in docs, store listings and structured data consistent with this (`apps/web/src/config/pricing.ts` is the display source of truth).
+- A licence (`core/licence.ts`) is a signed token verified **offline**: no email or mail data inside, no network request. Enforcement (`licensedSenders`) must stay off until `BILLING_LIVE` is true. The private signing key never goes in the repo or the extension (`scripts/licence.ts` refuses to write it inside the repo). `core/licence-sign.ts` is for scripts and tests only; never import it from an extension entry point.
+- `scripts/stripe-setup.ts` uses test keys only unless `--live`; keep `scripts/lib/stripe-plan.ts` pure and tested.
+
 ## Runtime rules
 
 - Bun is the package manager and script runner. Use `bun add`, `bun run`, `bunx` — never npm/pnpm/yarn.

@@ -43,7 +43,7 @@ Everything below is from [Google's notice](https://support.google.com/mail/answe
 
 ## What SendAs Bridge does, and what it doesn't
 
-[SendAs Bridge](/gmail-send-as-removed-2027) is a free, open-source browser extension that restores **sending** as a custom-domain address from Gmail on the desktop web. It does not fetch mail, filter spam or touch your inbox. Keep your forwarding as it is and add the extension for the sending half. Read its [limits](/docs/limits) before relying on it.
+[SendAs Bridge](/gmail-send-as-removed-2027) is an open-source browser extension that restores **sending** as a custom-domain address from Gmail on the desktop web. It does not fetch mail, filter spam or touch your inbox. Keep your forwarding as it is and add the extension for the sending half. Read its [limits](/docs/limits) before relying on it.
 
 ## Don't switch anything off yet
 

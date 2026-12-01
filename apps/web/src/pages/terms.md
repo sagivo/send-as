@@ -1,7 +1,7 @@
 ---
 layout: ../layouts/ProseLayout.astro
 title: Terms of Use
-description: The terms for using SendAs Bridge, a free, open-source browser extension, and this website.
+description: The terms for using SendAs Bridge, an open-source browser extension, and this website.
 updated: December 1, 2026
 ---
 
@@ -11,7 +11,7 @@ By using SendAs Bridge (the "Software") or this website, you agree to these term
 
 ## What the Software is
 
-SendAs Bridge is a free, open-source browser extension (with an optional relay you deploy yourself) that lets you send email from an address you own through your own email provider while using Gmail. We don't operate an email service, a relay or accounts. We don't control your email provider, Cloudflare or Gmail.
+SendAs Bridge is an open-source browser extension (with an optional relay you deploy yourself) that lets you send email from an address you own through your own email provider while using Gmail. We don't operate an email service, a relay or accounts. We don't control your email provider, Cloudflare or Gmail.
 
 ## License
 
@@ -35,7 +35,7 @@ To the maximum extent permitted by law, the authors are not liable for indirect 
 
 ## Pricing
 
-The Software is free. A paid licence has been discussed but is not available and nothing can be purchased today. If paid licences are introduced, we'll describe the terms separately before anyone is charged, and the open-source code will remain under its license.
+The source code is open source under the MIT license. A paid licence is planned at **$5 per send-as address per month**, for as many addresses as you use, but billing is not live and nothing can be purchased today; until it opens, SendAs Bridge is in beta and every feature works without a licence. Before anyone is charged we'll publish the licence terms, including how to cancel. The licence pays for the store-built extension, updates and support; the open-source code stays under its license.
 
 ## Changes
 

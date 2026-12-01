@@ -38,4 +38,4 @@ We'd rather tell you now:
 
 ## Try it
 
-It's free and open source. A paid licence ($5 per address a month, or $15 for a team of up to five) is something we're considering, but it isn't live, and nothing can be purchased today. Start with the guide for your host: [cPanel](/help/cpanel), [GoDaddy](/help/godaddy) or [Cloudflare](/help/cloudflare), or read [what exactly is changing in Gmail](/gmail-send-as-removed-2027).
+The code is open source (MIT). The plan is $5 per send-as address per month, for as many addresses as you need, but billing isn't live: nothing can be purchased yet, and during the beta every feature works without a licence.

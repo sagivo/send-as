@@ -14,6 +14,10 @@ Keep sending from you@yourbiz.com in Gmail after Google removes "Send mail as". 
 
 (Use the "Detailed description" from `chrome-listing.md`, with Firefox's formatting: plain paragraphs and `•` bullets.)
 
+## Pricing disclosure
+
+$5 per send-as address per month, unlimited addresses. **Billing is not live**; every feature works without a licence during the beta. A future licence is a signed key verified offline in the extension (no network request, no personal data).
+
 ## Data collection (manifest `data_collection_permissions`)
 
 `required: ["none"]`: the add-on collects and transmits no data to the developer.

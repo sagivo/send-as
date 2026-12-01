@@ -2,12 +2,12 @@
 layout: ../layouts/GuideLayout.astro
 title: Install the SendAs Bridge extension
 crumb: Install
-description: SendAs Bridge is a free, open-source extension for Chrome and Firefox. The store listings aren't live yet, so install it from GitHub in a few clicks.
+description: SendAs Bridge is an open-source extension for Chrome and Firefox. The store listings aren't live yet, so install it from GitHub in a few clicks.
 published: December 1, 2026
 updated: December 1, 2026
 ---
 
-SendAs Bridge is a free, open-source (MIT) browser extension. There is **no account to create**: you install it, tell it how to send, and a From picker appears in Gmail.
+SendAs Bridge is an open-source (MIT) browser extension. There is **no account to create**: you install it, tell it how to send, and a From picker appears in Gmail.
 
 > **Not in the stores yet.** The Chrome Web Store and Firefox Add-ons listings are not live. Until they are, install from the [GitHub repository](https://github.com/sagivo/sendas-bridge) as below. This page will link the store listings once they exist.
 

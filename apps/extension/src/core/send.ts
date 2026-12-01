@@ -1,3 +1,4 @@
+import { getLicenceStatus, licensedSenders } from "./licence";
 import { buildMessage, isEmail, newMessageId } from "./mime";
 import { loadSettings } from "./settings";
 import type { Store } from "./store";
@@ -9,6 +10,8 @@ export interface SendDeps {
   settings: Store;
   vault: Vault;
   fetch: FetchFn;
+  /** Test hook: override the billing switch / licence public key. */
+  licence?: { live?: boolean; publicKey?: string };
 }
 
 const MAX_RECIPIENTS = 50;
@@ -47,6 +50,17 @@ export async function sendDraft(deps: SendDeps, senderId: string, draft: Draft):
       message: "That sending address was removed. Pick another From address.",
       retryable: false,
     };
+
+  // Once billing is live only licensed addresses may send (the picker already hides the others).
+  const licence = await getLicenceStatus(deps.settings, Date.now(), deps.licence);
+  if (!licensedSenders(settings.senders, licence).some((s) => s.id === sender.id)) {
+    return {
+      ok: false,
+      code: "invalid",
+      message: "No licence covers this address. Add a licence in SendAs Bridge settings, or send with Gmail instead.",
+      retryable: false,
+    };
+  }
 
   let secret: string | undefined;
   try {

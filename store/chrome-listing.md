@@ -33,6 +33,8 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 • No analytics, no tracking, no ads.
 • 100% open source (MIT): https://github.com/sagivo/sendas-bridge
 
+**Pricing:** $5 per send-as address per month, for as many addresses as you need. Billing isn't live yet: every feature works during the beta. The licence is a key checked inside the extension (no account, no tracking). The source is MIT-licensed.
+
 **Works with** any provider with an HTTPS email API (Resend, Postmark, SendGrid, Mailgun) and any SMTP server via your own relay. Incoming mail keeps working through your usual forwarding.
 
 **Limits:** attach files with the extension's own "Attach files" button (about 14 MB). Gmail's own paperclip files and pasted images can't be read, so the extension refuses and offers to send with Gmail instead. Not supported: the Gmail mobile apps, scheduled send, undo send, Outlook.com/Hotmail (needs OAuth).

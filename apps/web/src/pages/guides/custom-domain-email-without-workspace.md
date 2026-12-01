@@ -23,7 +23,7 @@ If you own a domain and use a **free Gmail** to read and answer its mail, Januar
 | ------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | **Receive**         | Forward `you@yourbiz.com` to your Gmail address             | [Cloudflare Email Routing](/help/cloudflare) (forward-only); your host's forwarders; ImprovMX's free forwarding |
 | **Send**            | An outbound email provider that can send as your domain     | Free tiers exist; see [free SMTP for your domain](/guides/free-smtp-for-your-domain)                            |
-| **Send from Gmail** | Something that puts a From picker back into Gmail's compose | [SendAs Bridge](/install) (free, open source), or send from the provider's own interface                        |
+| **Send from Gmail** | Something that puts a From picker back into Gmail's compose | [SendAs Bridge](/install) (open source), or send from the provider's own interface                              |
 
 Receiving is unchanged by Google: [forwarding keeps working](/guides/which-gmail-aliases-survive).
 

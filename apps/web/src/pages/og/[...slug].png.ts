@@ -12,8 +12,8 @@ export const getStaticPaths = (async () => {
       params: { slug: "pricing" },
       props: {
         eyebrow: "Pricing",
-        title: "Free and open source",
-        subtitle: "Everything is free during the beta. Paid licences are planned, not live.",
+        title: "$5 per address, per month",
+        subtitle: "As many addresses as you need. Billing isn't live yet: every feature works during the beta.",
       },
     },
     {

@@ -1,3 +1,4 @@
+import { getLicenceStatus, licensedSenders, type LicenceStatus } from "../core/licence";
 import { sendDraft } from "../core/send";
 import { loadSettings, saveSettings } from "../core/settings";
 import type { Store } from "../core/store";
@@ -10,6 +11,8 @@ export interface HandlerDeps {
   vault: Vault;
   fetch: FetchFn;
   openOptions(): Promise<void>;
+  /** Test hook: override the billing switch / licence public key. */
+  licence?: { live?: boolean; publicKey?: string };
 }
 
 /** Context of whoever sent the message: content scripts always have a tab. */
@@ -28,9 +31,10 @@ export function createHandler(deps: HandlerDeps) {
 
   async function state(): Promise<StateResponse> {
     const settings = await loadSettings(deps.settings);
+    const licence: LicenceStatus = await getLicenceStatus(deps.settings, Date.now(), deps.licence);
     return {
-      // Only addresses that passed "Test connection" are offered in Gmail.
-      senders: settings.senders
+      // Only addresses that passed "Test connection" and are covered by the licence (once billing is live).
+      senders: licensedSenders(settings.senders, licence)
         .filter((sender) => sender.verifiedAt)
         .map(({ id, email, name }) => ({ id, email, name })),
       locked: !(await deps.vault.isUnlocked()),
@@ -45,7 +49,11 @@ export function createHandler(deps: HandlerDeps) {
     if (finished) return Promise.resolve(finished);
     const running = inflight.get(attemptId);
     if (running) return running;
-    const job = sendDraft({ settings: deps.settings, vault: deps.vault, fetch: deps.fetch }, senderId, draft)
+    const job = sendDraft(
+      { settings: deps.settings, vault: deps.vault, fetch: deps.fetch, licence: deps.licence },
+      senderId,
+      draft,
+    )
       .then((outcome) => {
         if (outcome.ok) {
           done.set(attemptId, outcome);

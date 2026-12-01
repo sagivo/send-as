@@ -44,6 +44,14 @@ The settings page opens on first install: create a passphrase, add an address (i
 
 Attachments: use the **Attach files** button in the SendAs Bridge bar (about 14 MB total). Files added with Gmail's own paperclip, and pasted images, can't be read, so the extension refuses and offers "Send with Gmail instead". Replies read the original's Message-ID from Gmail's "Show original" to stay threaded (and warn if they can't). Not supported: Gmail mobile apps, scheduled send, undo send, Outlook.com/Hotmail (needs Microsoft OAuth).
 
+## Pricing and billing
+
+**$5 per send-as address per month, for as many addresses as you need.** One price: no free tier, no team plan. **Billing is not live**: nothing is charged and every feature works without a licence during the beta (`BILLING_LIVE = false` in `apps/extension/src/core/licence.ts`). The code is MIT; the licence pays for the store-built extension, updates and support.
+
+- A licence is a small signed token (`sab1.…`, ECDSA P-256) that says how many addresses are paid for and until when. The extension verifies it **offline**; it holds no email address or mail data. Settings has a **Billing and licence** card.
+- Stripe is modelled as **one** recurring per-unit price with **quantity = number of addresses**, an adjustable-quantity Payment Link and a Customer Portal. `bun scripts/stripe-setup.ts` prints the plan (dry run) and, with `STRIPE_SECRET_KEY=sk_test_… --apply`, creates it in test mode. It refuses live keys unless `--live`.
+- `bun scripts/licence.ts keygen | issue | verify` makes the signing key (keep the private key **outside** the repo) and issues keys. Going live checklist and the open decision on key delivery/renewal: `PLAN.md` §6.
+
 ## Commands
 
 | Command                     | What it does                                                                 |

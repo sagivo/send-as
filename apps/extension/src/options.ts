@@ -1,4 +1,16 @@
 import { checkDomain } from "./core/dns";
+import {
+  allowedAddresses,
+  BILLING_LIVE,
+  clearLicence,
+  getLicenceStatus,
+  monthlyCost,
+  PAYMENT_LINK_URL,
+  PORTAL_URL,
+  PRICE_PER_ADDRESS_USD,
+  saveLicence,
+  type LicenceStatus,
+} from "./core/licence";
 import { isEmail } from "./core/mime";
 import { DOCS_URL, filterLink, filterSteps, PRESETS, RELAY_DEPLOY_URL, REPO_URL } from "./core/presets";
 import { deleteSender, loadSettings, saveSettings, upsertSender } from "./core/settings";
@@ -26,7 +38,12 @@ const fetchFn = globalThis.fetch.bind(globalThis);
 const panels = new Map<string, Node>();
 
 async function render() {
-  const [settings, exists, unlocked] = await Promise.all([loadSettings(local), vault.exists(), vault.isUnlocked()]);
+  const [settings, exists, unlocked, licence] = await Promise.all([
+    loadSettings(local),
+    vault.exists(),
+    vault.isUnlocked(),
+    getLicenceStatus(local),
+  ]);
   app.replaceChildren(
     h("h1", {}, "SendAs Bridge"),
     h(
@@ -42,9 +59,31 @@ async function render() {
       h("a", { href: REPO_URL, target: "_blank", rel: "noreferrer" }, "Source code (MIT)"),
     ),
     vaultCard(exists, unlocked),
+    billingCard(licence, settings.senders.length),
     h("h2", {}, "Sending addresses"),
     ...settings.senders.map((sender) => senderCard(sender, unlocked)),
-    h("div", { class: "row" }, h("button", { class: "primary", onclick: () => openForm() }, "Add a sending address")),
+    h(
+      "div",
+      { class: "row" },
+      h(
+        "button",
+        {
+          class: "primary",
+          onclick: () => {
+            const allowed = allowedAddresses(licence);
+            if (allowed !== null && settings.senders.length >= allowed) {
+              return void alert(
+                allowed === 0
+                  ? "Add a licence key first (Billing section above): each send-as address is $5 a month."
+                  : `Your licence covers ${allowed} address${allowed === 1 ? "" : "es"}. Increase the quantity in Manage billing, then paste the new licence key.`,
+              );
+            }
+            openForm();
+          },
+        },
+        "Add a sending address",
+      ),
+    ),
     h("h2", {}, "Preferences"),
     h(
       "label",
@@ -150,6 +189,93 @@ function vaultCard(exists: boolean, unlocked: boolean): HTMLElement {
         },
       },
       "Lock now",
+    ),
+  );
+}
+
+// ---- billing ----------------------------------------------------------------
+
+function billingCard(status: LicenceStatus, used: number): HTMLElement {
+  const error = h("p", { class: "error small", role: "alert" });
+  const key = h("input", { type: "text", autocomplete: "off", placeholder: "sab1.…", "aria-label": "Licence key" });
+  const save = h(
+    "button",
+    {
+      onclick: async () => {
+        error.textContent = "";
+        try {
+          await saveLicence(local, key.value);
+          await render();
+        } catch (e) {
+          error.textContent = (e as Error).message;
+        }
+      },
+    },
+    "Save licence key",
+  );
+
+  const link = (href: string, label: string) =>
+    href ? h("a", { href, target: "_blank", rel: "noreferrer" }, label) : null;
+  const date = (exp: number) => new Date(exp * 1000).toLocaleDateString();
+  const licence = "licence" in status ? status.licence : null;
+  let headline: string;
+  switch (status.kind) {
+    case "beta":
+      headline =
+        "Billing isn't live yet. Every feature works without a licence while SendAs Bridge is in beta, and nothing is charged.";
+      break;
+    case "active":
+      headline = `Licensed for ${status.licence.addresses} address${status.licence.addresses === 1 ? "" : "es"} ($${monthlyCost(status.licence.addresses)} a month). ${
+        status.grace ? "It has lapsed: renew now." : `Valid until ${date(status.licence.exp)}.`
+      } You're using ${used}.`;
+      break;
+    case "expired":
+      headline = `Your licence ended on ${date(status.licence.exp)}. Renew it to keep sending from custom addresses.`;
+      break;
+    case "invalid":
+      headline = `${status.reason} Paste a valid key, or manage billing.`;
+      break;
+    default:
+      headline = "A licence is needed to send from custom addresses.";
+  }
+
+  return h(
+    "div",
+    { class: "card" },
+    h("h3", {}, "Billing and licence"),
+    h(
+      "p",
+      { class: "muted" },
+      `$${PRICE_PER_ADDRESS_USD} per send-as address per month, for as many addresses as you need. You pay per address (3 addresses = $${monthlyCost(3)}/month).`,
+    ),
+    h("p", { class: status.kind === "active" || status.kind === "beta" ? "" : "error" }, headline),
+    h(
+      "p",
+      { class: "muted small" },
+      "A licence key is checked inside this extension. It holds no email address or mail data, and checking it makes no network request.",
+    ),
+    h("div", { class: "row" }, key, save),
+    error,
+    h(
+      "div",
+      { class: "row", style: "margin-top:8px" },
+      link(PAYMENT_LINK_URL, "Buy or change addresses"),
+      link(PORTAL_URL, "Manage billing"),
+      licence
+        ? h(
+            "button",
+            {
+              onclick: async () => {
+                await clearLicence(local);
+                await render();
+              },
+            },
+            "Remove licence key",
+          )
+        : null,
+      !BILLING_LIVE && !PAYMENT_LINK_URL
+        ? h("span", { class: "muted small" }, "Purchase links appear here when billing opens.")
+        : null,
     ),
   );
 }

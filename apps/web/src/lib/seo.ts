@@ -38,12 +38,22 @@ export const softwareLd = () => ({
   applicationCategory: "BusinessApplication",
   operatingSystem: "Chrome, Firefox",
   license: "https://opensource.org/license/mit",
-  // Only what is actually available today: the free, open-source extension.
+  // One per-address monthly price. Billing isn't live, so it is marked as pre-order.
   offers: {
     "@type": "Offer",
-    name: pricing.tiers[0]!.name,
-    price: "0",
+    name: "Per send-as address",
+    price: String(pricing.pricePerAddress),
     priceCurrency: pricing.currency,
+    availability: "https://schema.org/PreOrder",
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      price: String(pricing.pricePerAddress),
+      priceCurrency: pricing.currency,
+      billingDuration: 1,
+      billingIncrement: 1,
+      unitCode: "MON",
+      referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitText: "address" },
+    },
     url: abs("/pricing"),
   },
 });

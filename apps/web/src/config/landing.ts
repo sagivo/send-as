@@ -11,7 +11,7 @@ export const hero = {
   title: "Keep sending as you@yourbiz.com from Gmail",
   highlight: "you@yourbiz.com",
   subtitle:
-    "A free, open-source browser extension that adds a From picker back to Gmail. Your mail goes straight to your own email provider, never through our servers. Set up in about 5 minutes.",
+    "An open-source browser extension that adds a From picker back to Gmail. Your mail goes straight to your own email provider, never through our servers. Set up in about 5 minutes.",
   primaryCta: { label: "Install the extension", href: "/install" },
   secondaryCta: { label: "What's changing in Gmail?", href: "/gmail-send-as-removed-2027" },
   note: { text: "Google's notice", href: GOOGLE_NOTICE_URL },
@@ -165,12 +165,16 @@ export const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "It's free and open source (MIT). A paid licence ($5 per address a month, or $15 a month for a team of up to five) is planned but not live and not decided. Everything is free during the beta, and nothing can be purchased today.",
+    a: "$5 per send-as address per month, for as many addresses as you need (three addresses are $15 a month). Billing isn't live yet: while SendAs Bridge is in beta every feature works without a licence and nothing can be purchased. The code is MIT-licensed. A licence pays for the store-built extension, updates and support, and it's a signed key checked inside the extension, so there's still no account and nothing goes through our servers.",
+  },
+  {
+    q: "Can I just build it myself?",
+    a: "Yes. The extension and the relay are open source under the MIT licence, so you can read, build and run them yourself. The licence is for the convenience of the store version, updates and support.",
   },
 ];
 
 export const cta = {
   title: "Don't lose your business address in January",
-  subtitle: "Free, open source, about five minutes to set up. No account needed.",
+  subtitle: "Open source, about five minutes to set up, $5 per address a month once billing opens. No account needed.",
   button: { label: "Install the extension", href: "/install" },
 };

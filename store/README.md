@@ -39,6 +39,8 @@ Bump the version in `apps/extension/package.json` for every submission (both sto
 2. API credentials (`WEB_EXT_API_KEY` = JWT issuer, `WEB_EXT_API_SECRET`) from <https://addons.mozilla.org/developers/addon/api/key/> to publish with `web-ext sign --channel=listed` / the AMO API.
 3. Confirm or change the add-on id in `apps/extension/manifest.ts` (`sendas-bridge@sagivo.github.io`). It is **permanent** after the first upload.
 
+**Paid licence (when billing opens):** both stores require paid features to be disclosed in the listing (done in the listing text). The Chrome Web Store no longer sells extensions, so payment runs through Stripe, outside the store (see `PLAN.md` §6).
+
 **For both**
 
 - A real support contact. The site and policy currently use the placeholder `support@sendasbridge.com`, whose domain isn't bought yet. Either buy the domain and create the mailbox, or switch to a GitHub issues link.

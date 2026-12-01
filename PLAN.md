@@ -139,25 +139,41 @@ Looked for a cleaner no-scope approach and found none that works reliably. Ideas
   session; a lost passphrase can't be recovered; an app password is powerful; the relay URL is guessable but useless
   without the 32-byte secret.
 
-## 6. Business model and pricing — decision needed
+## 6. Pricing and billing — decided: $5 per send-as address per month
 
-Original brief: $4–6 per address/month or $15/month team, Stripe-ready, not live. A later research note suggested an
-accounts + Stripe + dashboard model with an optional server-side vault. **That is dropped:** the hard requirements win.
-Credentials are never stored or encrypted on any server of ours. They live only in the extension (passphrase vault) or in
-the user's own relay Worker, and no server of ours ever sees mail content. If accounts or Stripe licensing exist at all
-they may only handle _commercial_ data (an email address for the receipt, a licence key, a payment), never mail content
-or credentials, and nothing in the extension may depend on them to send.
+**Sagiv's decision (overrides every earlier pricing note):** a single price of **$5 per send-as address per month**,
+for **unlimited addresses** (per-address quantity billing). No $4–6 range, no $15 team plan, no free tier. Billing is
+**not live**: nothing is charged, no Stripe account objects exist yet, and during the beta every feature works without a
+licence (`BILLING_LIVE = false`).
 
-Options for Sagiv (nothing is built, charged or wired to Stripe):
+Constraints that still win (§1): credentials are never stored on any server of ours, no server of ours sees mail
+content, and the extension makes no request to a server of ours. Licensing/billing may only handle commercial data
+(the buyer's email for the receipt, the quantity, a licence key, a payment) and is never in the send path.
 
-| Option                                                                                 | Notes                                                                                                                                                                                                                       |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Free + MIT, paid via an offline-verifiable licence key**                          | Ed25519-signed key checked inside the extension, no phone-home. Sold with Stripe Payment Links; $4–6 per address or $15 team stays the price list. Needs a small fulfilment script; we keep only the buyer's email and key. |
-| B. Free tier (1 address, every feature) as a go-to-market wedge; paid for more         | Same licence mechanism. In an open-source client the gate is cosmetic, so this sells convenience, signed store builds and support, not exclusivity.                                                                         |
-| C. Accounts only for billing/licence delivery (no mail data, no credentials, no vault) | Possible later if A's fulfilment becomes a chore. It must stay out of the send path entirely and be disclosed in the privacy policy.                                                                                        |
+### How it is built (in this repo)
 
-The website pricing page shows "free & open source" with Solo $5 / Team $15 as _planned, not live_. **Sagiv decides**;
-do not change live pricing without that decision.
+| Piece                                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/lib/stripe-plan.ts` + `stripe-setup.ts` | **One** Stripe product and **one** recurring per-unit price ($5 USD / month, `billing_scheme=per_unit`, quantity = number of addresses, `lookup_key=sendas_bridge_address_monthly`), a **Payment Link with adjustable quantity** (1–100), and a **Customer Portal** configuration that lets customers change the quantity (prorated), update the card, and cancel at period end. Dry run by default; `--apply` needs `STRIPE_SECRET_KEY` (test keys only unless `--live`). Tested without the network; **not run** (no keys here). |
+| `apps/extension/src/core/licence.ts`             | A licence is `sab1.<payload>.<signature>`: `{ id, addresses, iat, exp }` signed with **ECDSA P-256** (WebCrypto works in every supported browser), verified **offline** with an embedded public key. No email, no mail data, no network request. 3-day grace after `exp`.                                                                                                                                                                                                                                                          |
+| Enforcement (off until `BILLING_LIVE = true`)    | `licensedSenders()`: the licence covers the **oldest N** addresses; others are hidden from the Gmail picker and refused in the send path. Gmail's own sending is never affected. Adding an address beyond the licence is blocked in settings.                                                                                                                                                                                                                                                                                      |
+| Settings → **Billing and licence** card          | Shows the price, status (beta / licensed N addresses until DATE / expired / invalid), a licence-key field, "Buy or change addresses" and "Manage billing" buttons (appear when the Stripe links are configured).                                                                                                                                                                                                                                                                                                                   |
+| `scripts/licence.ts`                             | `keygen` (P-256 key pair; the **private key must live outside the repo**; refuses to write inside it), `issue --addresses N --days D`, `verify`.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Website                                          | `/pricing` (one card + worked examples), `/docs/licence`, FAQ, structured data (`UnitPriceSpecification`, pre-order availability), privacy policy and terms updated.                                                                                                                                                                                                                                                                                                                                                               |
+
+### To go live (Sagiv)
+
+1. Create a Stripe account (or use an existing one), run `STRIPE_SECRET_KEY=sk_test_… bun scripts/stripe-setup.ts --apply`, test with Stripe test cards and the test Customer Portal, then repeat with the live key (`--live`).
+2. `bun scripts/licence.ts keygen --out ~/secure/licence-private.jwk`; paste the public key into `LICENCE_PUBLIC_KEY`, paste `PAYMENT_LINK_URL` and `PORTAL_URL` into `apps/extension/src/core/licence.ts`, set `BILLING_LIVE = true`, ship a store update.
+3. **Fulfilment is not built.** Someone must issue a key after each checkout and again each renewal (`exp` = period end + a few days) and send it to the buyer. That is fine for the first customers (run `licence.ts issue` by hand) but not sustainable monthly. Options, **Sagiv to choose**:
+   - **(a)** A tiny licence-only Worker: a Stripe webhook receives `checkout.session.completed` / `invoice.paid`, signs a key for the subscription's quantity and period, and emails it. It would hold only email + quantity + key, never mail or credentials. Renewal emails a fresh key each month.
+   - **(b)** (a) plus an opt-in "refresh licence" call from the extension that sends only the licence id, so users don't re-paste monthly. This is the one place the extension would contact a server of ours, so it relaxes the "no request to our server" rule for that single licence-only call and needs an explicit decision (and a privacy-policy line).
+   - **(c)** Longer-lived keys (e.g. 12 months, valid while a yearly plan runs): no refresh traffic, but cancellations can't be enforced early.
+4. Legal: terms for the paid licence (cancellation, refunds, taxes/VAT), and review of the privacy policy's billing section.
+
+Because the code is MIT, the licence is not a lock: anyone can build a licence-free version. What the $5 buys is the
+signed store build, automatic updates and support, and the paying customers' trust in a maintained product. The
+website says so plainly.
 
 ## 7. Repository
 
@@ -171,25 +187,25 @@ store/           Chrome Web Store + AMO listings, permission justifications, pri
 
 ## 8. 30-day plan (Dec 1 → Dec 31, 2026)
 
-| When                   | Milestone                                                                                                                                                         | Status                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| **Week 1** (Dec 1–7)   | PLAN, repo, CI. Relay Worker + extension core (vault, transports, send, DNS, Gmail adapter, options/popup). Site, docs, help pages. Site on Cloudflare.           | ✅ done in the first PR          |
-| **Week 2** (Dec 8–14)  | **Manual QA in real Gmail** (new/reply/forward, light/dark, multi-account) and fix selectors. QA 3 SMTP hosts through the relay and 2 API providers. Screenshots. | ⏳ needs Sagiv's Gmail           |
-| **Week 3** (Dec 15–21) | Submit to Chrome Web Store (unlisted first) and AMO. Buy domain, point Pages at it, real support mailbox. Legal review of privacy/terms. 10 beta users.           | ⏳ needs Sagiv's accounts/domain |
-| **Week 4** (Dec 22–31) | Fix beta feedback, publish listings publicly, launch posts (the two Reddit threads, relevant communities), decide pricing/licence.                                | ⏳                               |
-| **Q1 2027**            | SES / JMAP / Cloudflare Email Sending transports, attachments (capture files at attach time), reply threading headers, offline licence keys, Safari/Edge notes.   | later                            |
+| When                   | Milestone                                                                                                                                                                        | Status                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Week 1** (Dec 1–7)   | PLAN, repo, CI. Relay Worker + extension core (vault, transports, send, DNS, Gmail adapter, options/popup). Site, docs, help pages. Site on Cloudflare.                          | ✅ done in the first PR          |
+| **Week 2** (Dec 8–14)  | **Manual QA in real Gmail** (new/reply/forward, light/dark, multi-account) and fix selectors. QA 3 SMTP hosts through the relay and 2 API providers. Screenshots.                | ⏳ needs Sagiv's Gmail           |
+| **Week 3** (Dec 15–21) | Submit to Chrome Web Store (unlisted first) and AMO. Buy domain, point Pages at it, real support mailbox. Legal review of privacy/terms. 10 beta users.                          | ⏳ needs Sagiv's accounts/domain |
+| **Week 4** (Dec 22–31) | Fix beta feedback, publish listings publicly, launch posts (the two Reddit threads, relevant communities), run the Stripe setup in test mode and choose licence fulfilment (§6). | ⏳                               |
+| **Q1 2027**            | SES / JMAP / Cloudflare Email Sending transports, attachments (capture files at attach time), reply threading headers, offline licence keys, Safari/Edge notes.                  | later                            |
 
 ## 9. Risks
 
-| Risk                                                     | Mitigation                                                                                                                   |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Gmail DOM changes break the hooks                        | §3: isolation, fail-open, health surfaced in the popup, fixtures, quick store updates (review typically days).               |
-| Store review (Gmail host access, optional `https://*/*`) | Minimal permissions, optional hosts one-origin-at-a-time, written justifications, open source, unlisted beta first.          |
-| Users find Deploy-to-Cloudflare setup hard               | API-key providers need no relay; step-by-step docs per host; Test connection + Send test email; clear errors.                |
-| Deliverability (SPF/DKIM/DMARC)                          | Built-in DNS check with exact fixes, host help pages. The mail leaves from the user's own provider, so reputation is theirs. |
-| Cloudflare outbound TCP limits (port 25, some hosts)     | Documented ports; clear error stages. Fallback: relay on any VPS (it's a plain `fetch` handler + a socket connector).        |
-| Passphrase friction → users abandon                      | 12-hour unlock, unlock prompt in compose, popup unlock. Consider an opt-out "device-bound key" mode later.                   |
-| Business model unclear with open source                  | §6: offline licence keys / signed build / support; decision pending.                                                         |
+| Risk                                                     | Mitigation                                                                                                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gmail DOM changes break the hooks                        | §3: isolation, fail-open, health surfaced in the popup, fixtures, quick store updates (review typically days).                                                    |
+| Store review (Gmail host access, optional `https://*/*`) | Minimal permissions, optional hosts one-origin-at-a-time, written justifications, open source, unlisted beta first.                                               |
+| Users find Deploy-to-Cloudflare setup hard               | API-key providers need no relay; step-by-step docs per host; Test connection + Send test email; clear errors.                                                     |
+| Deliverability (SPF/DKIM/DMARC)                          | Built-in DNS check with exact fixes, host help pages. The mail leaves from the user's own provider, so reputation is theirs.                                      |
+| Cloudflare outbound TCP limits (port 25, some hosts)     | Documented ports; clear error stages. Fallback: relay on any VPS (it's a plain `fetch` handler + a socket connector).                                             |
+| Passphrase friction → users abandon                      | 12-hour unlock, unlock prompt in compose, popup unlock. Consider an opt-out "device-bound key" mode later.                                                        |
+| Open-source code makes licence enforcement cosmetic      | §6: sell the signed store build, updates and support; $5 per address; stripe + offline licence keys are built, fulfilment/renewal automation is a Sagiv decision. |
 
 ## 10. Competitive review (checked 2026-12-01) — adopted and rejected
 
@@ -214,13 +230,13 @@ brand, code or licence scheme was reused.
 
 **Rejected / not applicable**
 
-| Idea                                                                                                 | Why                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Their prices, offline licence-key format, "no account" positioning, Firefox/Edge-first               | Different business model; we are Chrome-first (Firefox also built). Licence option A in §6 is our own design, pending a decision.                                                             |
-| Accounts + Stripe + dashboard as the main path, and any server-side credential vault (even optional) | Conflicts with the hard "nothing goes through us / no creds on our servers" requirement (§1, §5, §6). Dropped from the MVP; only licence/billing-only accounts (option C) could return later. |
-| Hosted relay operated by the vendor                                                                  | We never host one; the relay is user-owned. Self-hosting is the **only** mode, so the "shutdown-survival" story is built in.                                                                  |
-| Any copied copy, screenshots, branding, legal text                                                   | Content is written in our own voice; policies are our own drafts pending legal review.                                                                                                        |
-| Outlook.com/Hotmail (Microsoft OAuth) and Proton (needs a local Bridge)                              | Documented as known gaps; Graph transport is on the roadmap, Proton can't use a cloud relay.                                                                                                  |
+| Idea                                                                                                 | Why                                                                                                                                                                                                                |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Their prices, offline licence-key format, "no account" positioning, Firefox/Edge-first               | Different business model; we are Chrome-first (Firefox also built). Our price is Sagiv's: $5 per address per month, unlimited addresses (§6); our licence format is our own (ECDSA P-256 token, no personal data). |
+| Accounts + Stripe + dashboard as the main path, and any server-side credential vault (even optional) | Conflicts with the hard "nothing goes through us / no creds on our servers" requirement (§1, §5, §6). Dropped from the MVP; only licence/billing fulfilment that never touches mail or credentials (§6) may exist. |
+| Hosted relay operated by the vendor                                                                  | We never host one; the relay is user-owned. Self-hosting is the **only** mode, so the "shutdown-survival" story is built in.                                                                                       |
+| Any copied copy, screenshots, branding, legal text                                                   | Content is written in our own voice; policies are our own drafts pending legal review.                                                                                                                             |
+| Outlook.com/Hotmail (Microsoft OAuth) and Proton (needs a local Bridge)                              | Documented as known gaps; Graph transport is on the roadmap, Proton can't use a cloud relay.                                                                                                                       |
 
 **Honest trade-offs vs that product:** we have no hosted relay to "just work" in one click: SMTP-only hosts need the
 one-time Deploy-to-Cloudflare step; API-key providers need none. In exchange nothing of ours is in the mail path.
@@ -232,5 +248,5 @@ one-time Deploy-to-Cloudflare step; API-key providers need none. In exchange not
 3. **Domain** (placeholder `sendasbridge.com` is not bought; the site runs on `sendas-bridge-web.pages.dev`), plus a real **support mailbox** (the privacy policy/footer currently show `support@sendasbridge.com`).
 4. **Real-Gmail QA** of the DOM adapter (agent had no Gmail session) and screenshots.
 5. **Legal review** of privacy/terms (drafts, marked as such on the site).
-6. **Pricing/licensing decision** (§6: A, B or C); Stripe is not part of this build. Also: the GitHub repo is **private** by decision and stays private until you flip it: it is ready to be made public (no secrets in the tree or history, MIT licence in place) with `gh repo edit sagivo/sendas-bridge --visibility public --accept-visibility-change-consequences`. Note the git history contains the commit author email from your git config.
+6. **Billing go-live** (§6): Stripe account + running the setup script in test, then live; generate the licence key pair (keep the private key out of the repo); choose how licence keys are delivered/renewed (a, b or c); terms for the paid licence. Also: the GitHub repo is **private** by decision and stays private until you flip it: it is ready to be made public (no secrets in the tree or history, MIT licence in place) with `gh repo edit sagivo/sendas-bridge --visibility public --accept-visibility-change-consequences`. Note the git history contains the commit author email from your git config.
 7. Did **not**: create a Google Cloud project/OAuth consent screen (not needed), publish to any store, buy anything.
