@@ -72,7 +72,7 @@ export default defineConfig({
       PUBLIC_GOOGLE_CLIENT_ID: envField.string({
         context: "client",
         access: "public",
-        default: "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
+        default: "675791607391-irctok5ddti23g2g7dmcsgcailha25j6.apps.googleusercontent.com",
       }),
     },
   },

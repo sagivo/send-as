@@ -497,6 +497,14 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   return reply({ ok: false, message: "Not found" }, 404, origin);
 }
 
+/**
+ * Real dependencies. `fetch` must be called unbound-safe: the Workers runtime throws "Illegal invocation" when the
+ * global is invoked as a method of another object (`deps.fetch(...)`), so it's wrapped, not passed bare.
+ */
+export function productionDeps(env: Env, now = Date.now()): Deps {
+  return { store: new D1Store(env.DB), fetch: (input, init) => fetch(input, init), now };
+}
+
 export default {
-  fetch: (request: Request, env: Env) => handle(request, env, { store: new D1Store(env.DB), fetch, now: Date.now() }),
+  fetch: (request: Request, env: Env) => handle(request, env, productionDeps(env)),
 } satisfies ExportedHandler<Env>;

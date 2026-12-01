@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { issueSession, readSession, verifyGoogleIdToken } from "./auth";
-import { allowedOrigin, DAILY_SEND_LIMIT, handle, MAX_UNPAID_ADDRESSES, type Deps, type Env } from "./index";
+import {
+  allowedOrigin,
+  DAILY_SEND_LIMIT,
+  handle,
+  MAX_UNPAID_ADDRESSES,
+  productionDeps,
+  type Deps,
+  type Env,
+} from "./index";
 import { MemoryStore } from "./store";
 
 const NOW = 1_800_000_000_000;
@@ -371,5 +379,22 @@ describe("billing", () => {
       ).status,
     ).toBe(200);
     expect((await s.store.getSubscription("g-1"))?.quantity).toBe(4);
+  });
+});
+
+describe("production wiring", () => {
+  test("deps.fetch works when called as a method (Workers throw 'Illegal invocation' on a bare global)", async () => {
+    const original = globalThis.fetch;
+    // Mimic the Workers runtime: the global only works when `this` is the global object.
+    globalThis.fetch = function (this: unknown) {
+      if (this !== globalThis && this !== undefined) throw new TypeError("Illegal invocation");
+      return Promise.resolve(new Response("ok"));
+    } as typeof fetch;
+    try {
+      const deps = productionDeps({ DB: undefined as never } as Env);
+      expect(await (await deps.fetch("https://example.test")).text()).toBe("ok");
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

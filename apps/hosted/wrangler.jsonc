@@ -17,18 +17,19 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": false },
   "workers_dev": true,
+  "routes": [{ "pattern": "relay.getsendas.com", "custom_domain": true }],
   "preview_urls": false,
-  "d1_databases": [{ "binding": "DB", "database_name": "send-as-hosted", "database_id": "REPLACE_WITH_D1_ID" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "send-as-hosted", "database_id": "74453d45-b3f5-4095-a82b-017ac147d5b3" }],
   "vars": {
     // Google OAuth client ID (type "Web application"). Authorized redirect URIs:
     // https://<extension-id>.chromiumapp.org/ (the extension's login) and https://getsendas.com/app (the website).
-    "GOOGLE_CLIENT_ID": "REPLACE_WITH_GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_ID": "675791607391-irctok5ddti23g2g7dmcsgcailha25j6.apps.googleusercontent.com",
     // Keep "false" until billing goes live (same switch as BILLING_LIVE in the extension).
     "BILLING_ENFORCED": "false",
-    // Stripe test mode (account acct_1Sf6hZ0J0X6flaOk): price "send_as_address_monthly" ($5/address/month) and its
-    // billing-portal configuration. Replace both with live-mode IDs (bun scripts/stripe-setup.ts --live) at launch.
-    "STRIPE_PRICE_ID": "price_1UhxkN0J0X6flaOkvNP9OJie",
-    "STRIPE_PORTAL_CONFIG_ID": "bpc_1UhxkN0J0X6flaOk81I0uKdc",
+    // Stripe LIVE mode (account acct_1Sf6hZ0J0X6flaOk, ROOM42): price "send_as_address_monthly" ($5/address/month) and its
+    // billing-portal configuration. Test-mode equivalents live in the "send as" account (see git history).
+    "STRIPE_PRICE_ID": "price_1UhwqL0J0X6flaOkmdgxaUky",
+    "STRIPE_PORTAL_CONFIG_ID": "bpc_1UhwqM0J0X6flaOkG08bAR7G",
     // The website's account page: Stripe Checkout and the billing portal return here.
     "APP_URL": "https://getsendas.com/app",
     // Origins allowed to call the API from a browser (the website). Extensions are always allowed.

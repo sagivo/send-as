@@ -7,7 +7,7 @@ export const RELAY_DEPLOY_URL =
 /** The Send As relay: the default, $5 per address per month. The only server we operate. */
 export const HOSTED_URL = "https://relay.getsendas.com";
 /** Google OAuth client ID (public by design) used only to prove which Google account is signing in. */
-export const GOOGLE_CLIENT_ID = "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+export const GOOGLE_CLIENT_ID = "675791607391-irctok5ddti23g2g7dmcsgcailha25j6.apps.googleusercontent.com";
 
 /** The hands-on guide for running everything yourself, with no account and nothing through us. */
 export const MANUAL_URL = "https://getsendas.com/docs/manual";
