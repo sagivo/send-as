@@ -14,3 +14,9 @@ APP_URL=http://localhost:4321/app
 # RESEND_API_KEY=
 # STRIPE_SECRET_KEY=
 # STRIPE_WEBHOOK_SECRET=
+
+# wrangler.jsonc holds the LIVE Stripe price and portal IDs. With a test key (sk_test_/rk_test_) you must override
+# them with test-mode IDs, or checkout fails with "Couldn't start checkout". Create them with:
+#   STRIPE_SECRET_KEY=sk_test_… bun scripts/stripe-setup.ts --apply
+# STRIPE_PRICE_ID=
+# STRIPE_PORTAL_CONFIG_ID=   (the "portal_hosted" configuration the script prints: no quantity changes)

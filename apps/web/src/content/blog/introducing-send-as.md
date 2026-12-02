@@ -39,4 +39,4 @@ We'd rather tell you now:
 
 ## Try it
 
-The code is open source (MIT). The plan is $5 per send-as address per month, for as many addresses as you need, but billing isn't live: nothing can be purchased yet, and during the beta every feature works without a licence.
+The code is open source (MIT). The plan is $10 per send-as address per month, for as many addresses as you need, but billing isn't live: nothing can be purchased yet, and during the beta every feature works without a licence.

@@ -11,7 +11,7 @@ export const hero = {
   title: "Keep sending as you@yourbiz.com from Gmail",
   highlight: "you@yourbiz.com",
   subtitle:
-    "Sign in here, add your addresses, verify your domain and activate with your welcome credit ($0 today). A small open-source extension then adds a From picker back to Gmail. About 5 minutes. Prefer to run it all yourself? Manual setup is free.",
+    "Sign in here, choose your addresses, subscribe ($10 per address per month) and verify your domain. A small open-source extension then adds a From picker back to Gmail. About 5 minutes. Prefer to run it all yourself? Manual setup is free.",
   primaryCta: { label: "Get started", href: "/app" },
   secondaryCta: { label: "What's changing in Gmail?", href: "/gmail-send-as-removed-2027" },
   note: { text: "Google's notice", href: GOOGLE_NOTICE_URL },
@@ -50,7 +50,7 @@ export const features = {
     {
       icon: "Plug",
       title: "Three ways to send",
-      text: "Sign in with Google and use the Send As relay ($5 per address per month). Or paste an API key for Resend, Postmark, SendGrid or Mailgun. Or, on cPanel, GoDaddy or any SMTP-only host, deploy a tiny relay to your own Cloudflare account.",
+      text: "Sign in with Google and use the Send As relay ($10 per address per month). Or paste an API key for Resend, Postmark, SendGrid or Mailgun. Or, on cPanel, GoDaddy or any SMTP-only host, deploy a tiny relay to your own Cloudflare account.",
     },
     {
       icon: "Inbox",
@@ -76,7 +76,7 @@ export const steps = {
   items: [
     {
       title: "Set up your addresses here",
-      text: "Sign in with Google, add your custom domain addresses and DNS records, and activate with your first-month welcome credit ($0 today, then $5 per address per month).",
+      text: "Sign in with Google, choose your custom domain addresses, subscribe ($10 per address per month), and add the DNS records for your domain.",
     },
     {
       title: "Install the extension",
@@ -165,7 +165,7 @@ export const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "$5 per send-as address per month, for as many addresses as you need (three addresses are $15 a month). Billing isn't live yet: while Send As is in beta every feature works without a licence and nothing can be purchased. The code is MIT-licensed. A licence pays for the store-built extension, updates and support, and it's a signed key checked inside the extension, so there's still no account and nothing goes through our servers.",
+    a: "$10 per send-as address per month, for as many addresses as you need (three addresses are $30 a month). Billing isn't live yet: while Send As is in beta every feature works without a licence and nothing can be purchased. The code is MIT-licensed. A licence pays for the store-built extension, updates and support, and it's a signed key checked inside the extension, so there's still no account and nothing goes through our servers.",
   },
   {
     q: "Can I just build it myself?",
@@ -175,6 +175,6 @@ export const faqs = [
 
 export const cta = {
   title: "Don't lose your business address in January",
-  subtitle: "About five minutes to set up, $5 per address a month. Or run it yourself, free and open source.",
+  subtitle: "About five minutes to set up, $10 per address a month. Or run it yourself, free and open source.",
   button: { label: "Get started", href: "/app" },
 };

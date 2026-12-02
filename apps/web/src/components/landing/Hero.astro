@@ -1,5 +1,6 @@
 ---
 import { hero } from "../../config/landing";
+import { formatUsd, pricing } from "../../config/pricing";
 import Icon from "../ui/Icon.astro";
 import AppPreview from "./AppPreview.astro";
 
@@ -46,7 +47,7 @@ const [before, after] = hero.title.split(hero.highlight);
       <a class="link" href={hero.note.href} rel="noopener" target="_blank">
         {hero.note.text}
       </a>
-      . Free for one address, no credit card.
+      . {formatUsd(pricing.pricePerAddress)} per address per month, cancel any time.
     </p>
   </div>
 

@@ -26,7 +26,7 @@ If you email us, we receive your email address and message and use them only to 
 
 ## Billing (when it opens)
 
-Billing isn't live. When it opens, a licence costs $5 per send-as address per month, paid through Stripe. Stripe collects your payment details and email address under its own policy; we receive your email address and the number of addresses so we can issue a licence key. The key is a signed token checked inside the extension: it contains no email address and no mail data, and checking it makes no network request. Billing never touches your messages or your credentials.
+Billing isn't live. When it opens, a licence costs $10 per send-as address per month, paid through Stripe. Stripe collects your payment details and email address under its own policy; we receive your email address and the number of addresses so we can issue a licence key. The key is a signed token checked inside the extension: it contains no email address and no mail data, and checking it makes no network request. Billing never touches your messages or your credentials.
 
 ## Service providers
 

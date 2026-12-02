@@ -18,6 +18,11 @@ export interface AddressRow {
   /** Display name shown as "Name <email>". */
   name: string;
   createdAt: number;
+  /**
+   * Removed on a paid plan: the address keeps working until this time (ms; the end of the billing period already
+   * paid for), then it is deleted. Null or absent while the address is staying.
+   */
+  removeAt?: number | null;
 }
 
 export interface CreditRow {
@@ -41,6 +46,8 @@ export interface Store {
   /** Adds the address, or updates its display name. */
   putAddress(row: AddressRow): Promise<void>;
   deleteAddress(userId: string, email: string): Promise<void>;
+  /** Schedules the address to be removed at `removeAt` (ms), or keeps it again with null. */
+  setAddressRemoval(userId: string, email: string, removeAt: number | null): Promise<void>;
   getSubscription(userId: string): Promise<SubscriptionRow | null>;
   putSubscription(row: SubscriptionRow): Promise<void>;
   getCredit(userId: string): Promise<CreditRow | null>;
@@ -85,10 +92,18 @@ export class D1Store implements Store {
   }
   async listAddresses(userId: string) {
     const { results } = await this.db
-      .prepare("SELECT user_id, email, name, created_at FROM addresses WHERE user_id = ?1 ORDER BY created_at, email")
+      .prepare(
+        "SELECT user_id, email, name, created_at, remove_at FROM addresses WHERE user_id = ?1 ORDER BY created_at, email",
+      )
       .bind(userId)
-      .all<{ user_id: string; email: string; name: string; created_at: number }>();
-    return results.map((r) => ({ userId: r.user_id, email: r.email, name: r.name, createdAt: r.created_at }));
+      .all<{ user_id: string; email: string; name: string; created_at: number; remove_at: number | null }>();
+    return results.map((r) => ({
+      userId: r.user_id,
+      email: r.email,
+      name: r.name,
+      createdAt: r.created_at,
+      removeAt: r.remove_at ?? null,
+    }));
   }
   async putAddress(row: AddressRow) {
     await this.db
@@ -100,6 +115,12 @@ export class D1Store implements Store {
   }
   async deleteAddress(userId: string, email: string) {
     await this.db.prepare("DELETE FROM addresses WHERE user_id = ?1 AND email = ?2").bind(userId, email).run();
+  }
+  async setAddressRemoval(userId: string, email: string, removeAt: number | null) {
+    await this.db
+      .prepare("UPDATE addresses SET remove_at = ?3 WHERE user_id = ?1 AND email = ?2")
+      .bind(userId, email, removeAt)
+      .run();
   }
   async getSubscription(userId: string) {
     const r = await this.db
@@ -207,6 +228,11 @@ export class MemoryStore implements Store {
   }
   async deleteAddress(userId: string, email: string) {
     this.addresses.delete(`${userId}|${email}`);
+  }
+  async setAddressRemoval(userId: string, email: string, removeAt: number | null) {
+    const key = `${userId}|${email}`;
+    const existing = this.addresses.get(key);
+    if (existing) this.addresses.set(key, { ...existing, removeAt });
   }
   async getSubscription(userId: string) {
     return this.subs.get(userId) ?? null;

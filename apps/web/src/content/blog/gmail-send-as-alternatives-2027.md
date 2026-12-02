@@ -28,14 +28,14 @@ The part that breaks is replying as `you@yourbiz.com` from a free Gmail account.
 
 ## The six options side by side
 
-| Option                                                  | Keeps Gmail's interface?         | Cost                                        | Best for                                    | Main trade-off                                                                        |
-| ------------------------------------------------------- | -------------------------------- | ------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Google Workspace                                        | Yes                              | Paid per user (check Google's pricing page) | Businesses that want one vendor             | Moves your mailbox to Google                                                          |
-| Provider webmail or app                                 | No                               | Usually included with your host             | People who reply rarely                     | Two places to check, easy to forget                                                   |
-| Desktop client (Thunderbird, Apple Mail, Outlook)       | No                               | Free                                        | People comfortable with IMAP/SMTP           | A second inbox to manage                                                              |
-| Gmail mobile app                                        | App only                         | Free                                        | Phone-first users                           | Google's notice is unclear about sending from third-party accounts in the mobile apps |
-| Forwarding plus a sending service via browser extension | Yes (desktop Chrome and Firefox) | Depends on your provider                    | Free Gmail users who want to stay in Gmail  | Relies on Gmail's page, which can change                                              |
-| Hosted relay (Send As relay)                            | Yes (desktop Chrome and Firefox) | $5 per address per month once billing opens | People who do not want to set up an API key | Messages pass through a server we run                                                 |
+| Option                                                  | Keeps Gmail's interface?         | Cost                                         | Best for                                    | Main trade-off                                                                        |
+| ------------------------------------------------------- | -------------------------------- | -------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Google Workspace                                        | Yes                              | Paid per user (check Google's pricing page)  | Businesses that want one vendor             | Moves your mailbox to Google                                                          |
+| Provider webmail or app                                 | No                               | Usually included with your host              | People who reply rarely                     | Two places to check, easy to forget                                                   |
+| Desktop client (Thunderbird, Apple Mail, Outlook)       | No                               | Free                                         | People comfortable with IMAP/SMTP           | A second inbox to manage                                                              |
+| Gmail mobile app                                        | App only                         | Free                                         | Phone-first users                           | Google's notice is unclear about sending from third-party accounts in the mobile apps |
+| Forwarding plus a sending service via browser extension | Yes (desktop Chrome and Firefox) | Depends on your provider                     | Free Gmail users who want to stay in Gmail  | Relies on Gmail's page, which can change                                              |
+| Hosted relay (Send As relay)                            | Yes (desktop Chrome and Firefox) | $10 per address per month once billing opens | People who do not want to set up an API key | Messages pass through a server we run                                                 |
 
 Prices change, so check each provider's page rather than trusting a table (checked 2026-12-01).
 
@@ -69,7 +69,7 @@ Not sure forwarding alone is enough? It is not. See [forwarding vs sending](/blo
 
 ## Option 6: A hosted relay
 
-The optional Send As relay lets you sign in with Google and add DNS records, with no API key. It is the only server we run. It stores accounts, verified domains and subscription state, never message content. The plan is $5 per send-as address per month, but billing is not live and nothing can be bought yet; there is no charge during the beta. Details in [the hosted relay docs](/docs/hosted).
+The optional Send As relay lets you sign in with Google and add DNS records, with no API key. It is the only server we run. It stores accounts, verified domains and subscription state, never message content. The plan is $10 per send-as address per month, but billing is not live and nothing can be bought yet; there is no charge during the beta. Details in [the hosted relay docs](/docs/hosted).
 
 ## How to pick
 

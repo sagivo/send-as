@@ -5,11 +5,12 @@ describe("Stripe setup plan: one price, quantity = number of addresses", () => {
   const plan = planStripeSetup();
   const by = (step: string) => plan.find((r) => r.step === step)!;
 
-  test("one product and one recurring per-unit price of $5 / month", () => {
-    expect(plan.map((r) => r.step)).toEqual(["product", "price", "payment_link", "portal"]);
+  test("one product and one recurring per-unit price of $10 / month", () => {
+    expect(plan.map((r) => r.step)).toEqual(["product", "price", "payment_link", "portal", "portal_hosted"]);
     expect(by("price").body).toMatchObject({
       currency: "usd",
-      unit_amount: "500",
+      unit_amount: "1000",
+      transfer_lookup_key: "true",
       billing_scheme: "per_unit",
       "recurring[interval]": "month",
       "recurring[usage_type]": "licensed",
@@ -30,12 +31,24 @@ describe("Stripe setup plan: one price, quantity = number of addresses", () => {
     });
   });
 
-  test("the portal lets customers change the quantity and cancel at period end", () => {
+  test("the licence portal lets customers change the quantity and cancel at period end", () => {
     expect(by("portal").body).toMatchObject({
       "features[subscription_update][enabled]": "true",
       "features[subscription_update][default_allowed_updates][0]": "quantity",
       "features[subscription_cancel][mode]": "at_period_end",
     });
+  });
+
+  test("the Send As relay's portal handles invoices, the card and cancelling, never the quantity", () => {
+    expect(by("portal_hosted").body).toMatchObject({
+      "features[invoice_history][enabled]": "true",
+      "features[payment_method_update][enabled]": "true",
+      "features[subscription_update][enabled]": "false",
+      "features[subscription_cancel][mode]": "at_period_end",
+    });
+    expect(Object.keys(by("portal_hosted").body).filter((k) => k.startsWith("features[subscription_update]"))).toEqual([
+      "features[subscription_update][enabled]",
+    ]);
   });
 
   test("placeholders are filled with created ids", () => {

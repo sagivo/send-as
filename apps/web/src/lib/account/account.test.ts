@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  cardLabel,
   createApi,
   formatCents,
+  formatDate,
   isFreeWebmail,
   isPastDue,
   isSubscribed,
@@ -9,7 +11,7 @@ import {
   recordValue,
   type Me,
 } from "./api";
-import { stepOf, viewFor } from "./flow";
+import { stepOf, viewFor, type View } from "./flow";
 import { googleAuthUrl, readRedirect } from "./google";
 
 const me = (over: Partial<Me> = {}, billing: Partial<Me["billing"]> = {}): Me => ({
@@ -21,8 +23,8 @@ const me = (over: Partial<Me> = {}, billing: Partial<Me["billing"]> = {}): Me =>
     status: "none",
     quantity: 0,
     addresses: 0,
-    pricePerAddressCents: 500,
-    creditCents: 500,
+    pricePerAddressCents: 1000,
+    creditCents: 0,
     creditApplied: false,
     dueTodayCents: 0,
     ...billing,
@@ -31,28 +33,44 @@ const me = (over: Partial<Me> = {}, billing: Partial<Me["billing"]> = {}): Me =>
 });
 const addr = (email: string) => ({ email, name: "", status: "pending" as const });
 
-describe("flow: sign in → addresses → activate → install", () => {
-  test("each step follows cleanly from account state without a redundant count step", () => {
+describe("flow: sign in → addresses → payment → DNS → install → dashboard", () => {
+  test("each step follows cleanly from account state", () => {
     const base = { signedIn: true, readyToActivate: false, awaitingPayment: false };
+    const paid = { status: "active", quantity: 1 };
     expect(viewFor({ ...base, signedIn: false, me: null })).toBe("signin");
-    // Signed in with no addresses goes straight to adding addresses.
+    // Signed in with no addresses goes straight to choosing addresses.
     expect(viewFor({ ...base, me: me() })).toBe("setup");
-    // Stays on setup while adding more addresses or reviewing DNS.
+    // Stays on setup while adding or removing addresses.
     expect(viewFor({ ...base, me: me({ addresses: [addr("a@b.co")] }) })).toBe("setup");
-    // Moves to Activate when readyToActivate is set.
+    // Moves to payment when readyToActivate is set.
     expect(viewFor({ ...base, readyToActivate: true, me: me({ addresses: [addr("a@b.co")] }) })).toBe("pay");
     // Even if readyToActivate is true, removing the last address goes back to setup.
     expect(viewFor({ ...base, readyToActivate: true, me: me() })).toBe("setup");
-    // Returning from Stripe shows confirming, then done once active.
+    // Returning from Stripe shows confirming.
     expect(viewFor({ ...base, awaitingPayment: true, me: me({ addresses: [addr("a@b.co")] }) })).toBe("confirming");
-    expect(viewFor({ ...base, me: me({}, { status: "active", quantity: 1 }) })).toBe("done");
-    // Past-due accounts route straight to billing attention even with 0 addresses.
-    expect(viewFor({ ...base, me: me({}, { status: "past_due", quantity: 1 }) })).toBe("pay");
-    expect(stepOf("signin")).toBe(1);
-    expect(stepOf("setup")).toBe(2);
-    expect(stepOf("pay")).toBe(3);
-    expect(stepOf("confirming")).toBe(3);
-    expect(stepOf("done")).toBe(4);
+    // Just paid: DNS comes only now, unless the user chose to finish it later, then install.
+    const onboarding = { ...base, onboarding: true };
+    expect(viewFor({ ...onboarding, me: me({ addresses: [addr("a@b.co")] }, paid) })).toBe("dns");
+    expect(viewFor({ ...onboarding, dnsLater: true, me: me({ addresses: [addr("a@b.co")] }, paid) })).toBe("done");
+    const verified = { ...addr("a@b.co"), status: "verified" as const };
+    expect(viewFor({ ...onboarding, me: me({ addresses: [verified] }, paid) })).toBe("done");
+    // Every later visit by a paying account opens the dashboard, pending DNS or not.
+    expect(viewFor({ ...base, me: me({ addresses: [addr("a@b.co")] }, paid) })).toBe("dashboard");
+    expect(viewFor({ ...base, me: me({ addresses: [verified] }, paid) })).toBe("dashboard");
+    // Past-due accounts land on the dashboard, which says what to fix, even with 0 addresses.
+    expect(viewFor({ ...base, me: me({}, { status: "past_due", quantity: 1 }) })).toBe("dashboard");
+    // A cancelled plan starts over at payment.
+    const cancelled = me({ addresses: [verified] }, { status: "canceled", quantity: 1 });
+    expect(viewFor({ ...base, readyToActivate: true, me: cancelled })).toBe("pay");
+    expect(["signin", "setup", "pay", "confirming", "dns", "done", "dashboard"].map((v) => stepOf(v as View))).toEqual([
+      1,
+      2,
+      3,
+      3,
+      4,
+      5,
+      null,
+    ]);
   });
 
   test("subscription and billing helpers classify statuses and domains accurately", () => {
@@ -67,6 +85,9 @@ describe("flow: sign in → addresses → activate → install", () => {
     expect(formatCents(0)).toBe("$0");
     expect(formatCents(500)).toBe("$5");
     expect(formatCents(550)).toBe("$5.50");
+    expect(formatDate(Date.UTC(2027, 0, 5, 12))).toBe("Jan 5, 2027");
+    expect(cardLabel({ brand: "visa", last4: "4242" })).toBe("Visa •••• 4242");
+    expect(cardLabel({ brand: "amex", last4: "0005" })).toBe("Amex •••• 0005");
   });
 });
 
@@ -106,5 +127,34 @@ describe("api client", () => {
     await api.signIn("id", "n");
     expect((calls.at(-1)!.init.headers as Record<string, string>).authorization).toBeUndefined();
     expect(recordValue({ type: "MX", value: "mx.example", priority: 10 })).toBe("10 mx.example");
+  });
+  test("buying and removing addresses on an active plan use the billing endpoints", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith("/address-preview"))
+        return Response.json({ ok: true, quantity: 3, monthlyCents: 3000, dueTodayCents: 450 });
+      if (url.endsWith("/v1/billing/address"))
+        return Response.json({
+          ok: true,
+          address: { email: "a@b.co", name: "", status: "pending" },
+          domain: null,
+          quantity: 3,
+        });
+      return Response.json({ ok: true });
+    }) as unknown as typeof fetch;
+    const api = createApi("https://relay.test", () => "tok", fetchFn);
+    expect(await api.previewAddress()).toMatchObject({ quantity: 3, dueTodayCents: 450 });
+    expect((await api.buyAddress("a@b.co", "A")).quantity).toBe(3);
+    expect(calls[1]!.init.body).toBe(JSON.stringify({ email: "a@b.co", name: "A" }));
+    await api.removeAddress("a@b.co");
+    expect(calls[2]!.url).toBe("https://relay.test/v1/addresses/a%40b.co");
+    expect(calls[2]!.init.method).toBe("DELETE");
+    await api.restoreAddress("a@b.co");
+    expect(calls[3]!.url).toBe("https://relay.test/v1/addresses/a%40b.co/restore");
+    expect(calls[3]!.init.method).toBe("POST");
+    await api.billingSummary();
+    expect(calls[4]!.url).toBe("https://relay.test/v1/billing/summary");
+    expect(calls[4]!.init.method).toBeUndefined();
   });
 });

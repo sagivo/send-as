@@ -102,7 +102,7 @@ async function render() {
               if (allowed !== null && settings.senders.length >= allowed) {
                 return void alert(
                   allowed === 0
-                    ? "Add a licence key first (Billing section above): each send-as address is $5 a month."
+                    ? "Add a licence key first (Billing section above): each send-as address is $10 a month."
                     : `Your licence covers ${allowed} address${allowed === 1 ? "" : "es"}. Increase the quantity in Manage billing, then paste the new licence key.`,
                 );
               }

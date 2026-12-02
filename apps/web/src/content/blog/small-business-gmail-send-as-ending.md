@@ -61,7 +61,7 @@ Their answers decide which option fits. Our guides for [cPanel](/help/cpanel), [
 | 2. Reply from your host's webmail or a mail app | You reply outside Gmail                        | Usually included with hosting              | You send little email                               |
 | 3. Keep Gmail and add a sending tool            | Gmail looks the same, with a From picker       | Depends on the tool and your provider      | You love Gmail and use a laptop                     |
 
-Option 3 includes [Send As](/install), an open-source browser extension. It works in desktop Chrome and Firefox only, so not in the Gmail mobile apps, and it is not yet in the browser stores (you install from GitHub). Planned pricing is $5 per send-as address per month, but billing is not live and nothing can be bought, so there is no charge during the beta. It is not affiliated with Google.
+Option 3 includes [Send As](/install), an open-source browser extension. It works in desktop Chrome and Firefox only, so not in the Gmail mobile apps, and it is not yet in the browser stores (you install from GitHub). Planned pricing is $10 per send-as address per month, but billing is not live and nothing can be bought, so there is no charge during the beta. It is not affiliated with Google.
 
 For the detailed comparison, see [Gmail send as alternatives](/blog/gmail-send-as-alternatives-2027), or [do you need Google Workspace](/blog/do-you-need-google-workspace-for-custom-domain-email).
 

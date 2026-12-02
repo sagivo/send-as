@@ -4,7 +4,7 @@ import type { TransportKind } from "./types";
 export const RELAY_DEPLOY_URL =
   "https://deploy.workers.cloudflare.com/?url=https://github.com/sagivo/send-as/tree/main/apps/relay";
 
-/** The Send As relay: the default, $5 per address per month. The only server we operate. */
+/** The Send As relay: the default, $10 per address per month. The only server we operate. */
 export const HOSTED_URL = "https://relay.getsendas.com";
 /** Google OAuth client ID (public by design) used only to prove which Google account is signing in. */
 export const GOOGLE_CLIENT_ID = "675791607391-irctok5ddti23g2g7dmcsgcailha25j6.apps.googleusercontent.com";
@@ -27,7 +27,7 @@ export interface TransportPreset {
 export const PRESETS: TransportPreset[] = [
   {
     kind: "hosted",
-    label: "Send As relay ($5 per address per month)",
+    label: "Send As relay ($10 per address per month)",
     hint: "The easy default: sign in with Google, add the DNS records for your domain, and we send for you. Your message passes through our relay, which stores no message content. Prefer to keep everything yours? Pick another option.",
     secretLabel: "",
   },

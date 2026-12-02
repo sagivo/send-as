@@ -31,8 +31,8 @@ const payload = (over: Partial<LicencePayload> = {}): LicencePayload => ({
 });
 
 describe("pricing", () => {
-  test("$5 per address per month, any quantity", () => {
-    expect([1, 3, 10, 40].map(monthlyCost)).toEqual([5, 15, 50, 200]);
+  test("$10 per address per month, any quantity", () => {
+    expect([1, 3, 10, 40].map(monthlyCost)).toEqual([10, 30, 100, 400]);
   });
 });
 

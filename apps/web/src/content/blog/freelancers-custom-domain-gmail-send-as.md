@@ -61,7 +61,7 @@ Google warns that tools replacing "Send as" often need credentials or OAuth toke
 - Not in the browser stores yet; you install from GitHub.
 - Not affiliated with Google.
 
-The optional hosted relay is a no-API-key route: sign in with Google and add DNS records. Planned price is $5 per send-as address per month, but billing is not live and nothing can be bought, so there is no charge during the beta. See [the hosted docs](/docs/hosted).
+The optional hosted relay is a no-API-key route: sign in with Google and add DNS records. Planned price is $10 per send-as address per month, but billing is not live and nothing can be bought, so there is no charge during the beta. See [the hosted docs](/docs/hosted).
 
 ## How many addresses will you send from?
 

@@ -1,5 +1,5 @@
 /**
- * What the pricing page shows: ONE price. $5 per send-as address per month, for
+ * What the pricing page shows: ONE price. $10 per send-as address per month, for
  * as many addresses as you need (Stripe: one recurring per-unit price, quantity
  * = number of addresses). No free tier, no team plan.
  *
@@ -11,11 +11,11 @@
 export const pricing = {
   currency: "USD",
   /** Whole USD per address per month. */
-  pricePerAddress: 5,
+  pricePerAddress: 10,
   live: false,
   note: "Billing isn't live yet. While Send As is in beta every feature works without a licence, and nothing on this page can be purchased.",
   features: [
-    "Unlimited addresses: you pay $5 for each one",
+    "Unlimited addresses: you pay $10 for each one",
     "Direct send through Resend, Postmark, SendGrid or Mailgun",
     "Your own relay for SMTP hosts (cPanel, GoDaddy…)",
     "SPF, DKIM and DMARC check, Gmail filter helper",

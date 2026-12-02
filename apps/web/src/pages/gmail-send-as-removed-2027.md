@@ -53,12 +53,12 @@ Google says the features keep working until January 2027, though from Q3 to Q4 2
 
 ## Your options
 
-| Option                            | Keeps Gmail's interface?         | Cost                                                                               | Trade-off                                                                                          |
-| --------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Google Workspace with your domain | Yes                              | Paid per user                                                                      | Moves your mailbox to Google. Google's own suggestion for businesses. Best if you want one vendor. |
-| Your provider's webmail or app    | No                               | Usually included                                                                   | Simple, but you read in Gmail and reply somewhere else. Easy to forget.                            |
-| Desktop mail client (IMAP/SMTP)   | No                               | Free                                                                               | Google lists this as an alternative. A second inbox to manage.                                     |
-| Forwarding plus **Send As**       | Yes (desktop Chrome and Firefox) | Open source; $5 per address a month once billing opens (no charge during the beta) | Browser extension; relies on Gmail's page, which can change; attachments aren't supported yet.     |
+| Option                            | Keeps Gmail's interface?         | Cost                                                                                | Trade-off                                                                                          |
+| --------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Google Workspace with your domain | Yes                              | Paid per user                                                                       | Moves your mailbox to Google. Google's own suggestion for businesses. Best if you want one vendor. |
+| Your provider's webmail or app    | No                               | Usually included                                                                    | Simple, but you read in Gmail and reply somewhere else. Easy to forget.                            |
+| Desktop mail client (IMAP/SMTP)   | No                               | Free                                                                                | Google lists this as an alternative. A second inbox to manage.                                     |
+| Forwarding plus **Send As**       | Yes (desktop Chrome and Firefox) | Open source; $10 per address a month once billing opens (no charge during the beta) | Browser extension; relies on Gmail's page, which can change; attachments aren't supported yet.     |
 
 None of these is right for everyone. If you are happy to move to Workspace, that is the most future-proof choice. If you want to keep a free Gmail and your current host, read on.
 

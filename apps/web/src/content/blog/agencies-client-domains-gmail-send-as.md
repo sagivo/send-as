@@ -7,7 +7,7 @@ faqs:
   - q: "Can an agency still send as a client's domain in Gmail after January 2027?"
     a: "Not through Gmail's Send mail as for non-Google addresses, which Google removes in January 2027. Agencies can use Workspace per client, the client's own webmail or app, or a tool that sends through the client's provider with proper domain verification."
   - q: "How is Send As priced for many client addresses?"
-    a: "The plan is $5 per send-as address per month with unlimited addresses. Billing is not live and nothing can be bought yet, so there is no charge during the beta. Each client address counts as one."
+    a: "The plan is $10 per send-as address per month with unlimited addresses. Billing is not live and nothing can be bought yet, so there is no charge during the beta. Each client address counts as one."
   - q: "Who should own the credentials for a client's sending domain?"
     a: "Ideally the client owns the domain and provider account, and gives the agency a scoped key or delegated access that can be revoked. Avoid sharing the client's main password, and keep credentials in a password manager or the tool's encrypted vault."
 related:
@@ -49,7 +49,7 @@ The agency then has no sending credentials to look after. Pricing is per user, s
 
 [Send As](/install) is an open-source (MIT) extension that adds a From picker to Gmail on desktop Chrome and Firefox. It sends through the client's own provider API (Resend, Postmark, SendGrid, Mailgun), through a relay Worker in a Cloudflare account, or through the optional hosted Send As relay. Credentials sit in a passphrase-encrypted vault in the browser; it uses no Gmail API and no Gmail scopes.
 
-The planned price is $5 per send-as address per month with unlimited addresses, so ten client addresses would be ten units. Billing is not live and nothing can be bought, so there is no charge during the beta. See [pricing](/pricing) and the [hosted docs](/docs/hosted). Compare [hosted relay vs manual setup](/blog/hosted-relay-vs-manual-setup).
+The planned price is $10 per send-as address per month with unlimited addresses, so ten client addresses would be ten units. Billing is not live and nothing can be bought, so there is no charge during the beta. See [pricing](/pricing) and the [hosted docs](/docs/hosted). Compare [hosted relay vs manual setup](/blog/hosted-relay-vs-manual-setup).
 
 Its limits: no mobile apps, roughly 14 MB attachments via its own Attach files button, not in the stores yet, and it is not affiliated with Google. Hosted sending is limited to verified domains owned by the signed-in user, so confirm each client domain is verified under the right account.
 

@@ -35,7 +35,7 @@ To the maximum extent permitted by law, the authors are not liable for indirect 
 
 ## Pricing
 
-The source code is open source under the MIT license. A paid licence is planned at **$5 per send-as address per month**, for as many addresses as you use, but billing is not live and nothing can be purchased today; until it opens, Send As is in beta and every feature works without a licence. Before anyone is charged we'll publish the licence terms, including how to cancel. The licence pays for the store-built extension, updates and support; the open-source code stays under its license.
+The source code is open source under the MIT license. A paid licence is planned at **$10 per send-as address per month**, for as many addresses as you use, but billing is not live and nothing can be purchased today; until it opens, Send As is in beta and every feature works without a licence. Before anyone is charged we'll publish the licence terms, including how to cancel. The licence pays for the store-built extension, updates and support; the open-source code stays under its license.
 
 ## Changes
 

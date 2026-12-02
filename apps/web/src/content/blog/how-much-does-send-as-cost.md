@@ -1,11 +1,11 @@
 ---
-title: "Send As Extension Pricing: $5 Per Address Per Month"
-description: "Send As extension pricing in full: $5 per send-as address per month, unlimited addresses, example costs for 1, 3 and 10 addresses. Billing is not live yet."
+title: "Send As Extension Pricing: $10 Per Address Per Month"
+description: "Send As extension pricing in full: $10 per send-as address per month, unlimited addresses, example costs for 1, 3 and 10 addresses. Billing is not live yet."
 pubDate: 2026-12-01
 tags: ["Product"]
 faqs:
   - q: "How much does Send As cost?"
-    a: "$5 per send-as address per month, for as many addresses as you need: three addresses are $15 a month and ten are $50. Billing isn't live yet, so nothing can be bought and there is no charge during the beta."
+    a: "$10 per send-as address per month, for as many addresses as you need: three addresses are $30 a month and ten are $100. Billing isn't live yet, so nothing can be bought and there is no charge during the beta."
   - q: "Is there a free tier or a team plan?"
     a: "No. There is one price, with no free tier and no flat team plan. The code is open source under the MIT licence, so you can read, build and run it yourself. The paid licence covers the store-built extension, updates and support."
   - q: "Does the Send As licence need an account or an internet check?"
@@ -20,13 +20,13 @@ related:
   ]
 ---
 
-Send As costs $5 per send-as address per month, with no limit on the number of addresses. Billing isn't live yet: nothing can be purchased today, and every feature works without a licence while Send As is in beta. This page explains what the price covers and how to work out your own total.
+Send As costs $10 per send-as address per month, with no limit on the number of addresses. Billing isn't live yet: nothing can be purchased today, and every feature works without a licence while Send As is in beta. This page explains what the price covers and how to work out your own total.
 
 The question comes up because Google is [removing "Send as"](https://support.google.com/mail/answer/17101213?hl=en) for non-Google addresses in January 2027, and people are weighing replacements. Our [pricing page](/pricing) shows the same numbers.
 
 ## What exactly is the price?
 
-One price: **$5 per send-as address per month**. Under the hood it is a single recurring price multiplied by the number of addresses you send as. There is no free tier, no team plan and no cap on addresses. `you@yourbiz.com` and `sales@yourbiz.com` count as two.
+One price: **$10 per send-as address per month**. Under the hood it is a single recurring price multiplied by the number of addresses you send as. There is no free tier, no team plan and no cap on addresses. `you@yourbiz.com` and `sales@yourbiz.com` count as two.
 
 ## What does it cost for 1, 3 or 10 addresses?
 
@@ -34,9 +34,9 @@ Simple multiplication:
 
 | Send-as addresses | Per month | Per year (12 months) |
 | ----------------- | --------- | -------------------- |
-| 1                 | $5        | $60                  |
-| 3                 | $15       | $180                 |
-| 10                | $50       | $600                 |
+| 1                 | $10       | $120                 |
+| 3                 | $30       | $360                 |
+| 10                | $100      | $1,200               |
 
 Annual figures are just twelve times the monthly price, shown for budgeting. We haven't announced any annual plan or discount.
 
@@ -59,7 +59,7 @@ Some details aren't built yet, such as how keys are delivered and renewed each m
 
 ## Where does the hosted relay fit in?
 
-The [hosted Send As relay](/docs/hosted) is the route where we send for you, with Google sign-in and DNS records instead of a provider key. It uses the same $5 per address per month. Hosted addresses never use up a local licence. The privacy trade-off and the manual alternatives are compared in [hosted vs manual setup](/blog/hosted-relay-vs-manual-setup).
+The [hosted Send As relay](/docs/hosted) is the route where we send for you, with Google sign-in and DNS records instead of a provider key. It uses the same $10 per address per month. Hosted addresses never use up a local licence. The privacy trade-off and the manual alternatives are compared in [hosted vs manual setup](/blog/hosted-relay-vs-manual-setup).
 
 ## What stays free, and what doesn't?
 
@@ -76,12 +76,12 @@ We haven't announced a free route that skips the licence once billing is live, s
 
 Don't compare two headline numbers. The units differ, so compare totals for your case:
 
-| Question                                      | Send As                                                                 | Google Workspace        |
-| --------------------------------------------- | ----------------------------------------------------------------------- | ----------------------- |
-| What is the unit?                             | A send-as address                                                       | A user (mailbox)        |
-| What do you pay for?                          | The licence ($5 per address per month), plus any provider or host costs | Google's per-user price |
-| Who hosts your mailbox?                       | You keep your current host                                              | Google                  |
-| Includes mobile, scheduled send, admin tools? | No ([limits](/docs/limits))                                             | Yes                     |
+| Question                                      | Send As                                                                  | Google Workspace        |
+| --------------------------------------------- | ------------------------------------------------------------------------ | ----------------------- |
+| What is the unit?                             | A send-as address                                                        | A user (mailbox)        |
+| What do you pay for?                          | The licence ($10 per address per month), plus any provider or host costs | Google's per-user price |
+| Who hosts your mailbox?                       | You keep your current host                                               | Google                  |
+| Includes mobile, scheduled send, admin tools? | No ([limits](/docs/limits))                                              | Yes                     |
 
 To compare: count how many addresses you send as and how many people need a mailbox, then price each side from the vendors' current pages. We aren't quoting Google's prices here; our [Workspace comparison](/guides/google-workspace-vs-sendas) gives a dated figure with its source. The broader question is in [do you need Google Workspace for custom-domain email](/blog/do-you-need-google-workspace-for-custom-domain-email).
 
@@ -91,7 +91,7 @@ Possibly, if you send as a few addresses from a desktop browser and want to keep
 
 ## How do I budget if I add addresses later?
 
-Each added address adds $5 a month, and removing one lowers the total. Stripe's customer portal is how you change the quantity, as the licence docs describe. Think of it per address, not per person: one person who sends as three aliases is three addresses.
+Each added address adds $10 a month, and removing one lowers the total. Stripe's customer portal is how you change the quantity, as the licence docs describe. Think of it per address, not per person: one person who sends as three aliases is three addresses.
 
 ## Why per address and not per user?
 

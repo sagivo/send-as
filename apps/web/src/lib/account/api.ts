@@ -7,12 +7,15 @@ export interface Address {
   email: string;
   name: string;
   status: "verified" | "pending";
+  /** Removed on a paid plan: keeps working until this time (ms, the next renewal), then it's gone. */
+  removeAt?: number | null;
 }
 
 export interface BillingState {
   enforced: boolean;
   status: string;
   quantity: number;
+  /** Addresses the plan pays for (not counting ones leaving at the next renewal). */
   addresses: number;
   pricePerAddressCents?: number;
   creditCents?: number;
@@ -25,6 +28,16 @@ export interface Me {
   domains: { domain: string; status: string }[];
   addresses: Address[];
   billing: BillingState;
+}
+
+/** Live from Stripe for the dashboard; null fields when Stripe couldn't say. Times are ms. */
+export interface BillingSummary {
+  status: string;
+  quantity: number;
+  monthlyCents: number;
+  renewsAt: number | null;
+  cancelAt: number | null;
+  card: { brand: string; last4: string } | null;
 }
 
 export interface DnsRecord {
@@ -100,10 +113,29 @@ export function createApi(base: string, token: () => string | null, fetchFn: typ
     signIn: (idToken: string, nonce: string) =>
       call<{ token: string; email: string }>("/auth/google", post({ idToken, nonce }), false),
     me: () => call<Me>("/v1/me"),
+    /** Saves an address. `domain` is null before payment: domains are only registered once the plan is active. */
     addAddress: (email: string, name: string) =>
-      call<{ address: Address; domain: DomainState }>("/v1/addresses", post({ email, name })),
+      call<{ address: Address; domain: DomainState | null }>("/v1/addresses", post({ email, name })),
+    /** Subscribed accounts with a full plan: what one more address costs right now (null if Stripe can't say) and per month. */
+    previewAddress: () =>
+      call<{ quantity: number; monthlyCents: number; dueTodayCents: number | null }>(
+        "/v1/billing/address-preview",
+        post(),
+      ),
+    /** Buys one more address on the active plan: charges the prorated amount, saves the address, registers its domain. */
+    buyAddress: (email: string, name: string) =>
+      call<{ address: Address; domain: DomainState | null; quantity: number }>(
+        "/v1/billing/address",
+        post({ email, name }),
+      ),
+    /** On a paid plan the address stays until the next renewal (`removeAt`); otherwise it's removed now (null). */
     removeAddress: (email: string) =>
-      call<{ ok: true }>(`/v1/addresses/${encodeURIComponent(email)}`, { method: "DELETE" }),
+      call<{ ok: true; removeAt: number | null }>(`/v1/addresses/${encodeURIComponent(email)}`, { method: "DELETE" }),
+    /** Keeps an address that was going to leave at the next renewal. */
+    restoreAddress: (email: string) => call<{ ok: true }>(`/v1/addresses/${encodeURIComponent(email)}/restore`, post()),
+    billingSummary: () => call<BillingSummary>("/v1/billing/summary"),
+    /** Registers the domain for DNS setup (after payment); idempotent, returns its state and records. */
+    setupDomain: (domain: string) => call<DomainState>("/v1/domains", post({ domain })),
     checkDomain: (domain: string) => call<DomainState>(`/v1/domains/${encodeURIComponent(domain)}`),
     checkout: () => call<{ url: string; creditCents?: number; dueTodayCents?: number }>("/v1/billing/checkout", post()),
     confirmCheckout: (sessionId: string) =>
@@ -122,6 +154,13 @@ export const recordName = (r: DnsRecord) => (r.name && r.name.trim() ? r.name.tr
 export const recordValue = (r: DnsRecord) => `${r.priority ? `${r.priority} ` : ""}${r.value ?? ""}`;
 export const gmailFilterLink = (email: string) =>
   `https://mail.google.com/mail/u/0/#create-filter/from=${encodeURIComponent(email)}`;
+
+export const formatDate = (ms: number) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(ms);
+
+/** "Visa •••• 4242" */
+export const cardLabel = (card: { brand: string; last4: string }) =>
+  `${card.brand === "amex" ? "Amex" : card.brand.charAt(0).toUpperCase() + card.brand.slice(1)} •••• ${card.last4}`;
 
 export function formatCents(cents: number): string {
   const dollars = cents / 100;

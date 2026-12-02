@@ -9,7 +9,7 @@ faqs:
   - q: "What does the hosted Send As relay store?"
     a: "Your Google account email and ID, the domains you verified, the addresses you sent as, and your subscription state. It does not store message content, recipients or subject lines, and it keeps no logs of them."
   - q: "Does the hosted relay cost money?"
-    a: "It will cost $5 per send-as address per month once billing is live. Billing isn't live yet, so nothing can be bought and there is no charge during the beta. Manual setups need no account with us."
+    a: "It will cost $10 per send-as address per month once billing is live. Billing isn't live yet, so nothing can be bought and there is no charge during the beta. Manual setups need no account with us."
   - q: "Can I switch from the hosted relay to a manual setup later?"
     a: "Yes. Choose Set it up manually in the extension and follow the manual guide with your own provider key or relay. The two routes are independent, and the manual ones make no request to Send As."
 related: ["how-much-does-send-as-cost", "how-send-as-works-no-servers", "self-host-smtp-relay-on-cloudflare-workers"]
@@ -27,7 +27,7 @@ Background: Google is [ending "Send as"](https://support.google.com/mail/answer/
 | Accounts needed              | Google sign-in                                                  | An account at Resend, Postmark, SendGrid or Mailgun | Cloudflare and GitHub accounts, plus your SMTP mailbox |
 | Request to Send As servers   | Yes                                                             | No                                                  | No                                                     |
 | If your mailbox is SMTP-only | Works: it sends from your verified domain, no SMTP login needed | Not applicable                                      | Yes, this is what it is for                            |
-| Cost                         | $5 per address per month once billing is live                   | Provider's own pricing                              | Cloudflare's and your host's own pricing               |
+| Cost                         | $10 per address per month once billing is live                  | Provider's own pricing                              | Cloudflare's and your host's own pricing               |
 
 The manual routes need no account with us and make no request to us.
 
@@ -35,8 +35,8 @@ The manual routes need no account with us and make no request to us.
 
 1. In the extension choose **Log in with Google**. Google tells us which account you are; we don't get access to your Gmail.
 2. Choose a passphrase. It encrypts your sign-in in this browser, and we can't reset it.
-3. Choose how many addresses you want. Each is $5 a month once billing is live.
-4. For each address, enter it and a display name. For a new domain, Send As shows the DNS records to add at your domain host and checks them until they pass.
+3. Choose your addresses: enter each one and a display name. Each is $10 a month once billing is live.
+4. After you pay, Send As shows the DNS records to add at your domain host for each new domain, and checks them until they pass.
 5. Send yourself a test, then pick the address in the From bar.
 
 The relay sends only from a domain you have verified, using our upstream email provider. Details are in the [hosted docs](/docs/hosted). Limits: up to 50 recipients and 500 messages per day per account.
@@ -70,7 +70,7 @@ The [manual guide](/docs/manual) walks through both. Both need SPF and DKIM to b
 
 ## What does it cost?
 
-Billing isn't live. Nothing can be purchased today and there is no charge during the beta. When it opens, the hosted relay is $5 per send-as address per month. The manual routes carry only whatever your provider or Cloudflare charges. More on [pricing](/pricing) and in [what Send As costs](/blog/how-much-does-send-as-cost).
+Billing isn't live. Nothing can be purchased today and there is no charge during the beta. When it opens, the hosted relay is $10 per send-as address per month. The manual routes carry only whatever your provider or Cloudflare charges. More on [pricing](/pricing) and in [what Send As costs](/blog/how-much-does-send-as-cost).
 
 ## What do all routes share?
 

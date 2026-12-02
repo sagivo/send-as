@@ -25,11 +25,13 @@ The relay is open-source software that you deploy to your own Cloudflare account
 
 This website is static. We don't operate accounts or databases for it. If a PostHog key is configured, we collect anonymous page-view analytics about visits to the website only (pages viewed, referrer, basic device data), through a first-party proxy. It respects your browser's Do Not Track setting. We use no cookies beyond what analytics storage needs, and you can block it in your browser. Nothing from the extension is linked to website analytics.
 
+On your account page, to point you to the right DNS settings, your browser looks up your domain's nameservers over DNS over HTTPS (Cloudflare's public resolver). That query contains only your domain name and doesn't go to us.
+
 If you email us, we receive your email address and message and use them only to reply.
 
 ## Billing (when it opens)
 
-Billing isn't live. When it opens, a licence costs $5 per send-as address per month, paid through Stripe. Stripe collects your payment details and email address under its own policy; we receive your email address and the number of addresses so we can issue a licence key. The key is a signed token checked inside the extension: it contains no email address and no mail data, and checking it makes no network request. Billing never touches your messages or your credentials.
+Billing isn't live. When it opens, a licence costs $10 per send-as address per month, paid through Stripe. Stripe collects your payment details and email address under its own policy; we receive your email address and the number of addresses so we can issue a licence key. The key is a signed token checked inside the extension: it contains no email address and no mail data, and checking it makes no network request. Billing never touches your messages or your credentials.
 
 ## Service providers
 

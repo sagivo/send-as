@@ -1,5 +1,5 @@
 /**
- * Send As hosted relay: the optional default, $5 per send-as address per month.
+ * Send As hosted relay: the optional default, $10 per send-as address per month.
  *
  * Sign in with Google (identity only), verify your domain, send through our upstream
  * provider. Stores accounts, domains and subscription state; never message content
@@ -17,11 +17,11 @@ export interface Env {
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
   STRIPE_PRICE_ID: string;
-  /** Stripe Customer Portal configuration (bpc_…) for Send As. Needed when the Stripe account hosts other products. */
+  /** Stripe Customer Portal configuration (bpc_…) for the Send As relay: invoices, card, cancel, no quantity changes (scripts/stripe-setup.ts creates it). */
   STRIPE_PORTAL_CONFIG_ID?: string;
-  /** Optional pre-created Stripe coupon ID for the welcome credit; if unset, a single-use coupon is created per user. */
+  /** Optional pre-created Stripe coupon ID for the welcome credit (only used when WELCOME_CREDIT_CENTS enables one); if unset, a single-use coupon is created per user. */
   STRIPE_CREDIT_COUPON_ID?: string;
-  /** Welcome credit policy: "first_month" (default, $0 first checkout), an integer in cents (e.g. "500"), or "0" to disable. */
+  /** Welcome credit policy: unset or "0" (default: no credit), "first_month" ($0 first checkout), or an integer in cents (e.g. "500"). */
   WELCOME_CREDIT_CENTS?: string;
   GOOGLE_CLIENT_ID: string;
   BILLING_ENFORCED: string;
@@ -41,7 +41,7 @@ export interface Deps {
 const VERSION = "0.2.0";
 const MAX_RECIPIENTS = 50;
 export const DAILY_SEND_LIMIT = 500;
-export const PRICE_PER_ADDRESS_CENTS = 500;
+export const PRICE_PER_ADDRESS_CENTS = 1000;
 const EMAIL_RE = /^[\x21-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const CHECKOUT_SESSION_RE = /^cs_[a-zA-Z0-9_]+$/;
@@ -155,12 +155,50 @@ const activeSubscription = async (deps: Deps, userId: string) => {
 };
 
 /**
- * Website flow: sign in → choose how many → set them up → pay → install the extension. So addresses are set up
- * before paying (up to MAX_UNPAID_ADDRESSES); once subscribed, the plan's quantity is the limit.
+ * The account's addresses. An address removed on a paid plan keeps working until the end of the period already paid
+ * for (`removeAt`); once that has passed it is deleted here, so every read sees the same list.
+ */
+async function liveAddresses(env: Env, deps: Deps, userId: string) {
+  const all = await deps.store.listAddresses(userId);
+  const expired = all.filter((a) => a.removeAt != null && a.removeAt <= deps.now);
+  for (const a of expired) await dropAddress(env, deps, userId, a.email);
+  return expired.length ? all.filter((a) => !expired.includes(a)) : all;
+}
+
+/** The addresses the plan pays for: not the ones leaving at the next renewal. */
+const billable = <T extends { removeAt?: number | null }>(list: T[]) => list.filter((a) => a.removeAt == null);
+
+/** Deletes an address now, and its domain if nothing else uses it and it never verified (so a typo doesn't block another account). */
+async function dropAddress(env: Env, deps: Deps, userId: string, email: string) {
+  await deps.store.deleteAddress(userId, email);
+  const domainName = email.slice(email.lastIndexOf("@") + 1);
+  if (!domainName) return;
+  const remaining = await deps.store.listAddresses(userId);
+  if (remaining.some((a) => a.email.slice(a.email.lastIndexOf("@") + 1) === domainName)) return;
+  const row = await deps.store.getDomain(domainName);
+  if (row && row.userId === userId && row.status !== "verified") {
+    await deps.store.deleteDomain(domainName);
+    await resend(env, deps, `/domains/${row.resendId}`, { method: "DELETE" }).catch(() => undefined);
+  }
+}
+
+/**
+ * Website flow: sign in → choose addresses → pay → set up DNS → install the extension. Addresses are chosen before
+ * paying (up to MAX_UNPAID_ADDRESSES); once subscribed, the plan's quantity is the limit.
  */
 async function allowance(deps: Deps, userId: string): Promise<number> {
   return (await activeSubscription(deps, userId))?.quantity ?? MAX_UNPAID_ADDRESSES;
 }
+
+/**
+ * Domains are registered with the provider only once the account's payment has cleared (when billing is enforced),
+ * so unpaid sign-ups never create provider domains.
+ */
+async function mayRegisterDomains(env: Env, deps: Deps, userId: string): Promise<boolean> {
+  return !billingEnforced(env) || !!(await activeSubscription(deps, userId));
+}
+
+const ACTIVATE_FIRST = "Activate your plan first. DNS setup starts once your payment has gone through.";
 
 async function entitlement(
   env: Env,
@@ -173,9 +211,9 @@ async function entitlement(
   if (!sub)
     return {
       ok: false,
-      message: "The Send As relay needs a subscription ($5 per address per month). Subscribe at getsendas.com/app.",
+      message: "The Send As relay needs a subscription ($10 per address per month). Subscribe at getsendas.com/app.",
     };
-  const used = (await deps.store.listAddresses(userId)).length;
+  const used = billable(await liveAddresses(env, deps, userId)).length;
   if (used > allowed)
     return {
       ok: false,
@@ -197,7 +235,7 @@ async function send(env: Env, deps: Deps, userId: string, body: Json, origin: st
       403,
       origin,
     );
-  if (!(await deps.store.listAddresses(userId)).some((a) => a.email === email))
+  if (!(await liveAddresses(env, deps, userId)).some((a) => a.email === email))
     return reply(
       { ok: false, message: `${email} isn't set up on your account. Add it at getsendas.com/app.` },
       403,
@@ -280,8 +318,8 @@ interface DomainState {
 const answer = <T extends object>(o: Outcome<T>, origin: string | null) =>
   o.ok ? reply({ ok: true, ...o.data }, 200, origin) : reply({ ok: false, message: o.message }, o.status, origin);
 
-/** Registers the domain with the provider on first use; afterwards reports its state. */
-async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string): Promise<Outcome<DomainState>> {
+/** Checks a domain can be used by this account, without registering anything with the provider. */
+async function usableDomain(deps: Deps, userId: string, domain: string): Promise<Outcome<{ registered: boolean }>> {
   if (!DOMAIN_RE.test(domain)) return { ok: false, status: 400, message: "Enter a domain like yourbiz.com." };
   if (FREE_WEBMAIL_DOMAINS.has(domain))
     return {
@@ -292,7 +330,14 @@ async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string
   const existing = await deps.store.getDomain(domain);
   if (existing && existing.userId !== userId)
     return { ok: false, status: 409, message: "That domain is already registered to another account." };
-  if (existing) return domainStatus(env, deps, domain, userId);
+  return { ok: true, data: { registered: !!existing } };
+}
+
+/** Registers the domain with the provider on first use; afterwards reports its state. Callers check payment first. */
+async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string): Promise<Outcome<DomainState>> {
+  const usable = await usableDomain(deps, userId, domain);
+  if (!usable.ok) return usable;
+  if (usable.data.registered) return domainStatus(env, deps, domain, userId);
   let created: Response;
   try {
     created = await resend(env, deps, "/domains", { method: "POST", body: JSON.stringify({ name: domain }) });
@@ -342,12 +387,85 @@ async function domains(
   if (request.method === "POST" && path === "/v1/domains") {
     const body = await readJson(request);
     const domain = (typeof body?.domain === "string" ? body.domain : "").trim().toLowerCase();
+    if (!(await mayRegisterDomains(env, deps, userId)))
+      return reply({ ok: false, message: ACTIVATE_FIRST, stage: "billing" }, 402, origin);
     return answer(await ensureDomain(env, deps, userId, domain), origin);
   }
   const match = /^\/v1\/domains\/([^/]+)$/.exec(path);
   if (request.method === "GET" && match)
     return answer(await domainStatus(env, deps, decodeURIComponent(match[1]!).toLowerCase(), userId), origin);
   return reply({ ok: false, message: "Not found" }, 404, origin);
+}
+
+/** Validates an address and display name from a request body. */
+function parseAddress(body: Json | null): { email: string; name: string } | null {
+  const email = (typeof body?.email === "string" ? body.email : "").trim().toLowerCase();
+  const name = (typeof body?.name === "string" ? body.name : "")
+    .replace(/[\r\n<>"]/g, " ")
+    .trim()
+    .slice(0, 100);
+  return EMAIL_RE.test(email) && email.length <= 254 ? { email, name } : null;
+}
+
+const BAD_ADDRESS = "Enter an address like you@yourbiz.com.";
+
+interface StripePaymentMethod {
+  card?: { brand?: string; last4?: string };
+}
+
+interface StripeSubscriptionDetail {
+  status?: string;
+  /** Before Stripe API 2025-03-31 the period is on the subscription; since then it's on each item. */
+  current_period_end?: number;
+  cancel_at_period_end?: boolean;
+  cancel_at?: number | null;
+  items?: { data?: { id?: string; quantity?: number; current_period_end?: number }[] };
+  default_payment_method?: StripePaymentMethod | string | null;
+  customer?: { invoice_settings?: { default_payment_method?: StripePaymentMethod | string | null } } | string | null;
+}
+
+/** The account's subscription as Stripe has it now; `withCard` also expands the payment method. Null if Stripe can't say. */
+const subscriptionDetail = (env: Env, deps: Deps, subscription: string | null, withCard = false) =>
+  subscription
+    ? stripeGet<StripeSubscriptionDetail>(
+        env,
+        deps,
+        `/v1/subscriptions/${encodeURIComponent(subscription)}${
+          withCard ? "?expand[]=default_payment_method&expand[]=customer.invoice_settings.default_payment_method" : ""
+        }`,
+      )
+    : Promise.resolve(null);
+
+/** When the current billing period ends (and the next invoice is made), in ms. */
+const periodEnd = (detail: StripeSubscriptionDetail | null): number | null => {
+  const seconds = detail?.items?.data?.[0]?.current_period_end ?? detail?.current_period_end;
+  return typeof seconds === "number" && seconds > 0 ? seconds * 1000 : null;
+};
+
+/** Sets the quantity on the account's (single-item) subscription. `proration` decides whether the change is charged now or just lowers future invoices. */
+async function setQuantity(
+  env: Env,
+  deps: Deps,
+  sub: { subscription: string | null },
+  quantity: number,
+  proration: "none" | "always_invoice",
+  itemId?: string,
+): Promise<boolean> {
+  const item = itemId ?? (await subscriptionDetail(env, deps, sub.subscription))?.items?.data?.[0]?.id;
+  if (!item || !sub.subscription) return false;
+  const updated = await stripePost<{ id?: string }>(
+    env,
+    deps,
+    `/v1/subscriptions/${encodeURIComponent(sub.subscription)}`,
+    new URLSearchParams({
+      "items[0][id]": item,
+      "items[0][quantity]": String(quantity),
+      proration_behavior: proration,
+      // A card that can't be charged fails the change instead of leaving an unpaid invoice behind.
+      ...(proration === "always_invoice" ? { payment_behavior: "error_if_incomplete" } : {}),
+    }),
+  );
+  return !!updated?.id;
 }
 
 /** The send-as addresses on an account: added and removed on the website, read by the extension. */
@@ -360,61 +478,117 @@ async function addresses(
   origin: string | null,
 ): Promise<Response> {
   if (request.method === "POST" && path === "/v1/addresses") {
-    const body = await readJson(request);
-    const email = (typeof body?.email === "string" ? body.email : "").trim().toLowerCase();
-    const name = (typeof body?.name === "string" ? body.name : "")
-      .replace(/[\r\n<>"]/g, " ")
-      .trim()
-      .slice(0, 100);
-    if (!EMAIL_RE.test(email) || email.length > 254)
-      return reply({ ok: false, message: "Enter an address like you@yourbiz.com." }, 400, origin);
-    const current = await deps.store.listAddresses(userId);
+    const parsed = parseAddress(await readJson(request));
+    if (!parsed) return reply({ ok: false, message: BAD_ADDRESS }, 400, origin);
+    const { email, name } = parsed;
+    const current = await liveAddresses(env, deps, userId);
     const isNew = !current.some((a) => a.email === email);
     const allowed = await allowance(deps, userId);
-    if (isNew && current.length >= allowed)
+    if (isNew && billable(current).length >= allowed)
       return reply(
         {
           ok: false,
           message:
             allowed === MAX_UNPAID_ADDRESSES
               ? `You can set up ${MAX_UNPAID_ADDRESSES} addresses before activating. Activate these first, then add more.`
-              : `Your plan covers ${plural(allowed)}. Change your plan to add another.`,
+              : `Your plan covers ${plural(allowed)}. Buy another address at getsendas.com/app.`,
           stage: "billing",
         },
         402,
         origin,
       );
-    const domain = await ensureDomain(env, deps, userId, email.slice(email.lastIndexOf("@") + 1));
+    const domainName = email.slice(email.lastIndexOf("@") + 1);
+    // Before payment the address is only saved (the domain is checked, not registered); DNS setup comes after paying.
+    if (!(await mayRegisterDomains(env, deps, userId))) {
+      const usable = await usableDomain(deps, userId, domainName);
+      if (!usable.ok) return answer(usable, origin);
+      await deps.store.putAddress({ userId, email, name, createdAt: deps.now });
+      const row = usable.data.registered ? await deps.store.getDomain(domainName) : null;
+      const status = row?.status === "verified" ? "verified" : "pending";
+      return reply({ ok: true, address: { email, name, status }, domain: null }, 200, origin);
+    }
+    const domain = await ensureDomain(env, deps, userId, domainName);
     if (!domain.ok) return answer(domain, origin);
     await deps.store.putAddress({ userId, email, name, createdAt: deps.now });
     return reply({ ok: true, address: { email, name, status: domain.data.status }, domain: domain.data }, 200, origin);
   }
+  const restore = /^\/v1\/addresses\/([^/]+)\/restore$/.exec(path);
+  if (request.method === "POST" && restore) {
+    const email = decodeURIComponent(restore[1]!).toLowerCase();
+    const current = await liveAddresses(env, deps, userId);
+    const target = current.find((a) => a.email === email);
+    if (!target)
+      return reply({ ok: false, message: "That address has already been removed. Add it again." }, 404, origin);
+    if (target.removeAt == null) return reply({ ok: true }, 200, origin);
+    const stored = await deps.store.getSubscription(userId);
+    if (stored && (stored.status === "past_due" || stored.status === "unpaid"))
+      return reply(
+        {
+          ok: false,
+          message: "Your subscription has an unpaid invoice. Update your payment method first.",
+          stage: "portal",
+        },
+        409,
+        origin,
+      );
+    const sub = await activeSubscription(deps, userId);
+    const quantity = billable(current).length + 1;
+    if (sub && sub.quantity < quantity) {
+      // This period is already paid for, so keeping it charges nothing now; the next invoice includes it again.
+      if (!(await setQuantity(env, deps, sub, quantity, "none")))
+        return reply({ ok: false, message: "Couldn't update your plan. Try again." }, 502, origin);
+      await deps.store.putSubscription({ ...sub, quantity });
+    }
+    await deps.store.setAddressRemoval(userId, email, null);
+    return reply({ ok: true }, 200, origin);
+  }
   const match = /^\/v1\/addresses\/([^/]+)$/.exec(path);
   if (request.method === "DELETE" && match) {
     const email = decodeURIComponent(match[1]!).toLowerCase();
-    await deps.store.deleteAddress(userId, email);
-    // Clean up an orphaned unverified domain so a typo doesn't permanently block another user.
-    const domainName = email.slice(email.lastIndexOf("@") + 1);
-    if (domainName) {
-      const remaining = await deps.store.listAddresses(userId);
-      const stillUsed = remaining.some((a) => a.email.slice(a.email.lastIndexOf("@") + 1) === domainName);
-      if (!stillUsed) {
-        const row = await deps.store.getDomain(domainName);
-        if (row && row.userId === userId && row.status !== "verified") {
-          await deps.store.deleteDomain(domainName);
-          await resend(env, deps, `/domains/${row.resendId}`, { method: "DELETE" }).catch(() => undefined);
-        }
+    const current = await liveAddresses(env, deps, userId);
+    const target = current.find((a) => a.email === email);
+    const sub = await activeSubscription(deps, userId);
+    if (sub && target) {
+      if (target.removeAt != null) return reply({ ok: true, removeAt: target.removeAt }, 200, origin);
+      const staying = billable(current);
+      if (staying.length <= 1)
+        return reply(
+          {
+            ok: false,
+            message: "This is your last address. To stop paying, cancel your plan with Manage billing instead.",
+            stage: "billing",
+          },
+          409,
+          origin,
+        );
+      // Removing never refunds or credits: the address keeps working until the end of the period already paid for,
+      // and the next invoice covers one address fewer.
+      const detail = await subscriptionDetail(env, deps, sub.subscription);
+      const removeAt = periodEnd(detail);
+      const item = detail?.items?.data?.[0]?.id;
+      if (!removeAt || !item)
+        return reply({ ok: false, message: "Couldn't update your plan. Try again." }, 502, origin);
+      const remaining = staying.length - 1;
+      if (sub.quantity > remaining) {
+        if (!(await setQuantity(env, deps, sub, remaining, "none", item)))
+          return reply({ ok: false, message: "Couldn't update your plan. Try again." }, 502, origin);
+        await deps.store.putSubscription({ ...sub, quantity: remaining });
       }
+      await deps.store.setAddressRemoval(userId, email, removeAt);
+      return reply({ ok: true, removeAt }, 200, origin);
     }
-    return reply({ ok: true }, 200, origin);
+    // Not on a paid plan: nothing was paid for it, so it goes now.
+    await dropAddress(env, deps, userId, email);
+    return reply({ ok: true, removeAt: null }, 200, origin);
   }
   return reply({ ok: false, message: "Not found" }, 404, origin);
 }
 
 /**
  * Computes the one-time welcome credit (in cents) for a user's initial checkout.
- * Default ("first_month" or unset) covers the full first month so initial checkout is a $0 charge.
- * Can also be set to a fixed integer in cents (e.g. "500") or "0" to disable.
+ * Off by default (unset, "", "0"): there is no free plan or credit unless an admin opts in.
+ * "first_month" covers the full first month ($0 first checkout); an integer is a fixed credit in cents.
+ * One-off credits for individual customers are given in the Stripe dashboard (promotion codes or customer balance).
  */
 export function availableCreditCents(
   env: Env,
@@ -423,25 +597,23 @@ export function availableCreditCents(
   credit: { appliedAt: number | null } | null,
 ): number {
   if (sub || credit?.appliedAt) return 0;
-  const raw = (env.WELCOME_CREDIT_CENTS ?? "first_month").trim().toLowerCase();
-  if (raw === "0" || raw === "false" || raw === "none") return 0;
+  const raw = (env.WELCOME_CREDIT_CENTS ?? "").trim().toLowerCase();
+  if (raw === "" || raw === "0" || raw === "false" || raw === "none") return 0;
   const monthly = Math.max(1, quantity) * PRICE_PER_ADDRESS_CENTS;
-  if (raw === "" || raw === "first_month") return monthly;
+  if (raw === "first_month") return monthly;
   const fixed = Number.parseInt(raw, 10);
   if (!Number.isFinite(fixed) || fixed <= 0) return 0;
   return quantity > 0 ? Math.min(fixed, monthly) : fixed;
 }
 
-async function markCreditApplied(deps: Deps, userId: string, customer: string | null, fallbackCents = 0) {
+/** Marks a pending welcome credit as used. Accounts that were never offered a credit have no row and stay that way. */
+async function markCreditApplied(deps: Deps, userId: string, customer: string | null) {
   const existing = await deps.store.getCredit(userId);
-  if (existing?.appliedAt) return;
+  if (!existing || existing.appliedAt) return;
   await deps.store.putCredit({
-    userId,
-    amountCents: existing?.amountCents || fallbackCents,
-    stripeCustomer: customer ?? existing?.stripeCustomer ?? null,
-    stripeCoupon: existing?.stripeCoupon ?? null,
+    ...existing,
+    stripeCustomer: customer ?? existing.stripeCustomer,
     appliedAt: deps.now,
-    createdAt: existing?.createdAt ?? deps.now,
   });
 }
 
@@ -481,7 +653,7 @@ async function billing(
   origin: string | null,
 ): Promise<Response> {
   // You pay for the addresses you set up: the quantity is the number on the account, not a number the page sends.
-  const quantity = (await deps.store.listAddresses(session.sub)).length;
+  const quantity = billable(await liveAddresses(env, deps, session.sub)).length;
   if (quantity < 1) return reply({ ok: false, message: "Set up at least one address first." }, 400, origin);
   const existing = await deps.store.getSubscription(session.sub);
   if (existing && activeStatus(existing.status))
@@ -528,15 +700,16 @@ async function billing(
       if (!coupon?.id)
         return reply({ ok: false, message: "Couldn't apply your welcome credit. Try again." }, 502, origin);
       couponId = coupon.id;
-      await deps.store.putCredit({
-        userId: session.sub,
-        amountCents: creditCents,
-        stripeCustomer: credit?.stripeCustomer ?? existing?.customer ?? null,
-        stripeCoupon: couponId,
-        appliedAt: null,
-        createdAt: credit?.createdAt ?? deps.now,
-      });
     }
+    // The pending row is what marks the credit as used once the subscription is active.
+    await deps.store.putCredit({
+      userId: session.sub,
+      amountCents: creditCents,
+      stripeCustomer: credit?.stripeCustomer ?? existing?.customer ?? null,
+      stripeCoupon: couponId,
+      appliedAt: null,
+      createdAt: credit?.createdAt ?? deps.now,
+    });
   }
 
   const customerId = existing?.customer ?? credit?.stripeCustomer ?? null;
@@ -547,7 +720,7 @@ async function billing(
     ...(customerId ? { customer: customerId } : { customer_email: session.email }),
     client_reference_id: session.sub,
     "subscription_data[metadata][user_id]": session.sub,
-    // A $0 initial invoice (covered by welcome credit) activates immediately without charging a card today.
+    // A $0 initial invoice (e.g. covered by a credit or promotion code) activates without asking for a card.
     payment_method_collection: "if_required",
     ...(couponId ? { "discounts[0][coupon]": couponId } : { allow_promotion_codes: "true" }),
     success_url: `${env.APP_URL}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
@@ -596,12 +769,128 @@ async function confirmCheckout(
     quantity,
     status: sub.status,
   });
-  if (activeStatus(sub.status))
-    await markCreditApplied(deps, session.sub, customer, quantity * PRICE_PER_ADDRESS_CENTS);
+  if (activeStatus(sub.status)) await markCreditApplied(deps, session.sub, customer);
   return reply({ ok: true, status: sub.status, quantity }, 200, origin);
 }
 
-/** Stripe's customer portal: change the number of addresses, update the card, cancel. */
+interface StripeInvoicePreview {
+  lines?: {
+    data?: {
+      amount?: number;
+      proration?: boolean;
+      parent?: { subscription_item_details?: { proration?: boolean } | null } | null;
+    }[];
+  };
+}
+
+/** Where a subscribed account buys one more address: what it costs now (preview), and the purchase itself. */
+async function addressPurchase(
+  request: Request,
+  env: Env,
+  deps: Deps,
+  userId: string,
+  mode: "preview" | "buy",
+  origin: string | null,
+): Promise<Response> {
+  const sub = await deps.store.getSubscription(userId);
+  if (sub && (sub.status === "past_due" || sub.status === "unpaid"))
+    return reply(
+      {
+        ok: false,
+        message: "Your subscription has an unpaid invoice. Update your payment method first.",
+        stage: "portal",
+      },
+      409,
+      origin,
+    );
+  if (!sub || !activeStatus(sub.status))
+    return reply({ ok: false, message: "Activate your plan first.", stage: "billing" }, 402, origin);
+  const current = await liveAddresses(env, deps, userId);
+  const staying = billable(current).length;
+  if (sub.quantity > staying)
+    return reply({ ok: false, message: "Your plan already has room for another address." }, 409, origin);
+  const quantity = staying + 1;
+  const monthlyCents = quantity * PRICE_PER_ADDRESS_CENTS;
+
+  if (mode === "preview") {
+    // What you'd be charged right now: the prorated part of this billing period for the extra address.
+    const item = (await subscriptionDetail(env, deps, sub.subscription))?.items?.data?.[0]?.id;
+    const invoice =
+      item && sub.customer && sub.subscription
+        ? await stripePost<StripeInvoicePreview>(
+            env,
+            deps,
+            "/v1/invoices/create_preview",
+            new URLSearchParams({
+              customer: sub.customer,
+              subscription: sub.subscription,
+              "subscription_details[items][0][id]": item,
+              "subscription_details[items][0][quantity]": String(quantity),
+              "subscription_details[proration_behavior]": "always_invoice",
+            }),
+          )
+        : null;
+    const lines = invoice?.lines?.data ?? [];
+    const prorations = lines.filter((l) => l.proration === true || l.parent?.subscription_item_details?.proration);
+    const dueTodayCents = prorations.length
+      ? Math.max(
+          0,
+          prorations.reduce((sum, l) => sum + (l.amount ?? 0), 0),
+        )
+      : null;
+    return reply({ ok: true, quantity, monthlyCents, dueTodayCents }, 200, origin);
+  }
+
+  const parsed = parseAddress(await readJson(request));
+  if (!parsed) return reply({ ok: false, message: BAD_ADDRESS }, 400, origin);
+  const { email, name } = parsed;
+  const existing = current.find((a) => a.email === email);
+  if (existing)
+    return reply(
+      {
+        ok: false,
+        message:
+          existing.removeAt != null
+            ? "That address is leaving at your next renewal. Choose Keep on it instead of buying it again."
+            : "That address is already on your account.",
+      },
+      409,
+      origin,
+    );
+  const domainName = email.slice(email.lastIndexOf("@") + 1);
+  const usable = await usableDomain(deps, userId, domainName);
+  if (!usable.ok) return answer(usable, origin);
+  if (!(await setQuantity(env, deps, sub, quantity, "always_invoice")))
+    return reply(
+      {
+        ok: false,
+        message:
+          "We couldn't charge your card for this address, so nothing was added. Update your payment method with Manage billing and try again.",
+        stage: "portal",
+      },
+      402,
+      origin,
+    );
+  await deps.store.putSubscription({ ...sub, quantity });
+  await deps.store.putAddress({ userId, email, name, createdAt: deps.now });
+  // Paid for: the address stays even if the provider is briefly unavailable; the DNS step retries the registration.
+  const domain = await ensureDomain(env, deps, userId, domainName);
+  return reply(
+    {
+      ok: true,
+      address: { email, name, status: domain.ok ? domain.data.status : "pending" },
+      domain: domain.ok ? domain.data : null,
+      quantity,
+    },
+    200,
+    origin,
+  );
+}
+
+/**
+ * Stripe's customer portal: invoices, the card, cancelling. The number of addresses is changed only on the website
+ * (buying or removing an address), so the portal configuration doesn't offer quantity changes.
+ */
 async function portal(env: Env, deps: Deps, userId: string, origin: string | null) {
   const sub = await deps.store.getSubscription(userId);
   if (!sub?.customer) return reply({ ok: false, message: "No subscription yet." }, 404, origin);
@@ -617,6 +906,36 @@ async function portal(env: Env, deps: Deps, userId: string, origin: string | nul
   );
   if (!data?.url) return reply({ ok: false, message: "Couldn't open billing. Try again." }, 502, origin);
   return reply({ ok: true, url: data.url }, 200, origin);
+}
+
+/**
+ * What the dashboard shows about billing: renewal date, a pending cancellation, the card on file. Read live from
+ * Stripe each time and never stored; fields are null when Stripe can't say right now.
+ */
+async function billingSummary(env: Env, deps: Deps, userId: string, origin: string | null) {
+  const sub = await deps.store.getSubscription(userId);
+  if (!sub?.subscription) return reply({ ok: false, message: "No subscription yet." }, 404, origin);
+  const detail = await subscriptionDetail(env, deps, sub.subscription, true);
+  const customer = detail && typeof detail.customer === "object" ? detail.customer : null;
+  const method = [detail?.default_payment_method, customer?.invoice_settings?.default_payment_method].find(
+    (m): m is StripePaymentMethod => !!m && typeof m === "object",
+  );
+  const card = method?.card?.last4 ? { brand: method.card.brand ?? "card", last4: method.card.last4 } : null;
+  const end = periodEnd(detail);
+  const cancelAt = detail?.cancel_at ? detail.cancel_at * 1000 : detail?.cancel_at_period_end ? end : null;
+  return reply(
+    {
+      ok: true,
+      status: sub.status,
+      quantity: sub.quantity,
+      monthlyCents: sub.quantity * PRICE_PER_ADDRESS_CENTS,
+      renewsAt: cancelAt ? null : end,
+      cancelAt,
+      card,
+    },
+    200,
+    origin,
+  );
 }
 
 interface StripeSubscription {
@@ -657,7 +976,7 @@ async function stripeWebhook(request: Request, env: Env, deps: Deps): Promise<Re
     quantity,
     status,
   });
-  if (activeStatus(status)) await markCreditApplied(deps, userId, sub.customer, quantity * PRICE_PER_ADDRESS_CENTS);
+  if (activeStatus(status)) await markCreditApplied(deps, userId, sub.customer);
   return reply({ received: true });
 }
 
@@ -706,13 +1025,14 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
     const [list, sub, configured, credit] = await Promise.all([
       deps.store.listDomains(session.sub),
       deps.store.getSubscription(session.sub),
-      deps.store.listAddresses(session.sub),
+      liveAddresses(env, deps, session.sub),
       deps.store.getCredit(session.sub),
     ]);
+    const paying = billable(configured).length;
     const verified = new Set(list.filter((d) => d.status === "verified").map((d) => d.domain));
-    const creditCents = availableCreditCents(env, configured.length, sub, credit);
-    const monthlyCents = configured.length * PRICE_PER_ADDRESS_CENTS;
-    const dueTodayCents = configured.length > 0 ? Math.max(0, monthlyCents - creditCents) : 0;
+    const creditCents = availableCreditCents(env, paying, sub, credit);
+    const monthlyCents = paying * PRICE_PER_ADDRESS_CENTS;
+    const dueTodayCents = paying > 0 ? Math.max(0, monthlyCents - creditCents) : 0;
     return reply(
       {
         ok: true,
@@ -722,12 +1042,13 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
           email: a.email,
           name: a.name,
           status: verified.has(a.email.slice(a.email.lastIndexOf("@") + 1)) ? "verified" : "pending",
+          removeAt: a.removeAt ?? null,
         })),
         billing: {
           enforced: billingEnforced(env),
           status: sub?.status ?? "none",
           quantity: sub?.quantity ?? 0,
-          addresses: configured.length,
+          addresses: paying,
           pricePerAddressCents: PRICE_PER_ADDRESS_CENTS,
           creditCents,
           creditApplied: !!credit?.appliedAt,
@@ -740,10 +1061,15 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   }
   if (url.pathname.startsWith("/v1/domains")) return domains(request, env, deps, session.sub, url.pathname, origin);
   if (url.pathname.startsWith("/v1/addresses")) return addresses(request, env, deps, session.sub, url.pathname, origin);
+  if (url.pathname === "/v1/billing/summary" && request.method === "GET")
+    return billingSummary(env, deps, session.sub, origin);
   if (request.method !== "POST") return reply({ ok: false, message: "Method not allowed" }, 405, origin);
   if (url.pathname === "/v1/billing/checkout") return billing(env, deps, session, origin);
   if (url.pathname === "/v1/billing/confirm") return confirmCheckout(request, env, deps, session, origin);
   if (url.pathname === "/v1/billing/portal") return portal(env, deps, session.sub, origin);
+  if (url.pathname === "/v1/billing/address-preview")
+    return addressPurchase(request, env, deps, session.sub, "preview", origin);
+  if (url.pathname === "/v1/billing/address") return addressPurchase(request, env, deps, session.sub, "buy", origin);
   if (url.pathname === "/v1/send") {
     const body = await readJson(request);
     if (!body) return reply({ ok: false, message: "Invalid or too large request." }, 400, origin);

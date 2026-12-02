@@ -1,6 +1,6 @@
 # Send As
 
-> Keep sending from `you@yourbiz.com` in Gmail after Google removes "Send mail as" (January 2027). Open source (MIT). The default is the optional Send As relay ($5 per address per month); or send through your own provider or relay and **nothing goes through us.**
+> Keep sending from `you@yourbiz.com` in Gmail after Google removes "Send mail as" (January 2027). Open source (MIT). The default is the optional Send As relay ($10 per address per month); or send through your own provider or relay and **nothing goes through us.**
 
 In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't host, plus Gmail's POP fetching and Gmailify ([Google's notice](https://support.google.com/mail/answer/17101213?hl=en)). Forwarding into Gmail keeps working, so reading is fine. Send As brings back the sending half:
 
@@ -8,7 +8,7 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 - which sends straight from your browser to **your own provider** (an HTTPS email API such as Resend, Postmark, SendGrid or Mailgun), or through a tiny **relay Worker you deploy to your own Cloudflare account** for SMTP-only hosts (cPanel, GoDaddy…),
 - and keeps a copy in Gmail (BCC + a one-time filter, or IMAP into Sent through your own relay).
 
-With the Send As relay, setup happens on the website (`/app`): sign in with Google (identity only), choose how many addresses, set them up and verify the domain, pay, then install the extension and log in. The extension only does what has to be local: the Gmail compose integration, the login and the passphrase vault. Self-hosting needs no account and no request to us. There is no Gmail API and no Gmail scope (so no OAuth verification or security assessment).
+With the Send As relay, setup happens on the website (`/app`): sign in with Google (identity only), choose the addresses (and their names), pay, then verify each domain (domains are registered with our provider only after payment), then install the extension and log in. Every later visit opens the account dashboard: addresses (buy one more, or remove one, which keeps working until the next renewal with no refund), DNS per domain, and billing (renewal date and card, with Stripe's portal for invoices, card and cancelling; the number of addresses is changed only on the dashboard). The extension only does what has to be local: the Gmail compose integration, the login and the passphrase vault. Self-hosting needs no account and no request to us. There is no Gmail API and no Gmail scope (so no OAuth verification or security assessment).
 
 | Part                               | What it is                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
@@ -47,10 +47,10 @@ Attachments: use the **Attach files** button in the Send As bar (about 14 MB tot
 
 ## Pricing and billing
 
-**$5 per send-as address per month, for as many addresses as you need.** One price: no free tier, no team plan. **Billing is not live**: nothing is charged and every feature works without a licence during the beta (`BILLING_LIVE = false` in `apps/extension/src/core/licence.ts`). The code is MIT; the licence pays for the store-built extension, updates and support.
+**$10 per send-as address per month, for as many addresses as you need.** One price: no free tier, no team plan. **Billing is not live**: nothing is charged and every feature works without a licence during the beta (`BILLING_LIVE = false` in `apps/extension/src/core/licence.ts`). The code is MIT; the licence pays for the store-built extension, updates and support.
 
 - A licence is a small signed token (`sab1.…`, ECDSA P-256) that says how many addresses are paid for and until when. The extension verifies it **offline**; it holds no email address or mail data. Settings has a **Billing and licence** card.
-- Stripe is modelled as **one** recurring per-unit price with **quantity = number of addresses**, an adjustable-quantity Payment Link and a Customer Portal. `bun scripts/stripe-setup.ts` prints the plan (dry run) and, with `STRIPE_SECRET_KEY=sk_test_… --apply`, creates it in test mode. It refuses live keys unless `--live`.
+- Stripe is modelled as **one** recurring per-unit price with **quantity = number of addresses**, an adjustable-quantity Payment Link and two Customer Portal configurations (licence keys may change the quantity; the Send As relay's portal can't, since its addresses are managed on `/app`). `bun scripts/stripe-setup.ts` prints the plan (dry run) and, with `STRIPE_SECRET_KEY=sk_test_… --apply`, creates it in test mode. It refuses live keys unless `--live`.
 - `bun scripts/licence.ts keygen | issue | verify` makes the signing key (keep the private key **outside** the repo) and issues keys. Going live checklist and the open decision on key delivery/renewal: `PLAN.md` §6.
 
 ## Commands

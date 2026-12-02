@@ -1,19 +1,21 @@
 /**
- * The Stripe objects behind "$5 per send-as address per month, any number of
+ * The Stripe objects behind "$10 per send-as address per month, any number of
  * addresses": ONE product and ONE recurring per-unit price (quantity = number
- * of addresses), a Payment Link with an adjustable quantity, and a Customer
- * Portal configuration that lets customers change the quantity or cancel.
+ * of addresses), a Payment Link with an adjustable quantity, and two Customer
+ * Portal configurations: one for licence keys (change the quantity, card, cancel)
+ * and one for the Send As relay (invoices, card, cancel; its addresses are bought
+ * and removed only on the website's account page, so no quantity changes).
  *
  * `planStripeSetup` is pure (it only describes the requests), so it is tested
  * without the network. scripts/stripe-setup.ts sends them.
  */
 export const LOOKUP_KEY = "send_as_address_monthly";
-export const UNIT_AMOUNT_CENTS = 500;
+export const UNIT_AMOUNT_CENTS = 1000;
 export const MAX_ADDRESSES_IN_LINK = 100;
 
 export interface StripeRequest {
   /** Stable name so a re-run can reuse what already exists. */
-  step: "product" | "price" | "payment_link" | "portal";
+  step: "product" | "price" | "payment_link" | "portal" | "portal_hosted";
   method: "POST";
   path: string;
   /** Form fields (Stripe's nested `a[b][c]` form encoding), with `{product}` / `{price}` placeholders. */
@@ -45,6 +47,8 @@ export function planStripeSetup(options: { successUrl?: string } = {}): StripeRe
         "recurring[interval]": "month",
         "recurring[usage_type]": "licensed",
         lookup_key: LOOKUP_KEY,
+        // Prices are immutable: a price change creates a new price and moves the lookup key to it.
+        transfer_lookup_key: "true",
         nickname: "Per address, per month",
         tax_behavior: "unspecified",
       },
@@ -83,6 +87,22 @@ export function planStripeSetup(options: { successUrl?: string } = {}): StripeRe
         "features[subscription_update][products][0][product]": "{product}",
         "features[subscription_update][products][0][prices][0]": "{price}",
         "metadata[app]": "send-as",
+      },
+    },
+    {
+      // STRIPE_PORTAL_CONFIG_ID of apps/hosted. Addresses are bought and removed only on getsendas.com/app (which
+      // keeps the subscription's quantity equal to the addresses set up), so this portal can't change the quantity.
+      step: "portal_hosted",
+      method: "POST",
+      path: "/v1/billing_portal/configurations",
+      body: {
+        "business_profile[headline]": "Send As billing: add or remove addresses at getsendas.com/app",
+        "features[invoice_history][enabled]": "true",
+        "features[payment_method_update][enabled]": "true",
+        "features[subscription_cancel][enabled]": "true",
+        "features[subscription_cancel][mode]": "at_period_end",
+        "features[subscription_update][enabled]": "false",
+        "metadata[app]": "send-as-hosted",
       },
     },
   ];

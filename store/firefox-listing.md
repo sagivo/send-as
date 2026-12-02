@@ -16,7 +16,7 @@ Keep sending from you@yourbiz.com in Gmail after Google removes "Send mail as". 
 
 ## Pricing disclosure
 
-$5 per send-as address per month, unlimited addresses. **Billing is not live**; every feature works without a licence during the beta. A future licence is a signed key verified offline in the extension (no network request, no personal data).
+$10 per send-as address per month, unlimited addresses. **Billing is not live**; every feature works without a licence during the beta. A future licence is a signed key verified offline in the extension (no network request, no personal data).
 
 ## Data collection (manifest `data_collection_permissions`)
 

@@ -53,7 +53,7 @@ Our guide to [custom domain email without Workspace](/guides/custom-domain-email
 | Desktop client (IMAP/SMTP)     | Your host, a unified inbox       | Staying inside Gmail                      |
 | Forwarding plus a sending tool | Free Gmail on desktop            | Some polish, and reliance on Gmail's page |
 
-For the last row, [Send As](/install) is an open-source extension that adds a From picker to Gmail and sends through your own provider. It works in desktop Chrome and Firefox only, not in the Gmail mobile apps, and isn't in the browser stores yet. Pricing is planned at $5 per address per month but billing is not live, so nothing can be bought and there is no charge during the beta. It is not affiliated with Google.
+For the last row, [Send As](/install) is an open-source extension that adds a From picker to Gmail and sends through your own provider. It works in desktop Chrome and Firefox only, not in the Gmail mobile apps, and isn't in the browser stores yet. Pricing is planned at $10 per address per month but billing is not live, so nothing can be bought and there is no charge during the beta. It is not affiliated with Google.
 
 For a roundup of every route, see [Gmail send as alternatives](/blog/gmail-send-as-alternatives-2027).
 

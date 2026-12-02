@@ -49,7 +49,7 @@ async function setup(live: boolean, addresses?: number) {
   return { handle, calls: () => calls };
 }
 
-describe("billing: $5 per address, quantity = licensed addresses", () => {
+describe("billing: $10 per address, quantity = licensed addresses", () => {
   test("not live: all addresses are offered and send without a licence", async () => {
     const { handle, calls } = await setup(false);
     expect(((await handle({ type: "state" }, gmail)) as any).senders).toHaveLength(3);

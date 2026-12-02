@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Licence keys for "$5 per send-as address per month" (key = number of paid addresses).
+ * Licence keys for "$10 per send-as address per month" (key = number of paid addresses).
  * Keys are verified offline inside the extension; they contain no email address.
  *
  *   bun scripts/licence.ts keygen [--out /path/outside/the/repo/licence-private.jwk]

@@ -7,12 +7,14 @@ CREATE INDEX IF NOT EXISTS domains_user ON domains (user_id);
 -- The send-as addresses a user set up on the website (the extension reads them). Billing counts these.
 CREATE TABLE IF NOT EXISTS addresses (
   user_id TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL,
+  -- Removed on a paid plan: keeps working until this time (ms, the end of the paid period), then it's deleted.
+  remove_at INTEGER,
   PRIMARY KEY (user_id, email)
 );
 CREATE TABLE IF NOT EXISTS subscriptions (
   user_id TEXT PRIMARY KEY, customer TEXT, subscription TEXT, quantity INTEGER NOT NULL, status TEXT NOT NULL
 );
--- One-time welcome credit per account so initial checkout is a $0 charge.
+-- Optional one-time welcome credit per account (off unless WELCOME_CREDIT_CENTS enables it).
 CREATE TABLE IF NOT EXISTS credits (
   user_id TEXT PRIMARY KEY,
   amount_cents INTEGER NOT NULL,

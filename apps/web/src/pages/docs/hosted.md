@@ -2,7 +2,7 @@
 layout: ../../layouts/GuideLayout.astro
 title: The Send As relay
 crumb: Send As relay
-description: The easy default. Sign in with Google, add the DNS records for your domain, and Send As sends for you. $5 per address per month. What we store and what we don't.
+description: The easy default. Sign in with Google, add the DNS records for your domain, and Send As sends for you. $10 per address per month. What we store and what we don't.
 parent:
   name: Docs
   path: /docs
@@ -17,22 +17,34 @@ The Send As relay is the default way to send. You don't deploy anything and you 
 Everything except the Gmail part happens [on this website](/app):
 
 1. **Sign in** with Google. Google tells us which account you are. We don't get access to your Gmail.
-2. **Add your addresses**: enter each custom domain address (`you@yourbiz.com`, `sales@yourbiz.com`, etc.) and the name people see. The first time for a domain, we show the DNS records to add at your domain host (see [below](#adding-the-dns-records)) with copy buttons for both Name and Value, and check them automatically.
-3. **Activate ($0 today with your welcome credit)**: confirm your plan on Stripe. Your first month is covered by a welcome credit ($0 due today; $5 per address per month after that, cancel any time). You come straight back to the same page. Addresses still waiting for DNS start sending as soon as their records are verified.
-4. **Install the extension** ([how](/install)), click its icon and choose **Log in with Google** with the same account. The first time it asks for a **passphrase**, which encrypts your sign-in on that computer (we can't reset it). Your addresses appear by themselves.
-5. Open Gmail, start a message and pick your address in the new **From** bar.
+2. **Choose your addresses**: enter each custom domain address (`you@yourbiz.com`, `sales@yourbiz.com`, etc.) and the name people see. Add or remove as many as you like; the page shows how many you've chosen and the monthly total.
+3. **Subscribe**: pay on Stripe for that number of addresses ($10 per address per month, billed monthly, cancel any time). There's no free plan. You come straight back to the same page.
+4. **Verify your domains**: only once your payment has gone through do we set up your domains with our email provider. For each domain we then show the DNS records to add at your domain host (see [below](#adding-the-dns-records)), with copy buttons for both Name and Value, and check them automatically. Addresses start sending as soon as their domain is verified. Waiting on DNS? You can install the extension in the meantime and come back to finish.
+5. **Install the extension** ([how](/install)), click its icon and choose **Log in with Google** with the same account. The first time it asks for a **passphrase**, which encrypts your sign-in on that computer (we can't reset it). Your addresses appear by themselves.
+6. Open Gmail, start a message and pick your address in the new **From** bar.
 
-To add or remove addresses, change your plan, or cancel, go to [your account](/app). The extension picks up changes within a few minutes, or right away when you click its icon.
+## Managing your addresses
+
+Once you've subscribed, [your account](/app) opens on your dashboard every time you sign in. It shows your addresses, your domains, your billing and the extension links. Adding and removing addresses happens only there:
+
+- **Addresses.** Every address with its status (**Ready**, **DNS needed**, or **Leaving** on a date).
+- **Add address.** Enter it and review the price: you're charged the prorated part of the current billing period to the card on file, and your monthly total goes up by $10 from the next renewal. If its domain is already verified it works straight away; otherwise its DNS records appear under **Domains**.
+- **Remove an address.** There's **no refund or credit**. The address keeps working until your next renewal, then it's removed, and that renewal covers one address fewer. Until then you can choose **Keep** on it at no charge. After that, adding it back is a new purchase. Your last address can't be removed; cancel your plan in Stripe instead.
+- **Change the display name** with **Edit**, free.
+- **Domains.** Each domain and whether it's verified. Domains still waiting show their DNS records, checked automatically.
+- **Billing.** Your plan, monthly total, next renewal date and the card on file. **Manage billing in Stripe** opens Stripe's billing page for invoices and receipts, changing your card, or cancelling at the end of the period. The number of addresses can't be changed there, only on your dashboard.
+
+The extension picks up changes within a few minutes, or right away when you click its icon.
 
 Want to run everything yourself instead? Read the [manual setup guide](/docs/manual).
 
 ## Adding the DNS records
 
-Add the records exactly as shown, at the company where you manage your domain's DNS (often where you bought the domain: GoDaddy, Namecheap, Cloudflare, or your hosting panel's **Zone editor**). Copy each **Name** and **Value** with the copy buttons. Some DNS hosts add your domain to the name automatically: if the name already ends in your domain and the host appends it again, enter only the part before your domain. Changes usually show up within minutes but can take a few hours. The page keeps checking while it's open, and you can come back any time.
+Add the records exactly as shown, at the company where you manage your domain's DNS (often where you bought the domain: GoDaddy, Namecheap, Cloudflare, or your hosting panel's **Zone editor**). The account page works out who that is from your domain's nameservers (a DNS-over-HTTPS lookup from your browser) and gives you a button that opens that host's DNS settings, plus tips for its quirks. If the guess is wrong, or it can't tell, pick your host from the list. For Cloudflare, Amazon Route 53 and Hetzner you can also download or copy a **zone file** and import every record at once. Otherwise, copy each **Name** and **Value** with the copy buttons. Some DNS hosts add your domain to the name automatically: if the name already ends in your domain and the host appends it again, enter only the part before your domain. Changes usually show up within minutes but can take a few hours. The page keeps checking while it's open, and you can come back any time.
 
 ## Price
 
-$5 per send-as address per month, for as many addresses as you like. You pay on [your account page](/app) through Stripe, for the number of addresses you set up, and change or cancel there.
+$10 per send-as address per month, for as many addresses as you like. You pay on [your account page](/app) through Stripe, for the number of addresses you set up. Add or remove addresses on your dashboard; change your card or cancel in Stripe from there.
 
 ## What we store
 

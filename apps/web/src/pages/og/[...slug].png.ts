@@ -12,7 +12,7 @@ export const getStaticPaths = (async () => {
       params: { slug: "pricing" },
       props: {
         eyebrow: "Pricing",
-        title: "$5 per address, per month",
+        title: "$10 per address, per month",
         subtitle: "As many addresses as you need. Billing isn't live yet: every feature works during the beta.",
       },
     },

@@ -12,7 +12,7 @@ updated: December 1, 2026
 
 This is the do-it-yourself route. **You** run the sending infrastructure, so there is no Send As account, no sign-in and no subscription, and no message or credential ever passes through a server of ours. In exchange you handle DNS, keys and a small deployment yourself. Expect 20 to 40 minutes the first time.
 
-If you'd rather have it done in a few minutes, [get started on the website](/app) instead: we send for you at $5 per address per month. See [the Send As relay](/docs/hosted).
+If you'd rather have it done in a few minutes, [get started on the website](/app) instead: we send for you at $10 per address per month. See [the Send As relay](/docs/hosted).
 
 ## What you are building
 

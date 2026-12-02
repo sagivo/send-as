@@ -2,7 +2,7 @@ import type { Store } from "./store";
 import type { Sender } from "./types";
 
 /**
- * Billing model: $5 per send-as address per month, any number of addresses
+ * Billing model: $10 per send-as address per month, any number of addresses
  * (Stripe quantity = number of addresses). There is no server in the loop: a
  * licence is a small signed token, `sab1.<payload>.<signature>`, that the
  * extension verifies offline with an embedded public key (ECDSA P-256). It says
@@ -15,7 +15,7 @@ import type { Sender } from "./types";
  * Stripe links, flip BILLING_LIVE.
  */
 export const BILLING_LIVE = false;
-export const PRICE_PER_ADDRESS_USD = 5;
+export const PRICE_PER_ADDRESS_USD = 10;
 /** Base64url of the uncompressed P-256 public key (65 bytes). Empty until a key pair is generated. */
 export const LICENCE_PUBLIC_KEY = "";
 /** Stripe Payment Link (adjustable quantity) and Customer Portal links. Empty until created. */
