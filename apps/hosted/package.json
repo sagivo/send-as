@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "Send As hosted relay: the optional, paid default. Google sign-in, domain verification and sending through an upstream provider. It stores accounts and domains, never message content.",
   "scripts": {
-    "dev": "wrangler dev --port 8790",
+    "dev": "wrangler dev --port 8790 --inspector-port 9331",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "cf-typegen": "wrangler types --env-interface Env --strict-vars false"

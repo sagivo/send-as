@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "Send As licence fulfilment: a stateless Cloudflare Worker that receives Stripe's invoice.paid webhook and emails a signed licence key. It never sees mail or credentials.",
   "scripts": {
-    "dev": "wrangler dev --port 8789",
+    "dev": "wrangler dev --port 8789 --inspector-port 9333",
     "deploy": "wrangler deploy",
     "deploy:test": "wrangler deploy --env test",
     "typecheck": "tsc --noEmit",

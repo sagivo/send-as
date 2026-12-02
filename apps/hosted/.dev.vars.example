@@ -1,0 +1,16 @@
+# Copy to .dev.vars for local development: cp .dev.vars.example .dev.vars
+# wrangler reads this file only at startup: restart `bun run dev` after editing it.
+# In production, set each value as a secret: wrangler secret put <NAME>
+
+# Signs session tokens. Required (an empty value makes every sign-in fail).
+# Generate with: openssl rand -hex 32
+SESSION_SECRET=
+
+# Local dev overrides for the website origin and the Stripe return URL (wrangler.jsonc points at production).
+WEB_ORIGINS=http://localhost:4321
+APP_URL=http://localhost:4321/app
+
+# Only needed for domain registration and billing:
+# RESEND_API_KEY=
+# STRIPE_SECRET_KEY=
+# STRIPE_WEBHOOK_SECRET=

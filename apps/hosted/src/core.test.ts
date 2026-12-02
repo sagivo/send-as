@@ -8,7 +8,7 @@ import {
   productionDeps,
   type Deps,
   type Env,
-} from "./index";
+} from "./core";
 import { MemoryStore } from "./store";
 
 const NOW = 1_800_000_000_000;
@@ -307,6 +307,17 @@ describe("CORS", () => {
     expect(pre.headers.get("access-control-allow-methods")).toContain("DELETE");
     const evil = await s.call("/", { headers: { origin: "https://evil.example" } });
     expect(evil.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  test("an internal error is a generic 500 that still carries CORS headers", async () => {
+    const s = await signedIn();
+    s.store.listDomains = async () => {
+      throw new Error("secret detail");
+    };
+    const res = await s.call("/v1/me", { headers: { origin: "https://site.test" } }, s.token);
+    expect(res.status).toBe(500);
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://site.test");
+    expect(await res.text()).not.toContain("secret detail");
   });
 });
 

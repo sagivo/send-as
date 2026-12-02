@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { verifyLicence } from "../../extension/src/core/licence";
 import { generateLicenceKeys } from "../../extension/src/core/licence-sign";
-import { handle, KEY_PADDING_DAYS, LOOKUP_KEY, type Env } from "./index";
+import { handle, KEY_PADDING_DAYS, LOOKUP_KEY, type Env } from "./core";
 
 const NOW = 1_800_000_000_000;
 const PERIOD_END = Math.floor(NOW / 1000) + 30 * 86_400;

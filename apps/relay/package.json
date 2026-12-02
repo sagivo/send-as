@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "Send As relay: a stateless Cloudflare Worker you deploy to your own account. It forwards messages from the browser extension to your SMTP server. No storage, no logs.",
   "scripts": {
-    "dev": "wrangler dev --port 8788",
+    "dev": "wrangler dev --port 8788 --inspector-port 9332",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "cf-typegen": "wrangler types --env-interface Env --strict-vars false --env-file .dev.vars.example"
