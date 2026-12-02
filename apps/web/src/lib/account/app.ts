@@ -73,6 +73,7 @@ function signOut() {
   confirmingRemove = null;
   domainCache.clear();
   localStorage.removeItem(SESSION_KEY);
+  window.dispatchEvent(new Event("sendas:session"));
 }
 
 // ---- building blocks ------------------------------------------------------------------------
@@ -1094,6 +1095,7 @@ async function start() {
       try {
         session = await api.signIn(redirect.idToken, oauth!.nonce);
         localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        window.dispatchEvent(new Event("sendas:session"));
       } catch (error) {
         handleError(error);
       }

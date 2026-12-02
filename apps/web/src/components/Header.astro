@@ -28,10 +28,10 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
     </nav>
     <div class="flex items-center gap-1.5 sm:gap-2">
       <ThemeToggle />
-      <a href="/app" class="btn btn-ghost hidden sm:inline-flex">
+      <a href="/app" class="btn btn-ghost hidden sm:inline-flex" data-auth-out>
         Sign in
       </a>
-      <a href="/app" class="btn btn-primary px-3.5 sm:px-4">
+      <a href="/app" class="btn btn-primary px-3.5 sm:px-4" data-auth-label="Your account">
         Get started
       </a>
       <button
@@ -72,7 +72,7 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
       ))}
     </nav>
     <div class="container-page grid gap-3 border-t py-4">
-      <a href="/app" class="btn btn-primary btn-lg w-full">
+      <a href="/app" class="btn btn-primary btn-lg w-full" data-auth-label="Your account">
         Get started
       </a>
       <a href="/install" class="btn btn-secondary btn-lg w-full">
@@ -87,6 +87,22 @@ const isActive = (href: string) => !href.includes("#") && (path === href || path
   const onScroll = () => header?.toggleAttribute("data-scrolled", window.scrollY > 8);
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
+
+  // Signed-in state lives in localStorage (see lib/account/app.ts); the pages are static.
+  const syncAuth = () => {
+    let signedIn = false;
+    try {
+      signedIn = Boolean(JSON.parse(localStorage.getItem("sendas.session") ?? "null")?.token);
+    } catch {}
+    document.querySelectorAll<HTMLElement>("[data-auth-out]").forEach((el) => (el.hidden = signedIn));
+    document.querySelectorAll<HTMLElement>("[data-auth-label]").forEach((el) => {
+      el.dataset.guest ??= el.textContent?.trim() ?? "";
+      el.textContent = signedIn ? el.dataset.authLabel! : el.dataset.guest;
+    });
+  };
+  syncAuth();
+  window.addEventListener("storage", syncAuth);
+  window.addEventListener("sendas:session", syncAuth);
 
   const menu = document.getElementById("mobile-menu") as HTMLDialogElement | null;
   document.querySelector("[data-menu-open]")?.addEventListener("click", () => menu?.showModal());

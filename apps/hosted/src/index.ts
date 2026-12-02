@@ -117,6 +117,7 @@ async function readJson(request: Request): Promise<Json | null> {
 
 interface ResendDomain {
   id?: string;
+  message?: string;
   status?: string;
   records?: unknown[];
 }
@@ -299,8 +300,15 @@ async function ensureDomain(env: Env, deps: Deps, userId: string, domain: string
     return { ok: false, status: 502, message: "Couldn't reach the mail provider. Try again." };
   }
   const data = (await created.json().catch(() => ({}))) as ResendDomain;
-  if (!created.ok || !data.id)
-    return { ok: false, status: 502, message: "Couldn't register that domain. Check the name." };
+  if (!created.ok || !data.id) {
+    // Provider errors carry no user content (just a reason such as "domain limit reached"); show it so the cause is visible.
+    const reason = typeof data.message === "string" ? data.message.slice(0, 200) : "";
+    return {
+      ok: false,
+      status: 502,
+      message: `Couldn't register that domain${reason ? `: ${reason}` : ". Check the name."}`,
+    };
+  }
   await deps.store.putDomain({ domain, userId, resendId: data.id, status: "pending" });
   return { ok: true, data: { domain, status: "pending", records: data.records ?? [] } };
 }
