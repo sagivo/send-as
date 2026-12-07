@@ -42,11 +42,11 @@ export function manifest(target: Target, version: string) {
     };
   }
   if (target === "chrome") {
-    // Pins the extension ID (bmhjblhhkmgemloicilldhpkdbhpicfh) so Google sign-in has a stable redirect URI
-    // (https://<id>.chromiumapp.org/). This is the public key; the private key stays outside the repo.
+    // Pins the extension ID to the Chrome Web Store item's (aoebdakejammknkgmjacpcbhphfgcdop) so Google sign-in has a stable redirect URI
+    // (https://<id>.chromiumapp.org/). This is the store item's public key; the Web Store holds the private key.
     return {
       ...base,
-      key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyW/bRpChkvHeBXyMYUdnfqYXw977cP3bDIzM0mfuqMZrxumyVyHDezmmZwpYUf7W8ZP33njwSx1ihdMyjtROS8DAntU50pVfQmiCalk7UO6MLNy6EXHhN3CT+cxBTUYrX2Ii9uUXjnGY0VtEtBhXWEHAT4EPcqIQ7R691E2Ku4ZkiPdMiaPSBFZLXTbXp7mr6g/Nj+tqdw/Zy0H+fLfB9pjLugCxPuok+S98D5LlbNuXHsTgQYZ7WIe9GJeDTwvF1LSYp4gSUhzII4U/hMKi9ADn4wX2oWv27o2956Tr0zQt2Fn6z76fRoTnfKGTSWwDKWyW7g1zwK/wVDn71uHkfwIDAQAB",
+      key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnoTsiLjQEAJz2K2sG32S1ZbArR4nWejoggbqpYpkoi9V0/sGb3a99+ZFwdSHQ/zQskhA8BJTDOpdKNigYRWDQS8DeMrIR5bOJCWm6Ng47Ii5T8zPcCXNKeGz80WGBtlSmFUTU6KFUcUxx4GIPpHWLDUjI/8EMzgdbAAdfHFtTBdvue8+EZMtDNAG2HLjy5ZaXmOsqFvD3Z3qiIaLAbnipPTYiBxxe1aiTihO0axTjcP6Ds6So56OEWEovgp/ZE9gM9P+x0v0IxdVm1TW38eHm1bpY5vKrJ1DiyRnktwojfEW3cKCzaDtTpz8tLbbGwHQmLYughDbKT4nC8TUABMy+wIDAQAB",
       minimum_chrome_version: "116",
       background: { service_worker: "background.js" },
     };

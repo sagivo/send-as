@@ -1,4 +1,6 @@
-# Screenshots (placeholders)
+# Screenshots
+
+`chrome/` holds the four 1280×800 shots uploaded to the Chrome Web Store (the site's compose mock, the account page with sample data, the popup, and Advanced settings, framed with a caption). The list below is still the wish list for shots from a real Gmail session.
 
 Capture these once the extension is loaded in a real Gmail session, then drop the PNGs here (not committed yet: they need a real Gmail account).
 
