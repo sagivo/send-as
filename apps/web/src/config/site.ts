@@ -21,6 +21,15 @@ export const site = {
   social: {} as { x?: string; github?: string },
   /** Public source repository (MIT). */
   repo: "https://github.com/sagivo/send-as",
+  /**
+   * Where to get the extension. Set a store URL once its listing is live: the account page's install guide then shows
+   * the store button instead of the GitHub (unpacked / temporary add-on) steps. Keep /install in sync.
+   */
+  extension: {
+    chromeStore: null as string | null,
+    firefoxStore: null as string | null,
+    releases: "https://github.com/sagivo/send-as/releases/latest",
+  },
   nav: [
     { label: "Features", href: "/#features" },
     { label: "Docs", href: "/docs" },

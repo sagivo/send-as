@@ -1,5 +1,6 @@
 import { PUBLIC_GOOGLE_CLIENT_ID, PUBLIC_HOSTED_URL } from "astro:env/client";
 import { formatUsd, monthlyCost, pricing } from "../../config/pricing";
+import { site } from "../../config/site";
 import { celebratePayment } from "../celebrate";
 import { toast } from "../toast";
 import {
@@ -33,6 +34,9 @@ import { googleAuthUrl, readRedirect } from "./google";
 
 const SESSION_KEY = "sendas.session";
 const OAUTH_KEY = "sendas.oauth";
+/** Set once this browser has the extension (it opens /app?installed, or the user says so); only drives the checklist. */
+const EXTENSION_KEY = "sendas.extension";
+const extensionInstalled = () => localStorage.getItem(EXTENSION_KEY) === "1";
 
 interface Session {
   token: string;
@@ -61,6 +65,9 @@ let summary: BillingSummary | null = null;
 let dnsDomains: string[] | null = null;
 let dnsIndex = 0;
 let addingInDone = false;
+/** The dashboard's Domains tab: the domain whose DNS records are open (undefined: the first pending one). */
+let openDomain: string | null | undefined;
+let currentView: View | null = null;
 /** Buying one more address on a full plan: the address chosen and what it costs, shown for confirmation before charging. */
 interface Purchase {
   email: string;
@@ -102,6 +109,7 @@ function signOut() {
   dnsDomains = null;
   dnsIndex = 0;
   addingInDone = false;
+  openDomain = undefined;
   purchase = null;
   editingEmail = null;
   confirmingRemove = null;
@@ -322,7 +330,21 @@ function addressList(addresses: Address[], editable: boolean, showStatus = true,
           h("p", { class: "truncate font-medium" }, a.email),
           h("p", { class: "text-sm text-muted-foreground" }, a.name || "No display name"),
         ),
-        showStatus ? statusBadge(a) : null,
+        showStatus
+          ? subscribed && a.status !== "verified"
+            ? h(
+                "a",
+                {
+                  class: "badge bg-warning-soft text-warning hover:underline",
+                  href: "#domains",
+                  onclick: () => {
+                    openDomain = domainOf(a.email);
+                  },
+                },
+                "DNS needed →",
+              )
+            : statusBadge(a)
+          : null,
         editable
           ? isConfirming
             ? h(
@@ -589,17 +611,18 @@ function zoneCopyButton(text: () => string) {
 }
 
 /** DNS records for one domain, with Name + Value copy buttons, per-record status, and focus-safe polling. */
-function dnsPanel(domain: string, options: { stay?: boolean } = {}): HTMLElement {
+/** `stay`: the one-domain-per-screen DNS step. `compact`: inside the dashboard's domain list (no heading of its own). */
+function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean } = {}): HTMLElement {
   const cached = domainCache.get(domain);
   const body = h("div", {}, h("p", { class: "skeleton mt-4 h-6 w-1/2" }));
   const status = h("p", { class: "hint", "aria-live": "polite" });
   const panel = h(
     "section",
     {
-      class: `${options.stay ? "mt-4" : "mt-6"} rounded-2xl border border-warning/30 bg-warning-soft/40 p-3 sm:p-4`,
+      class: `${options.stay ? "mt-4" : options.compact ? "" : "mt-6"} rounded-2xl border border-warning/30 bg-warning-soft/40 p-3 sm:p-4`,
       "aria-label": `DNS for ${domain}`,
     },
-    options.stay ? null : h("h2", { class: "text-lg font-semibold" }, `Verify ${domain}`),
+    options.stay || options.compact ? null : h("h2", { class: "text-lg font-semibold" }, `Verify ${domain}`),
     options.stay
       ? null
       : h(
@@ -1221,6 +1244,15 @@ function gmailFilterHelper(addresses: Address[]): HTMLElement | null {
   );
 }
 
+const ADD_BOX = "mt-5 rounded-xl border bg-muted/30 p-4 sm:p-5";
+
+/** After adding an address whose domain still needs DNS, land on the Domains tab with its records open. */
+function showDnsFor(domain: DomainState | null) {
+  if (!domain || domain.status === "verified") return;
+  openDomain = domain.domain;
+  history.pushState(null, "", "#domains");
+}
+
 /** Confirmation before charging for one more address: what's due now, and the new monthly total. */
 function purchaseConfirm(p: Purchase): HTMLElement {
   const error = h("p", { class: "mt-3 text-sm text-danger empty:hidden", role: "alert" });
@@ -1234,6 +1266,7 @@ function purchaseConfirm(p: Purchase): HTMLElement {
         purchase = null;
         addingInDone = false;
         toast(`${p.email} added. Your plan is now ${usd(p.quantity)}/month.`);
+        showDnsFor(domain);
         await refresh();
       } catch (e) {
         if (e instanceof ApiError && e.status !== 401) error.textContent = e.message;
@@ -1244,11 +1277,11 @@ function purchaseConfirm(p: Purchase): HTMLElement {
   );
   return h(
     "div",
-    { class: "mt-5 border-t pt-5" },
+    { class: ADD_BOX },
     h("h3", { class: "text-lg font-semibold" }, "Review and pay"),
     h(
       "div",
-      { class: "mt-3 rounded-xl border bg-muted/40 p-4 text-sm" },
+      { class: "mt-3 rounded-xl border bg-card p-4 text-sm" },
       h(
         "div",
         { class: "flex items-center justify-between gap-2" },
@@ -1307,36 +1340,10 @@ function purchaseConfirm(p: Purchase): HTMLElement {
   );
 }
 
-/** Adding an address from the dashboard: free while the plan has room (rare), otherwise the purchase flow. */
-function addAddressSection(m: Me, free: number, overLimit: number): HTMLElement | null {
+/** Adding an address from the dashboard (open once the user asks): free while the plan has room (rare), otherwise the purchase flow. */
+function addAddressSection(m: Me, free: number): HTMLElement | null {
+  if (!addingInDone) return null;
   const unitCents = billingNumbers(m).unitCents;
-  if (!addingInDone) {
-    if (overLimit > 0) return null;
-    return h(
-      "div",
-      { class: "mt-4 flex flex-wrap items-center justify-between gap-2 text-sm" },
-      h(
-        "span",
-        { class: "text-muted-foreground" },
-        free > 0
-          ? `Your plan has room for ${plural(free)} more.`
-          : `A new address is ${formatCents(unitCents)}/month, charged pro rata for the rest of this billing period.`,
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "btn btn-secondary btn-sm",
-          onclick: () => {
-            addingInDone = true;
-            purchase = null;
-            render();
-          },
-        },
-        free > 0 ? "Add address" : `Buy another address · ${formatCents(unitCents)}/mo`,
-      ),
-    );
-  }
   const cancel = () => {
     addingInDone = false;
     purchase = null;
@@ -1345,12 +1352,14 @@ function addAddressSection(m: Me, free: number, overLimit: number): HTMLElement 
   if (free > 0)
     return h(
       "div",
-      { class: "mt-5 border-t pt-5" },
+      { class: ADD_BOX },
+      h("h3", { class: "mb-4 text-lg font-semibold" }, "Add an address"),
       addAddressForm({
         ctaLabel: "Add address",
         ctaClass: "btn btn-primary",
-        onAdded: async () => {
+        onAdded: async (_address, domain) => {
           addingInDone = false;
+          showDnsFor(domain);
           await refresh();
         },
         onCancel: cancel,
@@ -1359,8 +1368,13 @@ function addAddressSection(m: Me, free: number, overLimit: number): HTMLElement 
   if (purchase) return purchaseConfirm(purchase);
   return h(
     "div",
-    { class: "mt-5 border-t pt-5" },
-    h("h3", { class: "mb-4 text-lg font-semibold" }, "Buy another address"),
+    { class: ADD_BOX },
+    h("h3", { class: "text-lg font-semibold" }, "Add an address"),
+    h(
+      "p",
+      { class: "mt-1 mb-4 text-sm text-muted-foreground text-pretty" },
+      `${formatCents(unitCents)}/month. You see what's due today (pro rata for the rest of this billing period) before you pay.`,
+    ),
     addAddressForm({
       ctaLabel: "Continue",
       ctaClass: "btn btn-primary",
@@ -1376,39 +1390,201 @@ function addAddressSection(m: Me, free: number, overLimit: number): HTMLElement 
   );
 }
 
-/** Brand marks for the install step. Chrome is a static, trusted SVG string parsed without `innerHTML`; Firefox is /browsers/firefox.svg. */
+/** Brand marks for the install guide. Chrome is a static, trusted SVG string parsed without `innerHTML`; Firefox is /browsers/firefox.svg. */
 const BROWSER_ICONS = {
   chrome: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><path fill="#ea4335" d="M6.68 14A20 20 0 0 1 41.32 14L31.79 19.5A9 9 0 0 0 16.21 19.5Z"/><path fill="#fbbc04" d="M41.32 14A20 20 0 0 1 24 44V33A9 9 0 0 0 31.79 19.5Z"/><path fill="#34a853" d="M24 44A20 20 0 0 1 6.68 14L16.21 19.5A9 9 0 0 0 24 33Z"/><circle cx="24" cy="24" r="8" fill="#fff"/><circle cx="24" cy="24" r="6" fill="#4285f4"/></svg>`,
 } as const;
 
-function browserIcon(kind: "chrome" | "firefox"): Node {
-  if (kind === "firefox") return h("img", { src: "/browsers/firefox.svg", alt: "", width: "56", height: "56" });
+type Browser = "chrome" | "firefox";
+
+function browserIcon(kind: Browser, size = 56): Node {
+  if (kind === "firefox")
+    return h("img", { src: "/browsers/firefox.svg", alt: "", width: String(size), height: String(size) });
   const svg = new DOMParser().parseFromString(BROWSER_ICONS.chrome, "image/svg+xml").documentElement;
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
   return document.importNode(svg, true);
 }
 
-function doneView(): (Node | null)[] {
-  const option = (kind: "chrome" | "firefox", label: string, href: string) =>
-    h(
-      "a",
-      {
-        class:
-          "flex flex-1 flex-col items-center gap-3 rounded-2xl border bg-background p-6 text-center font-semibold transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2",
-        href,
-      },
-      browserIcon(kind),
-      h("span", {}, `Add to ${label}`),
-    );
-  return [
-    ...heading(null, "Install the browser extension", "Install the extension to use Send As directly in Gmail."),
-    card(
+/** The browser the install guide opens on: this one if it's Firefox, else Chrome (which covers Edge, Brave…). */
+let installBrowser: Browser = /firefox\//i.test(navigator.userAgent) ? "firefox" : "chrome";
+
+/**
+ * Step-by-step install for Chrome or Firefox, on this page: the store button once a listing is live (`site.extension`),
+ * until then the GitHub download and the unpacked/temporary install, then logging in. Redraws in place on a browser switch.
+ */
+function installGuide(email: string, footer: (Node | null)[] = []): HTMLElement {
+  const box = h("div", {});
+  const draw = () => {
+    const kind = installBrowser;
+    const chrome = kind === "chrome";
+    const name = chrome ? "Chrome" : "Firefox";
+    const store = chrome ? site.extension.chromeStore : site.extension.firefoxStore;
+    const storeName = chrome ? "the Chrome Web Store" : "Firefox Add-ons";
+
+    const pick = (k: Browser, label: string) =>
+      h(
+        "button",
+        {
+          type: "button",
+          "aria-pressed": String(kind === k),
+          class: `flex min-h-11 flex-1 items-center justify-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors pointer-fine:min-h-10 ${kind === k ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`,
+          onclick: () => {
+            installBrowser = k;
+            draw();
+            box.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+          },
+        },
+        browserIcon(k, 20),
+        label,
+      );
+
+    const step = (n: number, title: string, ...body: (Node | null)[]) =>
+      h(
+        "li",
+        { class: "flex gap-3" },
+        h(
+          "span",
+          {
+            class: "grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold",
+            "aria-hidden": "true",
+          },
+          String(n),
+        ),
+        h("div", { class: "min-w-0 flex-1 pt-0.5" }, h("p", { class: "font-medium" }, title), ...body),
+      );
+    const detail = (...children: (Node | string)[]) =>
+      h("p", { class: "mt-1 text-sm text-muted-foreground text-pretty" }, ...children);
+    const pasteUrl = (url: string) =>
       h(
         "div",
-        { class: "flex flex-col gap-4 sm:flex-row" },
-        option("chrome", "Chrome", "/install#chrome-and-chromium-browsers"),
-        option("firefox", "Firefox", "/install#firefox"),
+        { class: "mt-2 flex items-center gap-2 rounded-lg border bg-muted/40 py-1 pr-1 pl-3" },
+        h("code", { class: "min-w-0 flex-1 truncate font-mono text-sm" }, url),
+        copyButton(url, `Copy ${url}`),
+      );
+    const strong = (text: string) => h("strong", { class: "font-semibold text-foreground" }, text);
+    const login = (n: number) =>
+      step(
+        n,
+        "Log in to the extension",
+        detail(
+          "Click the Send As icon in your toolbar and choose ",
+          strong("Log in with Google"),
+          " with ",
+          strong(email),
+          ". Your addresses show up in Gmail's From picker on their own.",
+        ),
+      );
+    const download = (n: number) =>
+      step(
+        n,
+        "Download the extension",
+        detail(
+          "On the latest release, under Assets, download ",
+          h("code", { class: "font-mono text-foreground" }, `send-as-${kind}-….zip`),
+          ".",
+        ),
+        h(
+          "a",
+          { class: "btn btn-primary btn-sm mt-2", href: site.extension.releases, target: "_blank", rel: "noreferrer" },
+          "Download from GitHub ↗",
+        ),
+      );
+
+    const steps = store
+      ? [
+          step(
+            1,
+            `Add Send As to ${name}`,
+            h(
+              "a",
+              { class: "btn btn-primary btn-sm mt-2", href: store, target: "_blank", rel: "noreferrer" },
+              `Open ${storeName} ↗`,
+            ),
+          ),
+          login(2),
+        ]
+      : chrome
+        ? [
+            download(1),
+            step(2, "Unzip it into a folder you'll keep", detail("Chrome loads the extension from that folder.")),
+            step(
+              3,
+              "Open the extensions page and turn on Developer mode",
+              detail(
+                "Paste this into the address bar (sites can't link to it), then switch on Developer mode, top right.",
+              ),
+              pasteUrl("chrome://extensions"),
+            ),
+            step(
+              4,
+              "Click Load unpacked and choose the folder",
+              detail("Then pin Send As from the puzzle-piece menu so its icon stays in your toolbar."),
+            ),
+            login(5),
+          ]
+        : [
+            download(1),
+            step(
+              2,
+              "Open Firefox's add-on debugging page",
+              detail("Paste this into the address bar (sites can't link to it)."),
+              pasteUrl("about:debugging#/runtime/this-firefox"),
+            ),
+            step(
+              3,
+              "Click Load Temporary Add-on and choose the zip",
+              detail(
+                "Firefox removes temporary add-ons when it closes, so repeat this after a restart until the Firefox Add-ons listing is live.",
+              ),
+            ),
+            login(4),
+          ];
+
+    box.replaceChildren(
+      h(
+        "div",
+        { class: "flex gap-1 rounded-xl border bg-muted p-1", role: "group", "aria-label": "Your browser" },
+        pick("chrome", "Chrome"),
+        pick("firefox", "Firefox"),
       ),
+      h(
+        "p",
+        { class: "mt-3 text-sm text-muted-foreground text-pretty" },
+        store
+          ? `Install it from ${storeName}, then log in.`
+          : `Send As isn't in ${storeName} yet, so it installs from GitHub. Takes about a minute.${chrome ? " Works the same in Edge, Brave and other Chromium browsers." : ""}`,
+      ),
+      h("ol", { class: "mt-5 grid gap-5" }, ...steps),
+      h(
+        "div",
+        { class: "mt-6 flex flex-wrap items-center gap-3 border-t pt-5" },
+        ...footer.filter((n): n is Node => !!n),
+        h(
+          "a",
+          { class: "btn btn-secondary", href: "https://mail.google.com/", target: "_blank", rel: "noreferrer" },
+          "Open Gmail ↗",
+        ),
+        h(
+          "a",
+          { class: "link text-sm", href: chrome ? "/install#chrome-and-chromium-browsers" : "/install#firefox" },
+          "Full install guide",
+        ),
+      ),
+    );
+  };
+  draw();
+  return box;
+}
+
+function doneView(): (Node | null)[] {
+  return [
+    ...heading(
+      "Step 5 of 5",
+      "Install the browser extension",
+      "Send As works inside Gmail through a small browser extension. Install it on each computer you send from.",
     ),
+    card(installGuide(me?.email ?? session?.email ?? "your Google account")),
     h(
       "div",
       { class: "mt-6 flex justify-center" },
@@ -1416,6 +1592,7 @@ function doneView(): (Node | null)[] {
         "Go to your dashboard →",
         async () => {
           onboarding = false;
+          history.replaceState(null, "", location.pathname);
           await refresh();
         },
         "btn btn-ghost",
@@ -1432,6 +1609,33 @@ async function openPortal() {
   location.assign(url);
 }
 
+/** The dashboard's sections, one at a time, chosen by the URL hash (so links, Back and reloads keep the tab). */
+const TABS = [
+  { id: "addresses", label: "Addresses" },
+  { id: "domains", label: "Domains" },
+  { id: "extension", label: "Extension" },
+  { id: "billing", label: "Billing" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+function currentTab(): Tab {
+  const id = location.hash.slice(1);
+  return TABS.find((t) => t.id === id)?.id ?? "addresses";
+}
+
+/** A new address is possible unless an invoice is unpaid or the plan already has more addresses than it pays for. */
+const canAdd = (m: Me) => !isPastDue(m) && m.billing.addresses <= m.billing.quantity;
+
+function startAdding() {
+  addingInDone = true;
+  purchase = null;
+  if (currentTab() !== "addresses") history.pushState(null, "", "#addresses");
+  render();
+  const input = root.querySelector<HTMLInputElement>("#add-email");
+  input?.focus({ preventScroll: true });
+  input?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
 function notice(tone: "danger" | "warning", text: string, action: HTMLElement | null = null) {
   return h(
     "div",
@@ -1444,10 +1648,10 @@ function notice(tone: "danger" | "warning", text: string, action: HTMLElement | 
   );
 }
 
+/** Problems that stop sending. Pending DNS is in the setup checklist instead. */
 function dashboardAlerts(m: Me): (HTMLElement | null)[] {
   const pastDue = isPastDue(m);
   const overLimit = m.billing.addresses - m.billing.quantity;
-  const pending = pendingDomains(m.addresses);
   const cancelAt = summary?.cancelAt ?? null;
   return [
     pastDue
@@ -1470,21 +1674,141 @@ function dashboardAlerts(m: Me): (HTMLElement | null)[] {
           button("Keep my plan", openPortal, "btn btn-secondary btn-sm shrink-0"),
         )
       : null,
-    !pastDue && pending.length
-      ? notice(
-          "warning",
-          pending.length === 1
-            ? `${pending[0]} still needs DNS. Its addresses can't send until it's verified.`
-            : `${pending.length} domains still need DNS. Their addresses can't send until they're verified.`,
-          h("a", { class: "btn btn-secondary btn-sm shrink-0", href: "#domains" }, "Set up DNS"),
-        )
-      : null,
   ];
+}
+
+/** "Finish setting up": paid → verify domains → install the extension. Gone once everything is done. */
+function setupChecklist(m: Me): HTMLElement | null {
+  if (isPastDue(m)) return null;
+  const pending = pendingDomains(m.addresses);
+  const domainCount = new Set(m.addresses.map((a) => domainOf(a.email))).size;
+  const steps = [
+    {
+      done: true,
+      title: "Choose your addresses and subscribe",
+      detail: `${plural(m.billing.addresses)} on your plan.`,
+    },
+    {
+      done: pending.length === 0,
+      title: domainCount > 1 ? "Verify your domains" : "Verify your domain",
+      detail: pending.length
+        ? `${pending.join(", ")} ${pending.length === 1 ? "needs" : "need"} a few DNS records (about 2 minutes). Addresses can't send until their domain is verified.`
+        : "Every domain is verified.",
+      href: "#domains",
+      cta: "Set up DNS",
+    },
+    {
+      done: extensionInstalled(),
+      title: "Install the extension and log in",
+      detail: `Add Send As to Chrome or Firefox, then log in with Google as ${m.email}.`,
+      href: "#extension",
+      cta: "Install",
+    },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+  if (doneCount === steps.length) return null;
+  const next = steps.findIndex((s) => !s.done);
+  return h(
+    "section",
+    { class: "card mt-6 p-5 sm:p-6", "aria-labelledby": "checklist-title" },
+    h(
+      "div",
+      { class: "flex flex-wrap items-baseline justify-between gap-2" },
+      h("h2", { class: "text-lg font-semibold", id: "checklist-title" }, "Finish setting up"),
+      h("span", { class: "text-sm text-muted-foreground" }, `${doneCount} of ${steps.length} done`),
+    ),
+    h(
+      "div",
+      { class: "mt-3 grid grid-cols-3 gap-1.5", "aria-hidden": "true" },
+      ...steps.map((s) => h("span", { class: `h-1.5 rounded-full ${s.done ? "bg-primary" : "bg-muted"}` })),
+    ),
+    h(
+      "ol",
+      { class: "mt-5 grid gap-4" },
+      ...steps.map((s, i) =>
+        h(
+          "li",
+          { class: "flex flex-wrap items-start gap-3 sm:flex-nowrap" },
+          h(
+            "span",
+            {
+              class: `grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${s.done ? "bg-success-soft text-success" : i === next ? "bg-primary text-primary-foreground" : "border text-muted-foreground"}`,
+              "aria-hidden": "true",
+            },
+            s.done ? "✓" : String(i + 1),
+          ),
+          h(
+            "div",
+            { class: "min-w-0 flex-1 basis-52 pt-0.5" },
+            h(
+              "p",
+              { class: `font-medium ${s.done ? "text-muted-foreground" : ""}` },
+              h("span", { class: "sr-only" }, s.done ? "Done: " : "To do: "),
+              s.title,
+            ),
+            s.done ? null : h("p", { class: "mt-0.5 text-sm text-muted-foreground text-pretty" }, s.detail),
+          ),
+          !s.done && s.href
+            ? h(
+                "a",
+                { class: `btn btn-sm ml-10 sm:ml-0 ${i === next ? "btn-primary" : "btn-secondary"}`, href: s.href },
+                `${s.cta} →`,
+              )
+            : null,
+        ),
+      ),
+    ),
+  );
+}
+
+function tabBar(m: Me, active: Tab): HTMLElement {
+  const pending = pendingDomains(m.addresses).length;
+  const count = (text: string, srText: string, tone = "bg-muted text-muted-foreground") =>
+    h(
+      "span",
+      { class: `badge tabular-nums ${tone}` },
+      text,
+      srText ? h("span", { class: "sr-only" }, ` ${srText}`) : null,
+    );
+  const extra: Record<Tab, HTMLElement | null> = {
+    // Informational only, so it gives way on narrow phones (the four tabs then fit at 390px without scrolling).
+    addresses: h("span", { class: "max-sm:hidden" }, count(String(m.addresses.length), "")),
+    domains: pending ? count(String(pending), "need DNS", "bg-warning-soft text-warning") : null,
+    extension: null,
+    billing: isPastDue(m) ? count("!", "payment overdue", "bg-danger-soft text-danger") : null,
+  };
+  return h(
+    "nav",
+    { class: "-mx-4 mt-8 overflow-x-auto px-4 sm:mx-0 sm:px-0", "aria-label": "Account sections" },
+    h(
+      "ul",
+      { class: "flex min-w-max border-b sm:gap-1" },
+      ...TABS.map((t) =>
+        h(
+          "li",
+          {},
+          h(
+            "a",
+            {
+              href: `#${t.id}`,
+              "data-tab": t.id,
+              "aria-current": t.id === active ? "page" : undefined,
+              class: `-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 px-2 text-sm sm:gap-2 sm:px-3 font-medium whitespace-nowrap transition-colors pointer-fine:min-h-10 ${t.id === active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"}`,
+            },
+            t.label,
+            extra[t.id],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 function addressesCard(m: Me): HTMLElement {
   const pastDue = isPastDue(m);
   const paying = m.billing.addresses;
+  const unitCents = billingNumbers(m).unitCents;
+  const free = m.billing.quantity - paying;
   return card(
     h(
       "div",
@@ -1492,50 +1816,99 @@ function addressesCard(m: Me): HTMLElement {
       h("h2", { class: "text-xl font-semibold" }, "Addresses"),
       h("span", { class: "text-sm text-muted-foreground" }, `${plural(paying)} on your plan · ${usd(paying)}/month`),
     ),
+    pastDue ? null : addAddressSection(m, free),
     addressList(m.addresses, !pastDue, true, true),
-    pastDue ? null : addAddressSection(m, m.billing.quantity - paying, paying - m.billing.quantity),
+    canAdd(m) && !addingInDone
+      ? h(
+          "button",
+          {
+            type: "button",
+            class:
+              "mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground pointer-fine:min-h-10",
+            onclick: startAdding,
+          },
+          free > 0 ? "+ Add another address" : `+ Add another address · ${formatCents(unitCents)}/month`,
+        )
+      : null,
   );
 }
 
-/** Verified domains as a list; pending ones get their DNS records (re-checked automatically). */
-function domainsCard(m: Me): HTMLElement | null {
+/** One row per domain; a pending domain opens its DNS records (re-checked automatically) one at a time. */
+function domainsCard(m: Me): HTMLElement {
   const domains = [...new Set(m.addresses.map((a) => domainOf(a.email)))];
-  if (!domains.length) return null;
   const pending = new Set(pendingDomains(m.addresses));
   const pastDue = isPastDue(m);
-  const listed = pastDue ? domains : domains.filter((d) => !pending.has(d));
-  const count = (d: string) => m.addresses.filter((a) => domainOf(a.email) === d).length;
+  const open = openDomain === undefined ? ([...pending][0] ?? null) : openDomain;
+  const addressesOf = (d: string) => m.addresses.filter((a) => domainOf(a.email) === d).map((a) => a.email);
   return h(
     "section",
-    { class: "card mt-6 scroll-mt-24 p-5 sm:p-7", id: "domains", "aria-labelledby": "domains-title" },
+    { class: "card mt-6 p-5 sm:p-7", "aria-labelledby": "domains-title" },
     h(
       "div",
       { class: "flex flex-wrap items-baseline justify-between gap-2" },
       h("h2", { class: "text-xl font-semibold", id: "domains-title" }, "Domains"),
-      h(
-        "span",
-        { class: "text-sm text-muted-foreground" },
-        `${domains.length - pending.size} of ${domains.length} verified`,
-      ),
+      domains.length
+        ? h(
+            "span",
+            { class: "text-sm text-muted-foreground" },
+            `${domains.length - pending.size} of ${domains.length} verified`,
+          )
+        : null,
     ),
-    listed.length
+    h(
+      "p",
+      { class: "mt-1 text-sm text-muted-foreground text-pretty" },
+      domains.length
+        ? "Each domain needs a few DNS records before its addresses can send. We check automatically while this page is open."
+        : "Add an address to set up its domain.",
+    ),
+    domains.length
       ? h(
           "ul",
           { class: "mt-5 divide-y rounded-xl border" },
-          ...listed.map((d) =>
-            h(
+          ...domains.map((d) => {
+            const needs = pending.has(d);
+            const expanded = needs && !pastDue && open === d;
+            return h(
               "li",
-              { class: "flex flex-wrap items-center gap-3 px-4 py-3" },
-              h("span", { class: "min-w-0 flex-1 truncate font-medium" }, d),
-              h("span", { class: "text-sm text-muted-foreground" }, plural(count(d))),
-              pending.has(d)
-                ? h("span", { class: "badge bg-warning-soft text-warning" }, "DNS needed")
-                : h("span", { class: "badge bg-success-soft text-success" }, "✓ Verified"),
-            ),
-          ),
+              {},
+              h(
+                "div",
+                { class: "flex flex-wrap items-center gap-3 px-4 py-3" },
+                h(
+                  "div",
+                  { class: "min-w-0 flex-1 basis-40" },
+                  h("p", { class: "truncate font-medium" }, d),
+                  h("p", { class: "truncate text-sm text-muted-foreground" }, addressesOf(d).join(", ")),
+                ),
+                needs
+                  ? h("span", { class: "badge bg-warning-soft text-warning" }, "DNS needed")
+                  : h("span", { class: "badge bg-success-soft text-success" }, "✓ Verified"),
+                needs && !pastDue
+                  ? h(
+                      "button",
+                      {
+                        type: "button",
+                        "data-domain-toggle": d,
+                        "aria-expanded": String(expanded),
+                        class: `btn btn-sm ${expanded ? "btn-ghost" : "btn-primary"}`,
+                        onclick: () => {
+                          openDomain = expanded ? null : d;
+                          render();
+                          root
+                            .querySelector<HTMLElement>(`[data-domain-toggle="${CSS.escape(d)}"]`)
+                            ?.focus({ preventScroll: true });
+                        },
+                      },
+                      expanded ? "Hide records" : "Set up DNS",
+                    )
+                  : null,
+              ),
+              expanded ? h("div", { class: "px-3 pb-3 sm:px-4 sm:pb-4" }, dnsPanel(d, { compact: true })) : null,
+            );
+          }),
         )
       : null,
-    ...(pastDue ? [] : [...pending].map((d) => dnsPanel(d))),
   );
 }
 
@@ -1589,45 +1962,86 @@ function billingCard(m: Me): HTMLElement {
       h(
         "p",
         { class: "text-sm text-muted-foreground" },
-        "Invoices, receipts, your card and cancelling. Add or remove addresses above.",
+        "Invoices, receipts, your card and cancelling. Add or remove addresses on the ",
+        h("a", { class: "link", href: "#addresses" }, "Addresses"),
+        " tab.",
       ),
     ),
   );
 }
 
 function extensionCard(m: Me): HTMLElement {
+  const installed = extensionInstalled();
   return card(
-    h("h2", { class: "text-xl font-semibold" }, "Browser extension"),
-    h(
-      "p",
-      { class: "mt-2 text-muted-foreground text-pretty" },
-      "Click the Send As icon in your toolbar and choose ",
-      h("strong", {}, "Log in with Google"),
-      ` with ${m.email}. Addresses you add here show up in Gmail's From picker on their own.`,
-    ),
     h(
       "div",
-      { class: "mt-5 flex flex-wrap gap-3" },
-      h("a", { class: "btn btn-secondary", href: "/install#chrome-and-chromium-browsers" }, "Install for Chrome"),
-      h("a", { class: "btn btn-secondary", href: "/install#firefox" }, "Install for Firefox"),
-      h(
-        "a",
-        { class: "btn btn-ghost", href: "https://mail.google.com/", target: "_blank", rel: "noreferrer" },
-        "Open Gmail ↗",
-      ),
+      { class: "flex flex-wrap items-center justify-between gap-2" },
+      h("h2", { class: "text-xl font-semibold" }, "Install the extension"),
+      installed ? h("span", { class: "badge bg-success-soft text-success" }, "✓ Installed here") : null,
     ),
+    h(
+      "p",
+      { class: "mt-1 mb-5 text-sm text-muted-foreground text-pretty" },
+      "Send As adds its From picker to Gmail through a browser extension. Install it on each computer you send from.",
+    ),
+    installGuide(m.email, [
+      installed
+        ? null
+        : h(
+            "button",
+            {
+              type: "button",
+              class: "btn btn-primary",
+              onclick: () => {
+                localStorage.setItem(EXTENSION_KEY, "1");
+                toast("Nice. Open Gmail and pick your address in the From field.");
+                render();
+              },
+            },
+            "I've installed it",
+          ),
+    ]),
     gmailFilterHelper(m.addresses),
   );
 }
 
 function dashboardView(m: Me): (Node | null)[] {
+  const tab = currentTab();
+  const paying = m.billing.addresses;
+  const unitCents = billingNumbers(m).unitCents;
+  const free = m.billing.quantity - paying;
+  const renewal = summary?.cancelAt
+    ? `ends ${formatDate(summary.cancelAt)}`
+    : summary?.renewsAt
+      ? `renews ${formatDate(summary.renewsAt)}`
+      : null;
   return [
-    ...heading(null, "Your account", "Your send-as addresses, their DNS, and billing."),
+    h(
+      "div",
+      { class: "flex flex-wrap items-end justify-between gap-x-6 gap-y-4" },
+      h(
+        "div",
+        { class: "min-w-0" },
+        ...heading(null, "Your account", [plural(paying), `${usd(paying)}/month`, renewal].filter(Boolean).join(" · ")),
+      ),
+      canAdd(m)
+        ? h(
+            "button",
+            { type: "button", class: "btn btn-primary w-full sm:w-auto", onclick: startAdding },
+            free > 0 ? "+ Add address" : `+ Add address · ${formatCents(unitCents)}/mo`,
+          )
+        : null,
+    ),
     ...dashboardAlerts(m),
-    addressesCard(m),
-    domainsCard(m),
-    billingCard(m),
-    extensionCard(m),
+    setupChecklist(m),
+    tabBar(m, tab),
+    tab === "domains"
+      ? domainsCard(m)
+      : tab === "extension"
+        ? extensionCard(m)
+        : tab === "billing"
+          ? billingCard(m)
+          : addressesCard(m),
   ];
 }
 
@@ -1644,12 +2058,16 @@ function mount(view: View, nodes: (Node | null)[]) {
         h("button", { type: "button", class: "link shrink-0", onclick: () => (signOut(), render()) }, "Sign out"),
       )
     : null;
+  // The dashboard's tabs and DNS records get a little more room than the one-column setup steps.
+  root.parentElement?.classList.toggle("max-w-3xl", view === "dashboard");
+  root.parentElement?.classList.toggle("max-w-2xl", view !== "dashboard");
   root.replaceChildren(...[header, progress(view), ...nodes].filter((n): n is Node => !!n));
   root.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
 }
 
 function render() {
   const view = viewFor({ signedIn: !!session, me, readyToActivate, awaitingPayment, dnsLater, onboarding });
+  currentView = view;
   if (view !== "dns") {
     dnsDomains = null;
     dnsIndex = 0;
@@ -1762,6 +2180,7 @@ async function start() {
   const sessionId = url.searchParams.get("session_id");
   const installed = url.searchParams.has("installed"); // opened by the extension right after it was installed
   if (checkout || sessionId || installed) history.replaceState(null, "", url.pathname);
+  if (installed) localStorage.setItem(EXTENSION_KEY, "1");
   if (installed)
     toast(
       session
@@ -1777,5 +2196,12 @@ async function start() {
   if (checkout === "success" && session) return confirmPayment(sessionId);
   await refresh({ initial: true });
 }
+
+// Dashboard tabs live in the URL hash: switching tabs (links, Back/Forward) re-renders and keeps focus on the tab.
+window.addEventListener("hashchange", () => {
+  if (currentView !== "dashboard") return;
+  render();
+  root.querySelector<HTMLElement>('[data-tab][aria-current="page"]')?.focus({ preventScroll: true });
+});
 
 void start();
