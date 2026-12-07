@@ -2,22 +2,24 @@
 layout: ../layouts/GuideLayout.astro
 title: Install the Send As extension
 crumb: Install
-description: Send As is an open-source extension for Chrome and Firefox. The store listings aren't live yet, so install it from GitHub in a few clicks.
+description: Send As is an open-source extension for Chrome and Firefox. Get it from Firefox Add-ons, or install it in Chrome from GitHub in a few clicks.
 published: December 1, 2026
-updated: December 1, 2026
+updated: December 7, 2026
 ---
 
 Send As is an open-source (MIT) browser extension. There is **no account to create**: you install it, tell it how to send, and a From picker appears in Gmail.
 
-> **Not in the stores yet.** The Chrome Web Store and Firefox Add-ons listings are not live. Until they are, install from the [GitHub repository](https://github.com/sagivo/send-as) as below. This page will link the store listings once they exist.
+> **Firefox:** [get Send As from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/).
+>
+> **Chrome:** the Chrome Web Store listing isn't live yet, so install it from the [GitHub repository](https://github.com/sagivo/send-as) as below. This page will link the listing once it exists.
 
 ## Choose your browser
 
-| Browser                       | Status                          | How                                                  |
-| ----------------------------- | ------------------------------- | ---------------------------------------------------- |
-| Chrome, Edge, Brave (desktop) | Web Store listing: **soon**     | [Install from GitHub](#chrome-and-chromium-browsers) |
-| Firefox (desktop)             | Add-ons (AMO) listing: **soon** | [Install from GitHub](#firefox)                      |
-| Gmail mobile apps, Safari     | Not supported                   | The Gmail apps don't run extensions                  |
+| Browser                       | Status                      | How                                                                 |
+| ----------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| Chrome, Edge, Brave (desktop) | Web Store listing: **soon** | [Install from GitHub](#chrome-and-chromium-browsers)                |
+| Firefox (desktop)             | On Firefox Add-ons          | [Add to Firefox](https://addons.mozilla.org/firefox/addon/send-as/) |
+| Gmail mobile apps, Safari     | Not supported               | The Gmail apps don't run extensions                                 |
 
 ## Chrome and Chromium browsers
 
@@ -31,9 +33,11 @@ Chrome may show a banner about developer-mode extensions when you restart. That 
 
 ## Firefox
 
-1. Download the latest **firefox** zip from **Releases** on GitHub.
-2. Go to `about:debugging#/runtime/this-firefox` and click **Load Temporary Add-on**, then choose the zip (or its `manifest.json`).
-3. Temporary add-ons are removed when Firefox closes, so repeat this after a restart until the AMO listing is live.
+1. Open [Send As on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) and click **Add to Firefox**.
+2. Approve the permissions Firefox lists (see [below](#what-permissions-the-extension-asks-for)).
+3. Pin the Send As icon from the extensions (puzzle-piece) menu so you can find its settings.
+
+Firefox updates it automatically.
 
 ## After installing
 
@@ -56,4 +60,4 @@ It asks for no Google account access and no access to other sites. The [privacy 
 
 ## Updating and removing
 
-Download the new release zip and replace the folder (then reload the extension on `chrome://extensions`). To remove it, delete the extension from your browser; its stored settings go with it. If you deployed a relay, [delete it from your Cloudflare account](/docs/relay#update-or-delete-your-relay).
+Firefox updates the extension by itself. In Chrome, download the new release zip and replace the folder (then reload the extension on `chrome://extensions`). To remove it, delete the extension from your browser; its stored settings go with it. If you deployed a relay, [delete it from your Cloudflare account](/docs/relay#update-or-delete-your-relay).

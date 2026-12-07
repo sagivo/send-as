@@ -43,12 +43,12 @@ The one Google sign-in in the product is for the [hosted Send As relay](/docs/ho
 
 Be clear-eyed about these.
 
-| Cost                           | What it means for you                                                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Fragility                      | Gmail's markup can change without notice and break the picker.                                                                   |
-| Fix latency                    | A fix needs an extension update, and updates can wait on a store review (we are not in the stores yet; see [install](/install)). |
-| Narrower features              | No Gmail-native scheduled send, undo send or confidential mode when sending as another address. See [limits](/docs/limits).      |
-| No real Sent folder by default | Without the Gmail API, copying into Sent needs a BCC and filter, or an IMAP app password.                                        |
+| Cost                           | What it means for you                                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fragility                      | Gmail's markup can change without notice and break the picker.                                                                                                                                                      |
+| Fix latency                    | A fix needs an extension update, and updates can wait on a store review (we are on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/), not yet in the Chrome Web Store; see [install](/install)). |
+| Narrower features              | No Gmail-native scheduled send, undo send or confidential mode when sending as another address. See [limits](/docs/limits).                                                                                         |
+| No real Sent folder by default | Without the Gmail API, copying into Sent needs a BCC and filter, or an IMAP app password.                                                                                                                           |
 
 The last one is the direct consequence of skipping the API. The [Sent copy guide](/guides/file-a-sent-copy-in-gmail) covers the options, and [why replies don't show in Sent](/blog/gmail-sent-folder-missing-alias-replies) explains the cause.
 

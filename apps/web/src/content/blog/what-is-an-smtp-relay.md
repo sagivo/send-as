@@ -73,4 +73,4 @@ No. A mail server stores mailboxes and delivers mail to other servers. A relay o
 
 ## What to do next
 
-Check whether your provider has an HTTPS API. If it does, use it directly. If it only offers SMTP, the [relay docs](/docs/relay) show how to deploy one in a few steps, and [/docs/setup](/docs/setup) shows how to connect the Send As extension, which is installed from GitHub for now ([/install](/install)).
+Check whether your provider has an HTTPS API. If it does, use it directly. If it only offers SMTP, the [relay docs](/docs/relay) show how to deploy one in a few steps, and [/docs/setup](/docs/setup) shows how to connect the Send As extension, which you get from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) or, in Chrome, install from GitHub for now ([/install](/install)).

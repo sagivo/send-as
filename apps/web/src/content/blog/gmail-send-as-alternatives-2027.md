@@ -63,7 +63,7 @@ Google says third-party accounts remain available in the Gmail mobile apps. Howe
 
 If you want to keep a free Gmail and your current host, forwarding handles receiving, and something else has to handle sending. Google warns that third-party "Send as" replacement tools often need credentials or OAuth tokens, which is a real risk to weigh. Ask any tool how it stores them.
 
-[Send As](/install) is one such open-source (MIT) extension. It adds a From picker to Gmail compose, reply and forward, and sends through your own provider's API (Resend, Postmark, SendGrid, Mailgun) or a relay Worker in your own Cloudflare account. It uses no Gmail API and no Gmail scopes, and credentials live in a passphrase-encrypted vault in your browser. Its limits: desktop Chrome and Firefox only, about 14 MB of attachments via its own Attach files button, and it isn't in the Chrome or Firefox stores yet, so you install from GitHub. It is not affiliated with Google.
+[Send As](/install) is one such open-source (MIT) extension. It adds a From picker to Gmail compose, reply and forward, and sends through your own provider's API (Resend, Postmark, SendGrid, Mailgun) or a relay Worker in your own Cloudflare account. It uses no Gmail API and no Gmail scopes, and credentials live in a passphrase-encrypted vault in your browser. Its limits: desktop Chrome and Firefox only, about 14 MB of attachments via its own Attach files button, and it is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) but not yet in the Chrome Web Store, so in Chrome you install from GitHub. It is not affiliated with Google.
 
 Not sure forwarding alone is enough? It is not. See [forwarding vs sending](/blog/forwarding-vs-sending-what-forwarding-cannot-do).
 

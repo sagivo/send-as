@@ -35,7 +35,7 @@ If you rely on POP fetching, switch to forwarding now; the [forwarding guide](/b
 
 1. **Use your host's webmail.** Simplest and free: log in to the webmail your host provides and reply from there. You lose the single Gmail inbox for sending, but nothing breaks. See [use your host's webmail instead of Gmail](/blog/use-your-hosts-webmail-instead-of-gmail).
 2. **Use a desktop or mobile mail app.** Add both accounts to Thunderbird or Apple Mail. Google says IMAP, POP and API access to Gmail from such apps is unchanged, and third-party accounts in the Gmail mobile app are unchanged.
-3. **Use a tool that keeps the Gmail From picker on desktop.** Send As is one: a Chrome and Firefox extension that sends through your host's SMTP via a small relay in your own Cloudflare account. It is open source and not in the browser stores yet, so you install it from GitHub. Desktop only. Billing is not live and there is no charge during beta.
+3. **Use a tool that keeps the Gmail From picker on desktop.** Send As is one: a Chrome and Firefox extension that sends through your host's SMTP via a small relay in your own Cloudflare account. It is open source and on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/); it isn't in the Chrome Web Store yet, so in Chrome you [install it from GitHub](/install). Desktop only. Billing is not live and there is no charge during beta.
 4. **Move to Google Workspace.** Workspace addresses keep Send as. See [Google Workspace vs Send As](/guides/google-workspace-vs-sendas).
 
 ## What SMTP settings do I use?

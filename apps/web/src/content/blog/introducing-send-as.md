@@ -35,7 +35,7 @@ We'd rather tell you now:
 - **Attachments** aren't supported yet (planned).
 - **Mobile:** the Gmail apps don't run extensions, so it's desktop Chrome and Firefox only.
 - **Gmail can change its page.** There is no official API for adding to compose, so a Gmail update can break the integration. The Gmail-facing code lives in one small module so it can be fixed quickly, and when it can't find what it needs the extension steps aside and Gmail sends normally.
-- **Not in the stores yet.** The Chrome Web Store and Firefox Add-ons listings aren't live; for now you [install from GitHub](/install).
+- **Firefox Add-ons, Chrome soon.** Send As is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/). The Chrome Web Store listing isn't live yet; in Chrome you [install from GitHub](/install).
 
 ## Try it
 

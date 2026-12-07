@@ -88,4 +88,4 @@ Think about who else sends as your address: an invoicing tool, a contact form, a
 
 ## What to do next
 
-Take your filled-in worksheet to the [pre-shutdown checklist](/blog/before-gmail-send-as-ends-checklist) and put dates on each step. If your answer is "custom domain, free Gmail", [Send As](/docs/setup) is one open-source option among several: it adds a From picker in desktop Chrome and Firefox, does not work on mobile, is not in the browser stores yet, and has no charge during the beta since billing is not live.
+Take your filled-in worksheet to the [pre-shutdown checklist](/blog/before-gmail-send-as-ends-checklist) and put dates on each step. If your answer is "custom domain, free Gmail", [Send As](/docs/setup) is one open-source option among several: it adds a From picker in desktop Chrome and Firefox, does not work on mobile, is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) but not yet in the Chrome Web Store, and has no charge during the beta since billing is not live.

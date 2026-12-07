@@ -74,7 +74,7 @@ Billing isn't live. Nothing can be purchased today and there is no charge during
 
 ## What do all routes share?
 
-The same extension, the same From picker, the same BCC-and-filter copy, and the same limits (no mobile, attachment cap, Gmail can change its page). See [the limits page](/docs/limits). The extension isn't in the stores yet, so [install it from GitHub](/install).
+The same extension, the same From picker, the same BCC-and-filter copy, and the same limits (no mobile, attachment cap, Gmail can change its page). See [the limits page](/docs/limits). Get the extension from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/); it isn't in the Chrome Web Store yet, so in Chrome [install it from GitHub](/install).
 
 ## Can I mix routes?
 

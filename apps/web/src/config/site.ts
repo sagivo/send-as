@@ -27,7 +27,7 @@ export const site = {
    */
   extension: {
     chromeStore: null as string | null,
-    firefoxStore: null as string | null,
+    firefoxStore: "https://addons.mozilla.org/firefox/addon/send-as/" as string | null,
     releases: "https://github.com/sagivo/send-as/releases/latest",
   },
   nav: [

@@ -72,4 +72,4 @@ A few details are unclear in Google's notice, most notably sending from third-pa
 
 ## What to do next
 
-For the full picture and your options, read [the overview of the January 2027 change](/blog/gmail-send-mail-as-ending-january-2027). If you keep a free Gmail and a custom domain and want the From picker in compose, [Send As](/docs/setup) is one open-source option for desktop Chrome and Firefox. It is not in the browser stores yet and billing is not live, so there is no charge during the beta.
+For the full picture and your options, read [the overview of the January 2027 change](/blog/gmail-send-mail-as-ending-january-2027). If you keep a free Gmail and a custom domain and want the From picker in compose, [Send As](/docs/setup) is one open-source option for desktop Chrome and Firefox. It is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) (Chrome installs from GitHub for now) and billing is not live, so there is no charge during the beta.

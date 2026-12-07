@@ -51,7 +51,7 @@ The agency then has no sending credentials to look after. Pricing is per user, s
 
 The planned price is $10 per send-as address per month with unlimited addresses, so ten client addresses would be ten units. Billing is not live and nothing can be bought, so there is no charge during the beta. See [pricing](/pricing) and the [hosted docs](/docs/hosted). Compare [hosted relay vs manual setup](/blog/hosted-relay-vs-manual-setup).
 
-Its limits: no mobile apps, roughly 14 MB attachments via its own Attach files button, not in the stores yet, and it is not affiliated with Google. Hosted sending is limited to verified domains owned by the signed-in user, so confirm each client domain is verified under the right account.
+Its limits: no mobile apps, roughly 14 MB attachments via its own Attach files button, on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) but not yet in the Chrome Web Store, and it is not affiliated with Google. Hosted sending is limited to verified domains owned by the signed-in user, so confirm each client domain is verified under the right account.
 
 ## DNS checks for each client domain
 

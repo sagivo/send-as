@@ -67,7 +67,7 @@ Two honest caveats. The copy lands under a label, not in Gmail's system Sent fol
 
 ## What if Gmail changes its page?
 
-Then the picker may break. Each required anchor is checked, and when one is missing the extension **fails open**: no picker, Gmail's Send untouched, and the popup says Gmail's layout changed. You lose the feature until an update ships, but you never lose the ability to send. Updates depend on how you installed; the extension isn't in the Chrome or Firefox stores yet, so you [install it from GitHub](/install).
+Then the picker may break. Each required anchor is checked, and when one is missing the extension **fails open**: no picker, Gmail's Send untouched, and the popup says Gmail's layout changed. You lose the feature until an update ships, but you never lose the ability to send. Updates depend on how you installed: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) updates it automatically, while in Chrome (not in the Web Store yet) you [install it from GitHub](/install) and update by hand.
 
 ## What it does not do
 

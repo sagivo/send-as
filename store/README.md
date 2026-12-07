@@ -1,6 +1,6 @@
 # Store submission package
 
-Everything needed to submit Send As to the **Chrome Web Store** and **Firefox Add-ons (AMO)**. Nothing here has been submitted: both stores need an account and credentials that only the owner can provide (see "What you need to provide").
+Everything needed to submit Send As to the **Chrome Web Store** and **Firefox Add-ons (AMO)**. Firefox is live at <https://addons.mozilla.org/firefox/addon/send-as/>; the Chrome Web Store listing is not yet. When it goes live, set `extension.chromeStore` in `apps/web/src/config/site.ts` and update `/install` and the blog posts that say Chrome installs from GitHub.
 
 ## Build the upload files
 

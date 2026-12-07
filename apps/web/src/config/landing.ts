@@ -161,7 +161,7 @@ export const faqs = [
   },
   {
     q: "Is it in the Chrome Web Store or Firefox Add-ons?",
-    a: "Not yet. Neither listing is live. For now you install it from the GitHub repository, either from a release zip or by loading the folder unpacked. The install page walks through it.",
+    a: "Firefox: yes, install it from Firefox Add-ons. Chrome: not yet, so for now you install it from the GitHub repository by loading the release zip unpacked. The install page links both.",
   },
   {
     q: "What does it cost?",

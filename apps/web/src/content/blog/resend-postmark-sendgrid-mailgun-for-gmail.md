@@ -88,4 +88,4 @@ If something fails, the cause is almost always a DNS record that hasn't propagat
 
 ## What to do next
 
-Choose a provider from the tables, then follow [the setup guide](/docs/setup) or the [manual route A](/docs/manual). The extension isn't in the browser stores yet, so [install it from GitHub](/install) first.
+Choose a provider from the tables, then follow [the setup guide](/docs/setup) or the [manual route A](/docs/manual). Install the extension first: from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/), or in Chrome [from GitHub](/install) (the Chrome Web Store listing isn't live yet).

@@ -80,4 +80,4 @@ Many hosts let a mailbox keep mail and forward a copy at the same time. If you a
 
 ## What to do next
 
-Set up forwarding now so incoming mail is safe, then decide how you will send. If you want to keep a From picker in Gmail on desktop Chrome or Firefox, the [Send As setup guide](/docs/setup) walks through it; note that the extension is not in the browser stores yet, so you install it from GitHub via [/install](/install).
+Set up forwarding now so incoming mail is safe, then decide how you will send. If you want to keep a From picker in Gmail on desktop Chrome or Firefox, the [Send As setup guide](/docs/setup) walks through it; get the extension from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/), or in Chrome install it from GitHub via [/install](/install).

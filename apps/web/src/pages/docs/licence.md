@@ -48,6 +48,6 @@ If a licence lapses, sending keeps working for a few days (a grace period) so a 
 ## Not decided or not built yet
 
 - How keys are delivered and renewed each month (by email after checkout, or issued by hand at first) is not built. This page will be updated when billing opens.
-- The Chrome Web Store and Firefox listings aren't live yet either; see [install](/install).
+- Send As is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/); the Chrome Web Store listing isn't live yet. See [install](/install).
 
 Questions about pricing? See the [pricing page](/pricing).
