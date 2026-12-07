@@ -26,7 +26,7 @@ With the Send As relay, setup happens on the website (`/app`): sign in with Goog
 ```sh
 bun install
 bun run setup            # creates env files, builds the extension
-bun run dev              # website :4321 · relay :8788 · extension rebuilds on change
+bun run dev              # website :4321 · relay :8788 · licence :8789 · hosted :8790 · extension rebuilds on change
 ```
 
 Load the extension:
@@ -85,7 +85,7 @@ See the website's [privacy model](apps/web/src/pages/docs/privacy-model.md) and 
 
 - **Gmail's DOM is a moving target.** All of it is behind `apps/extension/src/gmail/` (selectors + `ComposeHandle`). If the extension reports "Gmail's layout changed" in its popup, fix `selectors.ts` and the fixture in `apps/extension/test/fixtures/`. Selectors haven't been validated against a live Gmail session by the authors' automation; test in a real account before releasing.
 - **Web app** pins TypeScript 6 (`astro check` doesn't support 7.0); the other workspaces use TypeScript 7.
-- **Wrangler runs on Node** (`wrangler dev` fails under the Bun runtime): scripts call plain `wrangler`. Astro and tests run on Bun.
+- **Wrangler runs on Node** (`wrangler dev` fails under the Bun runtime): scripts call plain `wrangler`. If `node` isn't on PATH, `bun run` quietly runs Wrangler on Bun and every request gets a 503, so `bun run dev` finds a real Node itself (PATH, nvm, volta, fnm, Homebrew) and stops with an error if there isn't one. Astro and tests run on Bun.
 - Started from the [fast-starter](https://github.com/sagivo/fast-starter) template; its auth/billing/API pieces were removed because this product keeps no server-side state.
 
 ## License

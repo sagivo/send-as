@@ -4,7 +4,7 @@ Send As: a browser extension (Chrome MV3 + Firefox) that adds a "From" picker to
 
 ## Commands
 
-- `bun run dev` — website :4321, relay :8788, extension watcher. `bun run setup` once.
+- `bun run dev` (`scripts/dev.ts`) — website :4321, relay :8788, licence :8789, hosted :8790, extension watcher. It finds a real Node (PATH, nvm, volta, fnm, Homebrew) for Wrangler and refuses to start without one. `bun run setup` once.
 - `bun run typecheck` · `bun test` · `bun run build` — run all three before calling work done.
 - `bun run test:e2e` — Playwright E2E (needs `cd e2e && bunx playwright install chromium` once). It uses the **E2E build** (`bun --filter @fast/extension build:e2e` → `dist/e2e`, which pre-grants hosts because Chrome's permission prompt can't be clicked). Never package or ship `dist/e2e`.
 - `bun scripts/check-links.ts` — internal link check of `apps/web/dist` (runs in CI); `--external` also checks external links.
@@ -28,7 +28,7 @@ Send As: a browser extension (Chrome MV3 + Firefox) that adds a "From" picker to
 ## Runtime rules
 
 - Bun is the package manager and script runner. Use `bun add`, `bun run`, `bunx` — never npm/pnpm/yarn.
-- Wrangler must run on Node: call it as plain `wrangler` inside package scripts, never `bun --bun wrangler`.
+- Wrangler must run on Node: call it as plain `wrangler` inside package scripts, never `bun --bun wrangler`. If `node` isn't on PATH, `bun run` silently substitutes Bun and `wrangler dev` answers every request with a 503 (the site shows "Couldn't reach Send As"); `scripts/dev.ts` guards against this.
 - Astro runs with `bun --bun`. The web app pins TypeScript 6 (`astro check` doesn't support 7.0); the other packages use TypeScript 7.
 
 ## Architecture conventions
