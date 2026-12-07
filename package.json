@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "setup": "bun scripts/setup.ts",
-    "dev": "bun --filter './apps/*' dev",
+    "dev": "bun scripts/dev.ts",
     "build": "bun --filter @fast/web build && bun --filter @fast/extension build",
     "typecheck": "bun --filter '*' typecheck",
     "test": "bun test",
