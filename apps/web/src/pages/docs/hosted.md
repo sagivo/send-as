@@ -25,13 +25,14 @@ Everything except the Gmail part happens [on this website](/app):
 
 ## Managing your addresses
 
-Once you've subscribed, [your account](/app) opens on your dashboard every time you sign in. It shows your addresses, your domains, your billing and the extension links. Adding and removing addresses happens only there:
+Once you've subscribed, [your account](/app) opens on your dashboard every time you sign in. Until everything is ready, a **Finish setting up** checklist at the top shows what's left (verify your domains, install the extension). Below it are four tabs: **Addresses**, **Domains**, **Extension** and **Billing**. Adding and removing addresses happens only there:
 
 - **Addresses.** Every address with its status (**Ready**, **DNS needed**, or **Leaving** on a date).
-- **Add address.** Enter it and review the price: you're charged the prorated part of the current billing period to the card on file, and your monthly total goes up by $10 from the next renewal. If its domain is already verified it works straight away; otherwise its DNS records appear under **Domains**.
+- **Add address** (the button at the top of the dashboard). Enter it and review the price: you're charged the prorated part of the current billing period to the card on file, and your monthly total goes up by $10 from the next renewal. If its domain is already verified it works straight away; otherwise the **Domains** tab opens with its DNS records.
 - **Remove an address.** There's **no refund or credit**. The address keeps working until your next renewal, then it's removed, and that renewal covers one address fewer. Until then you can choose **Keep** on it at no charge. After that, adding it back is a new purchase. Your last address can't be removed; cancel your plan in Stripe instead.
 - **Change the display name** with **Edit**, free.
-- **Domains.** Each domain and whether it's verified. Domains still waiting show their DNS records, checked automatically.
+- **Domains.** Each domain and whether it's verified. **Set up DNS** on a waiting domain shows its records, checked automatically.
+- **Extension.** Step-by-step install for Chrome or Firefox, and how to log in to it.
 - **Billing.** Your plan, monthly total, next renewal date and the card on file. **Manage billing in Stripe** opens Stripe's billing page for invoices and receipts, changing your card, or cancelling at the end of the period. The number of addresses can't be changed there, only on your dashboard.
 
 The extension picks up changes within a few minutes, or right away when you click its icon.
