@@ -77,4 +77,4 @@ Anyone who replies from a shared address, plus the person who manages your domai
 
 ## What to do next
 
-If you have a custom domain on a regular host and want to keep Gmail's compose window, the [setup guide](/docs/setup) walks through [Send As](/install), one open-source option for desktop Chrome and Firefox. It is not in the stores yet, has no mobile support and no charge during the beta because billing is not live. If you would rather not depend on a browser extension, Workspace or your provider's app are legitimate choices.
+If you have a custom domain on a regular host and want to keep Gmail's compose window, the [setup guide](/docs/setup) walks through [Send As](/install), one open-source option for desktop Chrome and Firefox. It is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) (Chrome installs from GitHub for now), has no mobile support and no charge during the beta because billing is not live. If you would rather not depend on a browser extension, Workspace or your provider's app are legitimate choices.

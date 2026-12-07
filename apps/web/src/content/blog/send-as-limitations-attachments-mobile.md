@@ -30,7 +30,7 @@ We would rather you know before you rely on it. The authoritative list is the [l
 | Safari                              | No     |
 | Gmail apps on Android, iPhone, iPad | No     |
 
-It isn't in the Chrome or Firefox stores yet; you [install it from GitHub](/install).
+It is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/). It isn't in the Chrome Web Store yet; in Chrome you [install it from GitHub](/install).
 
 ## Can I send from my phone?
 

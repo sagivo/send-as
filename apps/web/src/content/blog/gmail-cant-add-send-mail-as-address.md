@@ -68,4 +68,4 @@ Do not paste your password into a random website that promises to fix Send as, a
 
 ## What to do next
 
-Get incoming mail forwarding right, since every route depends on it. Then choose how to send. [Send As](/docs/setup) is one open-source option that needs no new Send mail as entry in Gmail, because it works on the compose page itself; it is desktop Chrome and Firefox only, not in the stores yet, and has no charge during the beta since billing is not live.
+Get incoming mail forwarding right, since every route depends on it. Then choose how to send. [Send As](/docs/setup) is one open-source option that needs no new Send mail as entry in Gmail, because it works on the compose page itself; it is desktop Chrome and Firefox only (on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/); Chrome installs from GitHub for now), and has no charge during the beta since billing is not live.

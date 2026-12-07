@@ -71,4 +71,4 @@ Extensions update automatically in most browsers. That is convenient and also th
 
 ## What to do next
 
-Run the checklist on whichever tool you consider, including your own provider's app. If you want to evaluate Send As, start with the [privacy model](/docs/privacy-model), then [install it](/install) to inspect it. It is desktop Chrome and Firefox only, not in the stores yet, and has no charge during the beta since billing is not live.
+Run the checklist on whichever tool you consider, including your own provider's app. If you want to evaluate Send As, start with the [privacy model](/docs/privacy-model), then [install it](/install) to inspect it. It is desktop Chrome and Firefox only (on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/), not yet in the Chrome Web Store), and has no charge during the beta since billing is not live.

@@ -99,4 +99,4 @@ The product is built around send-as addresses: each one is a sender with its own
 
 ## What to do next
 
-Billing is not live, so you can try Send As now at no charge. Read the [licence docs](/docs/licence) for the plan, then [install it from GitHub](/install) and follow [the setup guide](/docs/setup).
+Billing is not live, so you can try Send As now at no charge. Read the [licence docs](/docs/licence) for the plan, then install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) or, in Chrome, [from GitHub](/install), and follow [the setup guide](/docs/setup).

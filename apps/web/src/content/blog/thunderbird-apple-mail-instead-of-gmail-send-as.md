@@ -61,7 +61,7 @@ The honest summary: a desktop client is the lowest-risk option because it adds n
 
 Yes. Many people keep forwarding into Gmail for reading and archive, and use a desktop client or webmail only for replies. That brings back the two-place problem. You can reduce it by keeping the client open on your desktop and replying from there.
 
-If you would rather reply inside Gmail, [Send As](/install) is an open-source extension that adds a From picker to Gmail and sends through your own provider's API or a relay in your own Cloudflare account. It works only in desktop Chrome and Firefox, and is not yet in the browser stores. It is not affiliated with Google.
+If you would rather reply inside Gmail, [Send As](/install) is an open-source extension that adds a From picker to Gmail and sends through your own provider's API or a relay in your own Cloudflare account. It works only in desktop Chrome and Firefox, and is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/send-as/) (not yet in the Chrome Web Store). It is not affiliated with Google.
 
 ## Security notes
 
