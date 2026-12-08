@@ -141,7 +141,7 @@ test.afterAll(async () => {
   await Promise.all([providers.stop(), sink.stop(), relay.stop()]);
 });
 
-test("first run: setup continues on the website; the popup is just a login", async () => {
+test("first run: setup continues on the website; popup signs in first and asks for passphrase only after login", async () => {
   // Setup (addresses, DNS, payment) lives on the website, so the install opens its account page.
   await expect(firstRunPage).toHaveURL("https://getsendas.com/app?installed=1");
   await firstRunPage.close();
@@ -149,16 +149,35 @@ test("first run: setup continues on the website; the popup is just a login", asy
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   const buttons = popup.getByRole("button");
-  await expect(buttons.nth(0)).toHaveText("Log in with Google");
+  await expect(buttons.nth(0)).toHaveText("Sign in with Google");
   await expect(buttons.nth(1)).toHaveText("Set it up manually");
   await expect(popup.getByRole("link", { name: /Set up your addresses on getsendas.com/ })).toHaveAttribute(
     "href",
     "https://getsendas.com/app",
   );
-  // No vault yet: logging in asks for a passphrase first (the session is stored encrypted).
-  await buttons.nth(0).click();
+  // No passphrase prompt before signing in.
+  await expect(popup.getByLabel("Passphrase")).toHaveCount(0);
+
+  // Once Google sign-in completes (held in memory-only session storage), the popup asks for a passphrase.
+  await popup.evaluate(() =>
+    (
+      globalThis as unknown as {
+        chrome: { storage: { session: { set(v: Record<string, unknown>): Promise<void> } } };
+      }
+    ).chrome.storage.session.set({
+      pendingSignIn: { email: "sam@gmail.test", token: "tok-e2e", expiresAt: Date.now() + 60_000 },
+    }),
+  );
+  await popup.reload();
+  await expect(popup.getByText("sam@gmail.test")).toBeVisible();
+  await expect(popup.getByRole("heading", { name: "Create a passphrase" })).toBeVisible();
+  await expect(popup.getByLabel("Passphrase", { exact: true })).toBeVisible();
   await expect(popup.getByLabel("Repeat passphrase")).toBeVisible();
-  await expect(popup.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Save and continue" })).toBeVisible();
+
+  // Cancelling clears the pending sign-in and returns to the sign-in button.
+  await popup.getByRole("button", { name: "Cancel" }).click();
+  await expect(popup.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await popup.close();
 });
 

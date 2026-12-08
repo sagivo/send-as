@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { createHandler, SYNC_EVERY_MS } from "../src/background/handler";
+import { createHandler, PENDING_SIGN_IN_KEY, PENDING_TTL_MS, SYNC_EVERY_MS } from "../src/background/handler";
 import { loadAccount, SESSION_SECRET_ID } from "../src/core/account";
 import { loadSettings, saveSettings } from "../src/core/settings";
 import { memoryStore } from "../src/core/store";
@@ -130,14 +130,22 @@ describe("Send As account: log in here, manage on the website", () => {
   const me = (addresses: { email: string; name: string; status: string }[]) =>
     Response.json({ ok: true, email: "sam@gmail.com", addresses, billing: { status: "active", quantity: 2 } });
 
-  function setupAccount(respond: (url: string) => Response, clock = { t: 1_000_000 }) {
+  function setupAccount(
+    respond: (url: string) => Response,
+    clock = { t: 1_000_000 },
+    opts: { customVault?: Vault; session?: ReturnType<typeof memoryStore> } = {},
+  ) {
     const requests: string[] = [];
     const openApp = mock(async () => {});
+    const onPendingChange = mock(() => {});
+    const session = opts.session ?? memoryStore();
     const h = createHandler({
       settings,
-      vault,
+      session,
+      vault: opts.customVault ?? vault,
       openOptions,
       openApp,
+      onPendingChange,
       now: () => clock.t,
       fetch: (async (url: string) => {
         requests.push(url);
@@ -145,7 +153,7 @@ describe("Send As account: log in here, manage on the website", () => {
       }) as unknown as typeof fetch,
       signIn: async () => ({ token: "tok-1", email: "sam@gmail.com" }),
     });
-    return { h, requests, openApp, clock };
+    return { h, requests, openApp, onPendingChange, session, clock };
   }
 
   test("login stores the session encrypted and pulls the website's addresses", async () => {
@@ -169,13 +177,87 @@ describe("Send As account: log in here, manage on the website", () => {
     expect(openApp).toHaveBeenCalled();
   });
 
-  test("Gmail pages can't log in, log out or sync; login needs the vault unlocked", async () => {
+  test("first-time sign-in runs Google first, holds session in memory only, then creates the vault on passphrase", async () => {
+    const freshLocal = memoryStore();
+    const freshSession = memoryStore();
+    const freshVault = new Vault(freshLocal, freshSession, 1000);
+    const { h, session, onPendingChange, openApp } = setupAccount(
+      () => me([{ email: "sam@biz.com", name: "Sam", status: "verified" }]),
+      { t: 1_000_000 },
+      { customVault: freshVault, session: freshSession },
+    );
+
+    const started = (await h({ type: "signIn" }, page)) as any;
+    expect(started).toEqual({ ok: true, email: "sam@gmail.com", needsPassphrase: true });
+    expect(onPendingChange).toHaveBeenCalledWith(true);
+    // Token is never written to local storage before encryption.
+    expect(await settings.get(PENDING_SIGN_IN_KEY)).toBeUndefined();
+    expect(await freshLocal.get("vault")).toBeUndefined();
+    // pendingSignIn exposes only the email, never the token.
+    expect(await h({ type: "pendingSignIn" }, page)).toEqual({ email: "sam@gmail.com" });
+
+    // Too-short passphrase fails without dropping the pending sign-in.
+    expect(await h({ type: "completeSignIn", passphrase: "short" }, page)).toMatchObject({ ok: false });
+    expect(await h({ type: "pendingSignIn" }, page)).toEqual({ email: "sam@gmail.com" });
+
+    // Valid passphrase creates the vault, encrypts and saves the token, clears pending, and syncs.
+    const finished = (await h({ type: "completeSignIn", passphrase: "correct horse" }, page)) as any;
+    expect(finished).toMatchObject({
+      ok: true,
+      email: "sam@gmail.com",
+      sync: { ok: true, addresses: [{ email: "sam@biz.com", ready: true }] },
+    });
+    expect(await freshVault.get(SESSION_SECRET_ID)).toBe("tok-1");
+    expect(await session.get(PENDING_SIGN_IN_KEY)).toBeUndefined();
+    expect(onPendingChange).toHaveBeenLastCalledWith(false);
+    expect(openApp).not.toHaveBeenCalled();
+  });
+
+  test("sign-in with a locked vault waits for unlock, rejects wrong passphrases, and supports cancel or expiry", async () => {
+    const { h, session, clock } = setupAccount(() => me([{ email: "sam@biz.com", name: "Sam", status: "verified" }]));
+    await vault.lock();
+
+    expect(await h({ type: "signIn" }, page)).toEqual({ ok: true, email: "sam@gmail.com", needsPassphrase: true });
+    // Wrong passphrase keeps pending alive so user can retry.
+    expect(await h({ type: "completeSignIn", passphrase: "wrong wrong" }, page)).toMatchObject({
+      ok: false,
+      message: "That passphrase is wrong.",
+    });
+    expect(await h({ type: "pendingSignIn" }, page)).toEqual({ email: "sam@gmail.com" });
+
+    // Cancel clears pending state.
+    expect(await h({ type: "cancelSignIn" }, page)).toEqual({ ok: true });
+    expect(await session.get(PENDING_SIGN_IN_KEY)).toBeUndefined();
+
+    // Pending sign-in expires after PENDING_TTL_MS.
+    await h({ type: "signIn" }, page);
+    clock.t += PENDING_TTL_MS + 1;
+    expect(await h({ type: "pendingSignIn" }, page)).toEqual({ email: null });
+    expect(await h({ type: "completeSignIn", passphrase: "correct horse" }, page)).toMatchObject({
+      ok: false,
+      code: "expired",
+    });
+
+    // Fresh sign-in + right passphrase unlocks and completes.
+    await h({ type: "signIn" }, page);
+    expect(await h({ type: "completeSignIn", passphrase: "correct horse" }, page)).toMatchObject({
+      ok: true,
+      email: "sam@gmail.com",
+    });
+    expect(await vault.isUnlocked()).toBe(true);
+    expect(await vault.get(SESSION_SECRET_ID)).toBe("tok-1");
+  });
+
+  test("Gmail pages can't log in, finish/cancel sign-in, read pending state, log out or sync", async () => {
     const { h } = setupAccount(() => me([]));
+    await vault.lock();
+    await h({ type: "signIn" }, page);
     expect(await h({ type: "signIn" }, gmail)).toMatchObject({ ok: false });
+    expect(await h({ type: "pendingSignIn" }, gmail)).toEqual({ email: null });
+    expect(await h({ type: "completeSignIn", passphrase: "correct horse" }, gmail)).toMatchObject({ ok: false });
+    expect(await h({ type: "cancelSignIn" }, gmail)).toEqual({ ok: false });
     expect(await h({ type: "signOut" }, gmail)).toEqual({ ok: false });
     expect(await h({ type: "sync" }, gmail)).toMatchObject({ ok: false });
-    await vault.lock();
-    expect(await h({ type: "signIn" }, page)).toMatchObject({ ok: false, code: "locked" });
   });
 
   test("Gmail's state request refreshes the addresses at most every few minutes", async () => {

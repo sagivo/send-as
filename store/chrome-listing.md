@@ -49,6 +49,6 @@ In January 2027 Google removes Gmail's "Send mail as" for addresses it doesn't h
 
 1. Install the extension, open Gmail (mail.google.com) and start a new message. The Send As picker appears above the recipients with "Gmail address (default)" selected and a note "Add a sending address to use this picker." With the Gmail address selected, Gmail's own Send works exactly as before.
 2. Sending from a custom address needs a sending service the user owns (their own email provider API key or relay Worker) or a Send As relay account (Google login in the toolbar popup, addresses managed on https://getsendas.com/app). Without one the extension does nothing beyond showing the picker.
-3. The toolbar popup offers "Log in with Google" (optional `identity` permission, scopes `openid email` only) and "Set it up manually" (Advanced settings: passphrase vault and the user's own provider; a connection test runs before an address is saved).
+3. The toolbar popup offers "Sign in with Google" (optional `identity` permission, scopes `openid email` only) and "Set it up manually" (Advanced settings: passphrase vault and the user's own provider; a connection test runs before an address is saved).
 
 A working test account on the Send As relay can be provided on request: support@getsendas.com.

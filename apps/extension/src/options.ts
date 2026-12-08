@@ -58,7 +58,12 @@ async function render() {
   ]);
   app.replaceChildren(
     ...[
-      h("h1", {}, "Advanced settings"),
+      h(
+        "div",
+        { class: "brand-head" },
+        h("img", { class: "logo-mark", src: "icons/128.png", alt: "", width: 28, height: 28, "aria-hidden": "true" }),
+        h("h1", { style: "margin:0" }, "Advanced settings"),
+      ),
       account
         ? h(
             "div",

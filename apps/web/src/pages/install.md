@@ -41,7 +41,7 @@ Firefox updates it automatically.
 
 ## After installing
 
-**Using the Send As relay?** Set up your addresses on [your account page](/app) first (or now). Then click the Send As icon in the toolbar and choose **Log in with Google** with the same account; your addresses appear by themselves.
+**Using the Send As relay?** Set up your addresses on [your account page](/app) first (or now). Then click the Send As icon in the toolbar and choose **Sign in with Google** with the same account; your addresses appear by themselves.
 
 **Setting it up yourself?** Click the icon, choose **Advanced settings** and follow the [manual setup guide](/docs/manual). In short:
 
