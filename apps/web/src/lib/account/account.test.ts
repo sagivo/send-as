@@ -9,6 +9,7 @@ import {
   isSubscribed,
   recordName,
   recordValue,
+  sortDnsRecords,
   type Me,
 } from "./api";
 import { stepOf, viewFor, type View } from "./flow";
@@ -82,6 +83,19 @@ describe("flow: sign in → addresses → payment → DNS → install → dashbo
     expect(isFreeWebmail("you@yourbiz.com")).toBe(false);
     expect(recordName({ name: "" })).toBe("@");
     expect(recordName({ name: "resend._domainkey" })).toBe("resend._domainkey");
+    const raw = [
+      { type: "TXT", name: "send", value: "v=spf1" },
+      { type: "MX", name: "send", value: "mx.example", priority: 10 },
+      { type: "txt", name: "resend._domainkey", value: "p=abc" },
+      { type: "CNAME", name: "rsend", value: "send.example" },
+    ];
+    expect(sortDnsRecords(raw).map((r) => `${r.type?.toUpperCase()} ${r.name}`)).toEqual([
+      "CNAME rsend",
+      "MX send",
+      "TXT resend._domainkey",
+      "TXT send",
+    ]);
+    expect(raw[0]!.type).toBe("TXT");
     expect(formatCents(0)).toBe("$0");
     expect(formatCents(500)).toBe("$5");
     expect(formatCents(550)).toBe("$5.50");

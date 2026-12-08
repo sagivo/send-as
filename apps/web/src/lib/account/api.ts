@@ -165,8 +165,12 @@ export const activeAddresses = (me: Me) => me.addresses.filter((a) => a.removeAt
 export const leavingAddresses = (me: Me) => me.addresses.filter((a) => a.removeAt != null);
 export const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 export const isFreeWebmail = (email: string) => FREE_WEBMAIL_DOMAINS.has(domainOf(email));
+export const recordType = (r: DnsRecord) => (r.type ?? "TXT").trim().toUpperCase();
 export const recordName = (r: DnsRecord) => (r.name && r.name.trim() ? r.name.trim() : "@");
 export const recordValue = (r: DnsRecord) => `${r.priority ? `${r.priority} ` : ""}${r.value ?? ""}`;
+/** Sort DNS records by type, then name, without mutating the input array. */
+export const sortDnsRecords = (records: DnsRecord[]): DnsRecord[] =>
+  [...records].sort((a, b) => recordType(a).localeCompare(recordType(b)) || recordName(a).localeCompare(recordName(b)));
 export const gmailFilterLink = (email: string) =>
   `https://mail.google.com/mail/u/0/#create-filter/from=${encodeURIComponent(email)}`;
 
