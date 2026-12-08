@@ -33,7 +33,7 @@ The manual routes need no account with us and make no request to us.
 
 ## How does the hosted relay work?
 
-1. In the extension choose **Log in with Google**. Google tells us which account you are; we don't get access to your Gmail.
+1. In the extension choose **Sign in with Google**. Google tells us which account you are; we don't get access to your Gmail.
 2. Choose a passphrase. It encrypts your sign-in in this browser, and we can't reset it.
 3. Choose your addresses: enter each one and a display name. Each is $10 a month once billing is live.
 4. After you pay, Send As shows the DNS records to add at your domain host for each new domain, and checks them until they pass.

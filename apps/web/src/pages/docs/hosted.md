@@ -20,7 +20,7 @@ Everything except the Gmail part happens [on this website](/app):
 2. **Choose your addresses**: enter each custom domain address (`you@yourbiz.com`, `sales@yourbiz.com`, etc.) and the name people see. Add or remove as many as you like; the page shows how many you've chosen and the monthly total.
 3. **Subscribe**: pay on Stripe for that number of addresses ($10 per address per month, billed monthly, cancel any time). There's no free plan. You come straight back to the same page.
 4. **Verify your domains**: only once your payment has gone through do we set up your domains with our email provider. For each domain we then show the DNS records to add at your domain host (see [below](#adding-the-dns-records)), with copy buttons for both Name and Value, and check them automatically. Addresses start sending as soon as their domain is verified. Waiting on DNS? You can install the extension in the meantime and come back to finish.
-5. **Install the extension** ([how](/install)), click its icon and choose **Log in with Google** with the same account. The first time it asks for a **passphrase**, which encrypts your sign-in on that computer (we can't reset it). Your addresses appear by themselves.
+5. **Install the extension** ([how](/install)), click its icon and choose **Sign in with Google** with the same account. Once you're signed in, the first time it asks for a **passphrase**, which encrypts your sign-in on that computer (we can't reset it). Your addresses appear by themselves.
 6. Open Gmail, start a message and pick your address in the new **From** bar.
 
 ## Managing your addresses

@@ -21,8 +21,6 @@ export function manifest(target: Target, version: string) {
     permissions: ["storage"],
     host_permissions: ["https://mail.google.com/*"],
     optional_host_permissions: ["https://*/*"],
-    // Only requested when the user chooses "Sign in with Google" for the Send As relay.
-    optional_permissions: ["identity"],
     content_scripts: [
       { matches: ["https://mail.google.com/*"], js: ["content.js"], run_at: "document_idle", all_frames: false },
     ],
@@ -37,6 +35,7 @@ export function manifest(target: Target, version: string) {
       ...base,
       name: "Send As (E2E)",
       host_permissions: [...base.host_permissions, "https://*/*", "http://localhost/*"],
+      optional_permissions: ["identity"],
       minimum_chrome_version: "116",
       background: { service_worker: "background.js" },
     };
@@ -46,6 +45,8 @@ export function manifest(target: Target, version: string) {
     // (https://<id>.chromiumapp.org/). This is the store item's public key; the Web Store holds the private key.
     return {
       ...base,
+      // Requested only when the user chooses "Sign in with Google" for the Send As relay.
+      optional_permissions: ["identity"],
       key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnoTsiLjQEAJz2K2sG32S1ZbArR4nWejoggbqpYpkoi9V0/sGb3a99+ZFwdSHQ/zQskhA8BJTDOpdKNigYRWDQS8DeMrIR5bOJCWm6Ng47Ii5T8zPcCXNKeGz80WGBtlSmFUTU6KFUcUxx4GIPpHWLDUjI/8EMzgdbAAdfHFtTBdvue8+EZMtDNAG2HLjy5ZaXmOsqFvD3Z3qiIaLAbnipPTYiBxxe1aiTihO0axTjcP6Ds6So56OEWEovgp/ZE9gM9P+x0v0IxdVm1TW38eHm1bpY5vKrJ1DiyRnktwojfEW3cKCzaDtTpz8tLbbGwHQmLYughDbKT4nC8TUABMy+wIDAQAB",
       minimum_chrome_version: "116",
       background: { service_worker: "background.js" },
@@ -53,6 +54,9 @@ export function manifest(target: Target, version: string) {
   }
   return {
     ...base,
+    // Firefox's WebExtensions schema does not allow "identity" in optional_permissions (or permissions.request);
+    // declaring it here shows no install prompt and it is still only invoked when the user clicks "Sign in with Google".
+    permissions: [...base.permissions, "identity"],
     background: { scripts: ["background.js"] },
     browser_specific_settings: {
       gecko: {

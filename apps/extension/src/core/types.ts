@@ -101,10 +101,18 @@ export type Request =
   | { type: "lock" }
   | { type: "openUnlock" }
   | { type: "signIn" }
+  | { type: "pendingSignIn" }
+  | { type: "completeSignIn"; passphrase: string }
+  | { type: "cancelSignIn" }
   | { type: "signOut" }
   | { type: "sync" }
   | { type: "health"; ok: boolean; missing: string[] }
   | { type: "account"; account: GmailAccount };
+
+export type SignInResult =
+  | { ok: true; email: string; needsPassphrase: true }
+  | { ok: true; email: string; needsPassphrase?: false; sync: SyncResult }
+  | { ok: false; code?: "expired"; message?: string };
 
 /** Who is signed in to Gmail, read from the page. Not a secret; stored locally to prefill the add form. */
 export interface GmailAccount {

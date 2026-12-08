@@ -6,15 +6,26 @@ import { Vault } from "./core/vault";
 import type { Request } from "./core/types";
 
 const local = chromeStore("local")!;
-const vault = new Vault(local, chromeStore("session"));
+const session = chromeStore("session");
+const vault = new Vault(local, session);
 
 const handle = createHandler({
   settings: local,
+  session,
   vault,
   fetch: globalThis.fetch.bind(globalThis),
   openOptions: () => chrome.runtime.openOptionsPage(),
   signIn: signInWithGoogle,
   openApp: async () => void (await chrome.tabs.create({ url: APP_URL })),
+  onPendingChange: async (pending) => {
+    try {
+      await chrome.action?.setBadgeBackgroundColor?.({ color: "#1a65d6" });
+      await chrome.action?.setBadgeText?.({ text: pending ? "•" : "" });
+      if (pending) await chrome.action?.openPopup?.();
+    } catch {
+      // Badge or auto-open may be unavailable in some browser states; clicking the icon still opens the passphrase step.
+    }
+  },
 });
 
 /**

@@ -1868,7 +1868,7 @@ function installGuide(email: string, options: InstallGuideOptions = {}): HTMLEle
       body: [
         detail(
           "Click the Send As icon in your toolbar and choose ",
-          strong("Log in with Google"),
+          strong("Sign in with Google"),
           " with ",
           strong(email),
           ". Your addresses appear in Gmail's From picker automatically.",
@@ -2925,7 +2925,7 @@ async function start() {
   if (installed)
     toast(
       session
-        ? "Extension installed. Click its icon and choose Log in with Google."
+        ? "Extension installed. Click its icon and choose Sign in with Google."
         : "Extension installed. Sign in to set up your addresses.",
       "info",
       8000,

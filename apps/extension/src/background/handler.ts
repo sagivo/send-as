@@ -6,12 +6,14 @@ import { sendDraft } from "../core/send";
 import { loadSettings, saveSettings } from "../core/settings";
 import type { Store } from "../core/store";
 import { TransportError, type FetchFn } from "../core/transports";
-import type { HealthRecord, Request, SendOutcome, StateResponse, SyncResult } from "../core/types";
+import type { HealthRecord, Request, SendOutcome, SignInResult, StateResponse, SyncResult } from "../core/types";
 import { LockedError, WrongPassphraseError, type Vault } from "../core/vault";
 
 export interface HandlerDeps {
   settings: Store;
   vault: Vault;
+  /** Memory-only storage (chrome.storage.session) for a sign-in waiting on a passphrase. Never disk. */
+  session?: Store | null;
   fetch: FetchFn;
   openOptions(): Promise<void>;
   /** Test hook: override the billing switch / licence public key. */
@@ -20,12 +22,22 @@ export interface HandlerDeps {
   signIn?: () => Promise<{ token: string; email: string }>;
   /** Opens the website's account page (after a first login with nothing set up yet). */
   openApp?: () => Promise<void>;
+  /** Called when a pending post-Google sign-in appears or clears (e.g. to update the action badge / reopen popup). */
+  onPendingChange?: (pending: boolean) => void | Promise<void>;
   now?: () => number;
 }
 
 /** How often Gmail's state requests refresh the address list from the account (it's managed on the website). */
 export const SYNC_EVERY_MS = 5 * 60_000;
 const SYNC_WAIT_MS = 1500;
+export const PENDING_SIGN_IN_KEY = "pendingSignIn";
+export const PENDING_TTL_MS = 15 * 60_000;
+
+interface PendingSignIn {
+  email: string;
+  token: string;
+  expiresAt: number;
+}
 
 /** Context of whoever sent the message: content scripts always have a tab. */
 export interface Origin {
@@ -43,6 +55,41 @@ export function createHandler(deps: HandlerDeps) {
   const now = deps.now ?? Date.now;
   let lastSync = 0;
   let syncing: Promise<SyncResult> | null = null;
+  let memoryPending: PendingSignIn | null = null;
+
+  async function writePending(pending: PendingSignIn | null): Promise<void> {
+    if (deps.session) {
+      if (pending) await deps.session.set(PENDING_SIGN_IN_KEY, pending);
+      else await deps.session.remove(PENDING_SIGN_IN_KEY);
+    } else {
+      memoryPending = pending;
+    }
+    try {
+      await deps.onPendingChange?.(pending !== null);
+    } catch {
+      // UI hints (badge / reopen) are best-effort and must never fail auth.
+    }
+  }
+
+  async function readPending(): Promise<PendingSignIn | null> {
+    const raw = deps.session ? await deps.session.get<PendingSignIn>(PENDING_SIGN_IN_KEY) : memoryPending;
+    if (!raw || typeof raw.email !== "string" || typeof raw.token !== "string" || typeof raw.expiresAt !== "number")
+      return null;
+    if (raw.expiresAt < now()) {
+      await writePending(null);
+      return null;
+    }
+    return raw;
+  }
+
+  async function finishSignIn(email: string, token: string): Promise<SignInResult> {
+    await saveSession(deps.settings, deps.vault, email, token);
+    await writePending(null);
+    const result = await sync();
+    // Nothing set up yet: continue on the website, where addresses and the plan are managed.
+    if (result.ok && !result.addresses.length) await deps.openApp?.();
+    return { ok: true, email, sync: result };
+  }
 
   /** Reads the account and mirrors its addresses locally. One at a time. */
   function sync(): Promise<SyncResult> {
@@ -165,20 +212,56 @@ export function createHandler(deps: HandlerDeps) {
         return { ok: true };
       case "signIn": {
         if (origin.fromContentScript || !deps.signIn) return { ok: false, message: "Not allowed." };
-        if (!(await deps.vault.isUnlocked())) return { ok: false, code: "locked", message: "Unlock first." };
         try {
           const session = await deps.signIn();
-          await saveSession(deps.settings, deps.vault, session.email, session.token);
-          const result = await sync();
-          // Nothing set up yet: continue on the website, where addresses and the plan are managed.
-          if (result.ok && !result.addresses.length) await deps.openApp?.();
-          return { ok: true, email: session.email, sync: result };
+          if (await deps.vault.isUnlocked()) return await finishSignIn(session.email, session.token);
+          // Vault doesn't exist yet or is locked: hold the session in memory-only session storage until
+          // the user creates or enters their passphrase (never written to disk unencrypted).
+          await writePending({ email: session.email, token: session.token, expiresAt: now() + PENDING_TTL_MS });
+          return { ok: true, email: session.email, needsPassphrase: true } satisfies SignInResult;
         } catch (error) {
           return { ok: false, message: error instanceof Error ? error.message : "Sign-in didn't complete." };
         }
       }
+      case "pendingSignIn": {
+        if (origin.fromContentScript) return { email: null };
+        const pending = await readPending();
+        return { email: pending?.email ?? null };
+      }
+      case "completeSignIn": {
+        if (origin.fromContentScript) return { ok: false, message: "Not allowed." };
+        const pending = await readPending();
+        if (!pending)
+          return {
+            ok: false,
+            code: "expired",
+            message: "Sign-in timed out. Please sign in with Google again.",
+          } satisfies SignInResult;
+        if (!(await deps.vault.isUnlocked())) {
+          try {
+            if (await deps.vault.exists()) await deps.vault.unlock(request.passphrase);
+            else await deps.vault.create(request.passphrase);
+          } catch (error) {
+            return {
+              ok: false,
+              message:
+                error instanceof WrongPassphraseError
+                  ? error.message
+                  : error instanceof Error
+                    ? error.message
+                    : "Couldn't unlock.",
+            } satisfies SignInResult;
+          }
+        }
+        return finishSignIn(pending.email, pending.token);
+      }
+      case "cancelSignIn":
+        if (origin.fromContentScript) return { ok: false };
+        await writePending(null);
+        return { ok: true };
       case "signOut":
         if (origin.fromContentScript) return { ok: false };
+        await writePending(null);
         await signOut(deps.settings, deps.vault);
         return { ok: true };
       case "sync":
