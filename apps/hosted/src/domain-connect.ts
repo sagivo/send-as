@@ -18,14 +18,15 @@ export interface ProviderRecord {
   priority?: number;
 }
 
-/** What the template's variables are filled with: the mail provider's three records for a domain. */
+/** What the template's variables are filled with: the sending region and the public DKIM key (without "p="). */
 export interface TemplateValues {
-  mx: string;
-  spf: string;
+  region: string;
   dkim: string;
 }
 
 const unquote = (value: string) => value.trim().replace(/^"([\s\S]*)"$/, "$1");
+const MX_RE = /^feedback-smtp\.([a-z0-9-]+)\.amazonses\.com$/i;
+const SPF_RE = /^v=spf1 include:amazonses\.com( [~?-]all)?$/i;
 
 /**
  * Maps the provider's records onto the template's variables, or null if they don't match the template exactly
@@ -34,19 +35,24 @@ const unquote = (value: string) => value.trim().replace(/^"([\s\S]*)"$/, "$1");
  */
 export function templateValues(records: ProviderRecord[], host: string): TemplateValues | null {
   const at = (label: string) => (host ? `${label}.${host}` : label);
-  const found: Partial<TemplateValues> = {};
+  let region: string | undefined;
+  let spf = false;
+  let dkim: string | undefined;
   for (const record of records) {
     const type = (record.type ?? "").toUpperCase();
     const name = (record.name ?? "").trim().toLowerCase();
     const value = unquote(record.value ?? "");
-    if (!value) return null;
-    if (type === "MX" && name === at("send") && !found.mx && (record.priority ?? 10) === 10)
-      found.mx = value.replace(/\.$/, "");
-    else if (type === "TXT" && name === at("send") && /^v=spf1\s/.test(value) && !found.spf) found.spf = value;
-    else if (type === "TXT" && name === at("resend._domainkey") && /^p=/.test(value) && !found.dkim) found.dkim = value;
+    const mx =
+      type === "MX" && name === at("send") && (record.priority ?? 10) === 10
+        ? MX_RE.exec(value.replace(/\.$/, ""))
+        : null;
+    if (mx && !region) region = mx[1]!.toLowerCase();
+    else if (type === "TXT" && name === at("send") && SPF_RE.test(value) && !spf) spf = true;
+    else if (type === "TXT" && name === at("resend._domainkey") && /^p=[A-Za-z0-9+/=]+$/.test(value) && !dkim)
+      dkim = value.slice(2);
     else return null;
   }
-  return found.mx && found.spf && found.dkim ? (found as TemplateValues) : null;
+  return region && spf && dkim ? { region, dkim } : null;
 }
 
 /** RFC 3986 percent-encoding, as the Domain Connect signature requires. */
@@ -80,8 +86,7 @@ export async function signedQuery(
   const params: [string, string][] = [
     ["domain", zone],
     ...(host ? ([["host", host]] as [string, string][]) : []),
-    ["mx", values.mx],
-    ["spf", values.spf],
+    ["region", values.region],
     ["dkim", values.dkim],
   ];
   const canonical = params

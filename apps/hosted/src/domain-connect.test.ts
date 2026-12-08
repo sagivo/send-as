@@ -14,17 +14,13 @@ const records = (host = ""): ProviderRecord[] => {
 
 describe("templateValues", () => {
   test("maps the provider's records onto the template variables", () => {
-    expect(templateValues(records(), "")).toEqual({
-      mx: "feedback-smtp.us-east-1.amazonses.com",
-      spf: "v=spf1 include:amazonses.com ~all",
-      dkim: "p=MIGfMA0GCSq",
-    });
+    expect(templateValues(records(), "")).toEqual({ region: "us-east-1", dkim: "MIGfMA0GCSq" });
   });
   test("names below the zone carry the subdomain; quotes and a trailing dot are tolerated", () => {
     const rows = records("mail").map((r) =>
       r.type === "TXT" ? { ...r, value: `"${r.value}"` } : { ...r, value: `${r.value}.` },
     );
-    expect(templateValues(rows, "mail")?.mx).toBe("feedback-smtp.us-east-1.amazonses.com");
+    expect(templateValues(rows, "mail")?.region).toBe("us-east-1");
     expect(templateValues(records("mail"), "")).toBeNull();
   });
   test("any record the template doesn't cover, or a missing one, means no one-click", () => {
@@ -36,6 +32,21 @@ describe("templateValues", () => {
       templateValues([{ type: "MX", name: "send", value: "x.example.com", priority: 20 }, ...records().slice(1)], ""),
     ).toBeNull();
     expect(templateValues([], "")).toBeNull();
+    // A different mail host or SPF policy isn't what the template writes.
+    expect(
+      templateValues(
+        records().map((r) => (r.type === "MX" ? { ...r, value: "mx.other.com" } : r)),
+        "",
+      ),
+    ).toBeNull();
+    expect(
+      templateValues(
+        records().map((r) =>
+          r.type === "TXT" && r.name === "send" ? { ...r, value: "v=spf1 include:other.com ~all" } : r,
+        ),
+        "",
+      ),
+    ).toBeNull();
   });
 });
 
@@ -43,9 +54,7 @@ describe("signedQuery", () => {
   const values = templateValues(records("mail"), "mail")!;
   test("sorts parameters, ends with key then sig, and verifies", async () => {
     const query = (await signedQuery(privatePem, "_dcpubkeyv1", "acme.io", "mail", values))!;
-    expect(query).toMatch(
-      /^dkim=p%3DMIGfMA0GCSq&domain=acme\.io&host=mail&mx=feedback-smtp\.us-east-1\.amazonses\.com&spf=v%3Dspf1%20include%3Aamazonses\.com%20~all&key=_dcpubkeyv1&sig=.+$/,
-    );
+    expect(query).toMatch(/^dkim=MIGfMA0GCSq&domain=acme\.io&host=mail&region=us-east-1&key=_dcpubkeyv1&sig=.+$/);
     expect(await verifies(query)).toBe(true);
     expect(await verifies(query.replace("acme.io", "evil.io"))).toBe(false);
   });
@@ -109,10 +118,10 @@ describe("template file", () => {
         .match(/%[a-z]+%/g)
         ?.map((v) => v.slice(1, -1)),
     );
-    expect([...used].sort()).toEqual(["dkim", "mx", "spf"]);
+    expect([...used].sort()).toEqual(["dkim", "region"]);
     expect(template.records.map((r: { type: string; host: string }) => `${r.type} ${r.host}`)).toEqual([
       "MX send",
-      "TXT send",
+      "SPFM send",
       "TXT resend._domainkey",
     ]);
   });

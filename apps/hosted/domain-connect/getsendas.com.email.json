@@ -6,31 +6,27 @@
   "version": 1,
   "logoUrl": "https://getsendas.com/favicon.svg",
   "description": "Lets Send As send email from your domain: adds the SPF, bounce (MX) and DKIM records.",
-  "variableDescription": "mx is the bounce server for the send subdomain, spf is its SPF policy, dkim is the public DKIM key. All three are shown in your Send As account.",
+  "variableDescription": "region is the sending region shown in your Send As account (like us-east-1); dkim is the public DKIM key, the part after p=.",
   "syncPubKeyDomain": "getsendas.com",
-  "syncRedirectDomain": "getsendas.com",
   "syncBlock": false,
   "hostRequired": false,
   "records": [
     {
       "type": "MX",
       "host": "send",
-      "pointsTo": "%mx%",
+      "pointsTo": "feedback-smtp.%region%.amazonses.com",
       "priority": "10",
       "ttl": "3600"
     },
     {
-      "type": "TXT",
+      "type": "SPFM",
       "host": "send",
-      "data": "%spf%",
-      "ttl": "3600",
-      "txtConflictMatchingMode": "Prefix",
-      "txtConflictMatchingPrefix": "v=spf1"
+      "spfRules": "include:amazonses.com"
     },
     {
       "type": "TXT",
       "host": "resend._domainkey",
-      "data": "%dkim%",
+      "data": "p=%dkim%",
       "ttl": "3600",
       "txtConflictMatchingMode": "Prefix",
       "txtConflictMatchingPrefix": "p="
