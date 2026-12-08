@@ -23,6 +23,8 @@ export interface AddressRow {
    * paid for), then it is deleted. Null or absent while the address is staying.
    */
   removeAt?: number | null;
+  /** Removed for good (its paid period ended, or it was never paid for): kept so the account can see it, but it can't send and isn't billed. */
+  archivedAt?: number | null;
 }
 
 export interface CreditRow {
@@ -48,6 +50,8 @@ export interface Store {
   deleteAddress(userId: string, email: string): Promise<void>;
   /** Schedules the address to be removed at `removeAt` (ms), or keeps it again with null. */
   setAddressRemoval(userId: string, email: string, removeAt: number | null): Promise<void>;
+  /** Moves the address to the archive at `archivedAt` (ms); it stops counting as an address. Adding it again un-archives it. */
+  archiveAddress(userId: string, email: string, archivedAt: number): Promise<void>;
   getSubscription(userId: string): Promise<SubscriptionRow | null>;
   putSubscription(row: SubscriptionRow): Promise<void>;
   getCredit(userId: string): Promise<CreditRow | null>;
@@ -93,22 +97,30 @@ export class D1Store implements Store {
   async listAddresses(userId: string) {
     const { results } = await this.db
       .prepare(
-        "SELECT user_id, email, name, created_at, remove_at FROM addresses WHERE user_id = ?1 ORDER BY created_at, email",
+        "SELECT user_id, email, name, created_at, remove_at, archived_at FROM addresses WHERE user_id = ?1 ORDER BY created_at, email",
       )
       .bind(userId)
-      .all<{ user_id: string; email: string; name: string; created_at: number; remove_at: number | null }>();
+      .all<{
+        user_id: string;
+        email: string;
+        name: string;
+        created_at: number;
+        remove_at: number | null;
+        archived_at: number | null;
+      }>();
     return results.map((r) => ({
       userId: r.user_id,
       email: r.email,
       name: r.name,
       createdAt: r.created_at,
       removeAt: r.remove_at ?? null,
+      archivedAt: r.archived_at ?? null,
     }));
   }
   async putAddress(row: AddressRow) {
     await this.db
       .prepare(
-        "INSERT INTO addresses (user_id, email, name, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, email) DO UPDATE SET name = ?3",
+        "INSERT INTO addresses (user_id, email, name, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, email) DO UPDATE SET name = ?3, archived_at = NULL",
       )
       .bind(row.userId, row.email, row.name, row.createdAt)
       .run();
@@ -120,6 +132,12 @@ export class D1Store implements Store {
     await this.db
       .prepare("UPDATE addresses SET remove_at = ?3 WHERE user_id = ?1 AND email = ?2")
       .bind(userId, email, removeAt)
+      .run();
+  }
+  async archiveAddress(userId: string, email: string, archivedAt: number) {
+    await this.db
+      .prepare("UPDATE addresses SET archived_at = ?3, remove_at = NULL WHERE user_id = ?1 AND email = ?2")
+      .bind(userId, email, archivedAt)
       .run();
   }
   async getSubscription(userId: string) {
@@ -224,7 +242,7 @@ export class MemoryStore implements Store {
   async putAddress(row: AddressRow) {
     const key = `${row.userId}|${row.email}`;
     const existing = this.addresses.get(key);
-    this.addresses.set(key, existing ? { ...existing, name: row.name } : row);
+    this.addresses.set(key, existing ? { ...existing, name: row.name, archivedAt: null } : row);
   }
   async deleteAddress(userId: string, email: string) {
     this.addresses.delete(`${userId}|${email}`);
@@ -233,6 +251,11 @@ export class MemoryStore implements Store {
     const key = `${userId}|${email}`;
     const existing = this.addresses.get(key);
     if (existing) this.addresses.set(key, { ...existing, removeAt });
+  }
+  async archiveAddress(userId: string, email: string, archivedAt: number) {
+    const key = `${userId}|${email}`;
+    const existing = this.addresses.get(key);
+    if (existing) this.addresses.set(key, { ...existing, removeAt: null, archivedAt });
   }
   async getSubscription(userId: string) {
     return this.subs.get(userId) ?? null;

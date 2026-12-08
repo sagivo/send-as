@@ -4,6 +4,7 @@ import { site } from "../../config/site";
 import { celebratePayment } from "../celebrate";
 import { toast } from "../toast";
 import {
+  activeAddresses,
   ApiError,
   cardLabel,
   createApi,
@@ -14,6 +15,7 @@ import {
   isFreeWebmail,
   isPastDue,
   isSubscribed,
+  leavingAddresses,
   recordName,
   type Address,
   type BillingSummary,
@@ -79,6 +81,9 @@ interface Purchase {
 let purchase: Purchase | null = null;
 let editingEmail: string | null = null;
 let confirmingRemove: string | null = null;
+let confirmingDomainRemove: string | null = null;
+/** Prefills the add-address form ("Add again" on an archived address). */
+let addPrefill: { email: string; name: string } | null = null;
 let timers: ReturnType<typeof setInterval>[] = [];
 const domainCache = new Map<string, DomainState>();
 /** Per domain: its DNS zone + nameservers (looked up once per page load), and the DNS host the user picked. */
@@ -113,6 +118,8 @@ function signOut() {
   purchase = null;
   editingEmail = null;
   confirmingRemove = null;
+  confirmingDomainRemove = null;
+  addPrefill = null;
   domainCache.clear();
   localStorage.removeItem(SESSION_KEY);
   window.dispatchEvent(new Event("sendas:session"));
@@ -227,8 +234,8 @@ function statusBadge(a: Pick<Address, "status">) {
 
 /**
  * `showStatus` is off before payment: DNS isn't set up until then, so there is no status to show yet.
- * `subscribed` is the paid dashboard: a removed address stays until the next renewal (no refund or credit) and can be
- * kept again until then, and the last address can't be removed.
+ * `subscribed` is the paid dashboard: a removed address moves to Archived but keeps working until the next renewal
+ * (no refund or credit), and the last address can't be removed.
  */
 function addressList(addresses: Address[], editable: boolean, showStatus = true, subscribed = false) {
   if (!addresses.length) return null;
@@ -292,35 +299,6 @@ function addressList(addresses: Address[], editable: boolean, showStatus = true,
         );
       }
 
-      const leaving = subscribed && a.removeAt != null;
-      if (leaving)
-        return h(
-          "li",
-          { class: "flex flex-wrap items-center gap-3 px-4 py-3" },
-          h(
-            "div",
-            { class: "min-w-0 flex-1 basis-48" },
-            h("p", { class: "truncate font-medium text-muted-foreground line-through" }, a.email),
-            h(
-              "p",
-              { class: "text-sm text-muted-foreground" },
-              `Works until ${formatDate(a.removeAt!)}, then it's removed`,
-            ),
-          ),
-          h("span", { class: "badge border bg-muted text-muted-foreground" }, `Leaving ${formatDate(a.removeAt!)}`),
-          editable
-            ? button(
-                "Keep",
-                async () => {
-                  await api.restoreAddress(a.email);
-                  toast(`${a.email} stays on your plan. Nothing is charged until your next renewal.`);
-                  await refresh();
-                },
-                "btn btn-secondary btn-sm",
-              )
-            : null,
-        );
-
       return h(
         "li",
         { class: "flex flex-wrap items-center gap-3 px-4 py-3", "data-address-domain": domainOf(a.email) },
@@ -357,8 +335,8 @@ function addressList(addresses: Address[], editable: boolean, showStatus = true,
                     confirmingRemove = null;
                     toast(
                       removeAt
-                        ? `${a.email} works until ${formatDate(removeAt)}, then it's removed. Your plan is ${usd(staying - 1)}/month from then.`
-                        : `Removed ${a.email}.`,
+                        ? `${a.email} moved to Archived. It works until ${formatDate(removeAt)}. Your plan is ${usd(staying - 1)}/month from then.`
+                        : `${a.email} moved to Archived.`,
                       "info",
                       removeAt ? 8000 : undefined,
                     );
@@ -416,7 +394,7 @@ function addressList(addresses: Address[], editable: boolean, showStatus = true,
           ? h(
               "p",
               { class: "w-full text-sm text-muted-foreground text-pretty" },
-              `It keeps working until ${renewal}, then it's removed. No refund or credit for this period. From then your plan is ${plural(staying - 1)} · ${usd(staying - 1)}/month. You can keep it again until then.`,
+              `It moves to Archived but keeps working until ${renewal}. No refund or credit for this period. From then your plan is ${plural(staying - 1)} · ${usd(staying - 1)}/month. You can keep it again until then.`,
             )
           : null,
       );
@@ -1347,6 +1325,7 @@ function addAddressSection(m: Me, free: number): HTMLElement | null {
   const cancel = () => {
     addingInDone = false;
     purchase = null;
+    addPrefill = null;
     render();
   };
   if (free > 0)
@@ -1357,8 +1336,10 @@ function addAddressSection(m: Me, free: number): HTMLElement | null {
       addAddressForm({
         ctaLabel: "Add address",
         ctaClass: "btn btn-primary",
+        initial: addPrefill ?? undefined,
         onAdded: async (_address, domain) => {
           addingInDone = false;
+          addPrefill = null;
           showDnsFor(domain);
           await refresh();
         },
@@ -1379,9 +1360,16 @@ function addAddressSection(m: Me, free: number): HTMLElement | null {
       ctaLabel: "Continue",
       ctaClass: "btn btn-primary",
       onCancel: cancel,
+      initial: addPrefill ?? undefined,
       submit: async (email, name) => {
-        if (m.addresses.some((a) => a.email === email))
-          throw new ApiError("That address is already on your account.", 409);
+        const known = m.addresses.find((a) => a.email === email);
+        if (known)
+          throw new ApiError(
+            known.removeAt != null
+              ? "That address is leaving at your next renewal. Choose Keep on it under Archived."
+              : "That address is already on your account.",
+            409,
+          );
         const quote = await api.previewAddress();
         purchase = { email, name, ...quote };
         render();
@@ -1609,12 +1597,66 @@ async function openPortal() {
   location.assign(url);
 }
 
+/** Lucide icon nodes for the sidebar (built as SVG elements, never parsed from a string). */
+const ICONS = {
+  mail: [
+    ["path", { d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" }],
+    ["rect", { x: "2", y: "4", width: "20", height: "16", rx: "2" }],
+  ],
+  globe: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" }],
+    ["path", { d: "M2 12h20" }],
+  ],
+  archive: [
+    ["rect", { width: "20", height: "5", x: "2", y: "3", rx: "1" }],
+    ["path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" }],
+    ["path", { d: "M10 12h4" }],
+  ],
+  puzzle: [
+    [
+      "path",
+      {
+        d: "M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z",
+      },
+    ],
+  ],
+  "credit-card": [
+    ["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }],
+    ["line", { x1: "2", x2: "22", y1: "10", y2: "10" }],
+    ["path", { d: "M6 14h2" }],
+  ],
+} as const satisfies Record<string, readonly (readonly [string, Record<string, string>])[]>;
+
+function icon(name: keyof typeof ICONS): SVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    class: "size-4 shrink-0",
+    "aria-hidden": "true",
+  }))
+    svg.setAttribute(k, v);
+  for (const [tag, attrs] of ICONS[name]) {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    svg.append(node);
+  }
+  return svg;
+}
+
 /** The dashboard's sections, one at a time, chosen by the URL hash (so links, Back and reloads keep the tab). */
 const TABS = [
-  { id: "addresses", label: "Addresses" },
-  { id: "domains", label: "Domains" },
-  { id: "extension", label: "Extension" },
-  { id: "billing", label: "Billing" },
+  { id: "addresses", label: "Addresses", icon: "mail" },
+  { id: "domains", label: "Domains", icon: "globe" },
+  { id: "archived", label: "Archived", icon: "archive" },
+  { id: "extension", label: "Extension", icon: "puzzle" },
+  { id: "billing", label: "Billing", icon: "credit-card" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -1626,8 +1668,9 @@ function currentTab(): Tab {
 /** A new address is possible unless an invoice is unpaid or the plan already has more addresses than it pays for. */
 const canAdd = (m: Me) => !isPastDue(m) && m.billing.addresses <= m.billing.quantity;
 
-function startAdding() {
+function startAdding(prefill: { email: string; name: string } | null = null) {
   addingInDone = true;
+  addPrefill = prefill;
   purchase = null;
   if (currentTab() !== "addresses") history.pushState(null, "", "#addresses");
   render();
@@ -1680,8 +1723,9 @@ function dashboardAlerts(m: Me): (HTMLElement | null)[] {
 /** "Finish setting up": paid → verify domains → install the extension. Gone once everything is done. */
 function setupChecklist(m: Me): HTMLElement | null {
   if (isPastDue(m)) return null;
-  const pending = pendingDomains(m.addresses);
-  const domainCount = new Set(m.addresses.map((a) => domainOf(a.email))).size;
+  const live = activeAddresses(m);
+  const pending = pendingDomains(live);
+  const domainCount = new Set(live.map((a) => domainOf(a.email))).size;
   const steps = [
     {
       done: true,
@@ -1761,42 +1805,58 @@ function setupChecklist(m: Me): HTMLElement | null {
   );
 }
 
-function tabBar(m: Me, active: Tab): HTMLElement {
-  const pending = pendingDomains(m.addresses).length;
+/** Left navigation on wide screens; a scrolling row of the same items on phones. */
+function sidebar(m: Me, active: Tab): HTMLElement {
+  const pending = pendingDomains(activeAddresses(m)).length;
+  const archivedCount = leavingAddresses(m).length + (m.archived?.length ?? 0);
   const count = (text: string, srText: string, tone = "bg-muted text-muted-foreground") =>
     h(
       "span",
-      { class: `badge tabular-nums ${tone}` },
+      { class: `badge ml-auto tabular-nums ${tone}` },
       text,
       srText ? h("span", { class: "sr-only" }, ` ${srText}`) : null,
     );
   const extra: Record<Tab, HTMLElement | null> = {
-    // Informational only, so it gives way on narrow phones (the four tabs then fit at 390px without scrolling).
-    addresses: h("span", { class: "max-sm:hidden" }, count(String(m.addresses.length), "")),
+    addresses: count(String(activeAddresses(m).length), ""),
     domains: pending ? count(String(pending), "need DNS", "bg-warning-soft text-warning") : null,
+    archived: archivedCount ? count(String(archivedCount), "") : null,
     extension: null,
     billing: isPastDue(m) ? count("!", "payment overdue", "bg-danger-soft text-danger") : null,
   };
   return h(
-    "nav",
-    { class: "-mx-4 mt-8 overflow-x-auto px-4 sm:mx-0 sm:px-0", "aria-label": "Account sections" },
+    "aside",
+    { class: "mb-6 lg:sticky lg:top-24 lg:mb-0 lg:self-start" },
     h(
-      "ul",
-      { class: "flex min-w-max border-b sm:gap-1" },
-      ...TABS.map((t) =>
-        h(
-          "li",
-          {},
+      "div",
+      {
+        class:
+          "mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground lg:mb-5 lg:flex-col lg:items-start lg:gap-1 lg:px-3",
+      },
+      h("span", { class: "min-w-0 max-w-full truncate" }, session ? session.email : ""),
+      h("button", { type: "button", class: "link shrink-0", onclick: () => (signOut(), render()) }, "Sign out"),
+    ),
+    h(
+      "nav",
+      { class: "-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:overflow-visible", "aria-label": "Account sections" },
+      h(
+        "ul",
+        { class: "flex min-w-max gap-1 lg:min-w-0 lg:flex-col" },
+        ...TABS.map((t) =>
           h(
-            "a",
-            {
-              href: `#${t.id}`,
-              "data-tab": t.id,
-              "aria-current": t.id === active ? "page" : undefined,
-              class: `-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 px-2 text-sm sm:gap-2 sm:px-3 font-medium whitespace-nowrap transition-colors pointer-fine:min-h-10 ${t.id === active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"}`,
-            },
-            t.label,
-            extra[t.id],
+            "li",
+            {},
+            h(
+              "a",
+              {
+                href: `#${t.id}`,
+                "data-tab": t.id,
+                "aria-current": t.id === active ? "page" : undefined,
+                class: `flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors pointer-fine:min-h-10 ${t.id === active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`,
+              },
+              icon(t.icon),
+              t.label,
+              extra[t.id],
+            ),
           ),
         ),
       ),
@@ -1817,7 +1877,7 @@ function addressesCard(m: Me): HTMLElement {
       h("span", { class: "text-sm text-muted-foreground" }, `${plural(paying)} on your plan · ${usd(paying)}/month`),
     ),
     pastDue ? null : addAddressSection(m, free),
-    addressList(m.addresses, !pastDue, true, true),
+    addressList(activeAddresses(m), !pastDue, true, true),
     canAdd(m) && !addingInDone
       ? h(
           "button",
@@ -1825,7 +1885,7 @@ function addressesCard(m: Me): HTMLElement {
             type: "button",
             class:
               "mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground pointer-fine:min-h-10",
-            onclick: startAdding,
+            onclick: () => startAdding(),
           },
           free > 0 ? "+ Add another address" : `+ Add another address · ${formatCents(unitCents)}/month`,
         )
@@ -1833,13 +1893,78 @@ function addressesCard(m: Me): HTMLElement {
   );
 }
 
+/** Removing a domain removes all of its addresses (they move to Archived). The account must keep one address. */
+function domainRemoveControl(m: Me, domain: string): HTMLElement | null {
+  if (confirmingDomainRemove === domain) return null;
+  const live = activeAddresses(m);
+  const here = live.filter((a) => domainOf(a.email) === domain).length;
+  if (isSubscribed(m) && live.length - here < 1)
+    return h("span", { class: "text-sm text-muted-foreground" }, "Your only domain");
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "btn btn-ghost btn-sm text-danger",
+      onclick: () => {
+        confirmingDomainRemove = domain;
+        render();
+      },
+    },
+    "Remove",
+  );
+}
+
+function domainRemoveConfirm(m: Me, domain: string): HTMLElement {
+  const addresses = activeAddresses(m).filter((a) => domainOf(a.email) === domain);
+  const subscribed = isSubscribed(m);
+  const staying = activeAddresses(m).length - addresses.length;
+  return h(
+    "div",
+    { class: "flex flex-wrap items-center gap-3 border-t bg-muted/30 px-4 py-3" },
+    h(
+      "p",
+      { class: "min-w-0 flex-1 basis-60 text-sm text-muted-foreground text-pretty" },
+      subscribed
+        ? `${domain} and its ${plural(addresses.length)} move to Archived. They keep working until your renewal, with no refund or credit. From then your plan is ${plural(staying)} · ${usd(staying)}/month.`
+        : `${domain} and its ${plural(addresses.length)} move to Archived.`,
+    ),
+    h(
+      "div",
+      { class: "flex items-center gap-1.5" },
+      button(
+        `Remove ${domain}`,
+        async () => {
+          for (const a of addresses) await api.removeAddress(a.email);
+          confirmingDomainRemove = null;
+          toast(`${domain} moved to Archived.`, "info");
+          await refresh();
+        },
+        "btn btn-danger btn-sm",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-ghost btn-sm",
+          onclick: () => {
+            confirmingDomainRemove = null;
+            render();
+          },
+        },
+        "Cancel",
+      ),
+    ),
+  );
+}
+
 /** One row per domain; a pending domain opens its DNS records (re-checked automatically) one at a time. */
 function domainsCard(m: Me): HTMLElement {
-  const domains = [...new Set(m.addresses.map((a) => domainOf(a.email)))];
-  const pending = new Set(pendingDomains(m.addresses));
+  const live = activeAddresses(m);
+  const domains = [...new Set(live.map((a) => domainOf(a.email)))];
+  const pending = new Set(pendingDomains(live));
   const pastDue = isPastDue(m);
   const open = openDomain === undefined ? ([...pending][0] ?? null) : openDomain;
-  const addressesOf = (d: string) => m.addresses.filter((a) => domainOf(a.email) === d).map((a) => a.email);
+  const addressesOf = (d: string) => live.filter((a) => domainOf(a.email) === d).map((a) => a.email);
   return h(
     "section",
     { class: "card mt-6 p-5 sm:p-7", "aria-labelledby": "domains-title" },
@@ -1859,7 +1984,7 @@ function domainsCard(m: Me): HTMLElement {
       "p",
       { class: "mt-1 text-sm text-muted-foreground text-pretty" },
       domains.length
-        ? "Each domain needs a few DNS records before its addresses can send. We check automatically while this page is open."
+        ? "Each domain needs a few DNS records before its addresses can send. We check automatically while this page is open. Removed domains are under Archived."
         : "Add an address to set up its domain.",
     ),
     domains.length
@@ -1903,12 +2028,121 @@ function domainsCard(m: Me): HTMLElement {
                       expanded ? "Hide records" : "Set up DNS",
                     )
                   : null,
+                pastDue ? null : domainRemoveControl(m, d),
               ),
               expanded ? h("div", { class: "px-3 pb-3 sm:px-4 sm:pb-4" }, dnsPanel(d, { compact: true })) : null,
+              confirmingDomainRemove === d && !pastDue ? domainRemoveConfirm(m, d) : null,
             );
           }),
         )
       : null,
+  );
+}
+
+/** Removed addresses and domains. Ones still working until renewal can be kept; ones that have ended can be added again. */
+function archivedCard(m: Me): HTMLElement {
+  const leaving = leavingAddresses(m);
+  const ended = m.archived ?? [];
+  const pastDue = isPastDue(m);
+  const liveDomains = new Set(activeAddresses(m).map((a) => domainOf(a.email)));
+  const domainRows = new Map<string, { emails: string[]; leaving: boolean }>();
+  for (const [email, isLeaving] of [
+    ...leaving.map((a) => [a.email, true] as const),
+    ...ended.map((a) => [a.email, false] as const),
+  ]) {
+    const d = domainOf(email);
+    if (liveDomains.has(d)) continue;
+    const row = domainRows.get(d) ?? { emails: [], leaving: false };
+    row.emails.push(email);
+    row.leaving ||= isLeaving;
+    domainRows.set(d, row);
+  }
+  const section = (title: string, lead: string, rows: HTMLElement[]) =>
+    h(
+      "section",
+      { class: "mt-6 first:mt-5" },
+      h("h3", { class: "text-sm font-semibold" }, title),
+      h("p", { class: "mt-0.5 text-sm text-muted-foreground text-pretty" }, lead),
+      h("ul", { class: "mt-3 divide-y rounded-xl border" }, ...rows),
+    );
+  const rowShell = (...children: (Node | null)[]) =>
+    h("li", { class: "flex flex-wrap items-center gap-3 px-4 py-3" }, ...children);
+  const label = (title: string, detail: string) =>
+    h(
+      "div",
+      { class: "min-w-0 flex-1 basis-48" },
+      h("p", { class: "truncate font-medium text-muted-foreground" }, title),
+      h("p", { class: "text-sm text-muted-foreground" }, detail),
+    );
+  const addAgain = (a: { email: string; name: string }) =>
+    pastDue
+      ? null
+      : h(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-secondary btn-sm",
+            onclick: () => startAdding({ email: a.email, name: a.name }),
+          },
+          "Add again",
+        );
+
+  const addressRows = [
+    ...leaving.map((a) =>
+      rowShell(
+        label(a.email, `Works until ${formatDate(a.removeAt!)}, then it ends`),
+        h("span", { class: "badge border bg-muted text-muted-foreground" }, `Leaving ${formatDate(a.removeAt!)}`),
+        pastDue
+          ? null
+          : button(
+              "Keep",
+              async () => {
+                await api.restoreAddress(a.email);
+                toast(`${a.email} stays on your plan. Nothing is charged until your next renewal.`);
+                await refresh();
+              },
+              "btn btn-secondary btn-sm",
+            ),
+      ),
+    ),
+    ...ended.map((a) =>
+      rowShell(
+        label(a.email, `Archived ${formatDate(a.archivedAt)}${a.name ? ` · ${a.name}` : ""}`),
+        h("span", { class: "badge border bg-muted text-muted-foreground" }, "Archived"),
+        addAgain(a),
+      ),
+    ),
+  ];
+  const domainList = [...domainRows].map(([d, info]) =>
+    rowShell(
+      label(d, info.emails.join(", ")),
+      h(
+        "span",
+        { class: "badge border bg-muted text-muted-foreground" },
+        info.leaving ? "Leaving at renewal" : "Archived",
+      ),
+    ),
+  );
+  return card(
+    h("h2", { class: "text-xl font-semibold" }, "Archived"),
+    addressRows.length || domainList.length
+      ? h(
+          "div",
+          {},
+          addressRows.length
+            ? section(
+                "Addresses",
+                "Removed addresses. They can't send once they end, and they aren't on your invoice.",
+                addressRows,
+              )
+            : null,
+          domainList.length ? section("Domains", "Domains with no address left on your account.", domainList) : null,
+        )
+      : h(
+          "p",
+          { class: "mt-2 text-sm text-muted-foreground text-pretty" },
+          "Nothing here yet. When you remove an address or a domain it moves here, and you can bring it back.",
+        ),
   );
 }
 
@@ -2001,7 +2235,7 @@ function extensionCard(m: Me): HTMLElement {
             "I've installed it",
           ),
     ]),
-    gmailFilterHelper(m.addresses),
+    gmailFilterHelper(activeAddresses(m)),
   );
 }
 
@@ -2018,30 +2252,44 @@ function dashboardView(m: Me): (Node | null)[] {
   return [
     h(
       "div",
-      { class: "flex flex-wrap items-end justify-between gap-x-6 gap-y-4" },
+      { class: "lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10" },
+      sidebar(m, tab),
       h(
         "div",
         { class: "min-w-0" },
-        ...heading(null, "Your account", [plural(paying), `${usd(paying)}/month`, renewal].filter(Boolean).join(" · ")),
+        h(
+          "div",
+          { class: "flex flex-wrap items-end justify-between gap-x-6 gap-y-4" },
+          h(
+            "div",
+            { class: "min-w-0" },
+            ...heading(
+              null,
+              "Your account",
+              [plural(paying), `${usd(paying)}/month`, renewal].filter(Boolean).join(" · "),
+            ),
+          ),
+          canAdd(m)
+            ? h(
+                "button",
+                { type: "button", class: "btn btn-primary w-full sm:w-auto", onclick: () => startAdding() },
+                free > 0 ? "+ Add address" : `+ Add address · ${formatCents(unitCents)}/mo`,
+              )
+            : null,
+        ),
+        ...dashboardAlerts(m),
+        tab === "addresses" ? setupChecklist(m) : null,
+        tab === "domains"
+          ? domainsCard(m)
+          : tab === "archived"
+            ? archivedCard(m)
+            : tab === "extension"
+              ? extensionCard(m)
+              : tab === "billing"
+                ? billingCard(m)
+                : addressesCard(m),
       ),
-      canAdd(m)
-        ? h(
-            "button",
-            { type: "button", class: "btn btn-primary w-full sm:w-auto", onclick: startAdding },
-            free > 0 ? "+ Add address" : `+ Add address · ${formatCents(unitCents)}/mo`,
-          )
-        : null,
     ),
-    ...dashboardAlerts(m),
-    setupChecklist(m),
-    tabBar(m, tab),
-    tab === "domains"
-      ? domainsCard(m)
-      : tab === "extension"
-        ? extensionCard(m)
-        : tab === "billing"
-          ? billingCard(m)
-          : addressesCard(m),
   ];
 }
 
@@ -2050,16 +2298,17 @@ function dashboardView(m: Me): (Node | null)[] {
 function mount(view: View, nodes: (Node | null)[]) {
   for (const t of timers) clearInterval(t);
   timers = [];
-  const header = session
-    ? h(
-        "div",
-        { class: "mb-6 flex items-center justify-between gap-3 text-sm text-muted-foreground" },
-        h("span", { class: "truncate" }, `Signed in as ${session.email}`),
-        h("button", { type: "button", class: "link shrink-0", onclick: () => (signOut(), render()) }, "Sign out"),
-      )
-    : null;
-  // The dashboard's tabs and DNS records get a little more room than the one-column setup steps.
-  root.parentElement?.classList.toggle("max-w-3xl", view === "dashboard");
+  const header =
+    session && view !== "dashboard"
+      ? h(
+          "div",
+          { class: "mb-6 flex items-center justify-between gap-3 text-sm text-muted-foreground" },
+          h("span", { class: "truncate" }, `Signed in as ${session.email}`),
+          h("button", { type: "button", class: "link shrink-0", onclick: () => (signOut(), render()) }, "Sign out"),
+        )
+      : null;
+  // The dashboard (sidebar + content) gets the full page width; the setup steps stay one narrow column.
+  root.parentElement?.classList.toggle("max-w-6xl", view === "dashboard");
   root.parentElement?.classList.toggle("max-w-2xl", view !== "dashboard");
   root.replaceChildren(...[header, progress(view), ...nodes].filter((n): n is Node => !!n));
   root.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
