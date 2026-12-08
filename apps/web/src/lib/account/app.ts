@@ -90,7 +90,9 @@ const domainCache = new Map<string, DomainState>();
 const zoneLookups = new Map<string, Promise<ZoneInfo | null>>();
 const connectLookups = new Map<string, Promise<{ provider: string; url: string } | null>>();
 const hostChoice = new Map<string, string>();
+const hostPickerOpen = new Set<string>();
 const hostDetailsOpen = new Set<string>();
+const manualRecordsOpen = new Set<string>();
 
 const api = createApi(PUBLIC_HOSTED_URL, () => session?.token ?? null);
 const usd = (addresses: number) => formatUsd(monthlyCost(addresses));
@@ -122,6 +124,10 @@ function signOut() {
   confirmingDomainRemove = null;
   addPrefill = null;
   domainCache.clear();
+  hostChoice.clear();
+  hostPickerOpen.clear();
+  hostDetailsOpen.clear();
+  manualRecordsOpen.clear();
   localStorage.removeItem(SESSION_KEY);
   window.dispatchEvent(new Event("sendas:session"));
 }
@@ -414,207 +420,52 @@ function downloadText(filename: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * "Your DNS is at Cloudflare → Open Cloudflare DNS": detects the domain's DNS host from its nameservers (DNS over HTTPS,
- * from this browser), links straight to that host's DNS editor, shows its quirks, and offers a zone file where the host
- * can import one. A picker corrects or replaces the guess. Built once per panel so polling never resets the picker.
- * When the host supports Domain Connect, the main action is "Add records in Cloudflare": a signed link to the host's
- * approval page with our records filled in (the relay checks and signs it; see apps/hosted/src/domain-connect.ts).
- */
-function hostHelp(domain: string): HTMLElement {
-  const box = h("div", { class: "mt-3 rounded-xl border bg-card p-3 text-sm" });
-  let lookup = zoneLookups.get(domain);
-  if (!lookup) {
-    lookup = lookupZone(domain).catch(() => null);
-    zoneLookups.set(domain, lookup);
+/** Click-to-copy monospace cell for DNS names and values: single-line truncated, copies the full value verbatim. */
+function copyCell(value: string, ariaLabel: string, done: boolean): HTMLElement {
+  if (done) {
+    return h(
+      "code",
+      { class: "block min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground sm:text-[13px]", title: value },
+      value,
+    );
   }
-
-  let connect: { provider: string; url: string } | null = null;
-  const draw = (info: ZoneInfo | null, detected: DnsHost | null) => {
-    const zone = info?.zone ?? domain;
-    const choice = hostChoice.get(domain) ?? detected?.id ?? "";
-    const host = choice === OTHER_HOST ? null : hostById(choice);
-
-    const select = h(
-      "select",
-      { class: "input", id: `dns-host-${domain}` },
-      h("option", { value: "", disabled: true, selected: !choice }, "Choose your DNS host"),
-      ...DNS_HOSTS.map((x) =>
-        h(
-          "option",
-          { value: x.id, selected: x.id === choice },
-          x.id === detected?.id ? `${x.name} (detected)` : x.name,
-        ),
-      ),
-      h("option", { value: OTHER_HOST, selected: choice === OTHER_HOST }, "Other / not listed (cPanel, registrar…)"),
-    );
-    select.addEventListener("change", () => {
-      hostChoice.set(domain, select.value);
-      hostDetailsOpen.add(domain);
-      draw(info, detected);
-      box.querySelector<HTMLSelectElement>("select")?.focus();
-    });
-
-    const details: (Node | null)[] = [];
-    if (host) {
-      details.push(
-        h(
-          "ul",
-          { class: "mt-3 grid list-disc gap-1 pl-5 text-muted-foreground" },
-          ...host.tips.map((tip) => h("li", {}, tip)),
-        ),
-      );
-      if (host.zoneImport) {
-        const filename = `${domain}-send-as.zone.txt`;
-        const text = () => zoneFile(domain, domainCache.get(domain)?.records ?? []);
-        details.push(
-          h(
-            "div",
-            { class: "mt-3 border-t pt-3" },
-            h("p", { class: "font-medium" }, "Faster: add them all at once"),
-            h(
-              "p",
-              { class: "mt-0.5 text-muted-foreground" },
-              `${host.zoneImport.mode === "file" ? "Download" : "Copy"} this zone file, then import it in ${host.name}: ${host.zoneImport.where}.`,
-            ),
-            h(
-              "div",
-              { class: "mt-2 flex flex-wrap gap-2" },
-              host.zoneImport.mode === "file"
-                ? button("Download zone file", () => downloadText(filename, text()), "btn btn-secondary btn-sm")
-                : null,
-              zoneCopyButton(text),
-            ),
-          ),
-        );
-      }
-    } else if (choice === OTHER_HOST) {
-      details.push(
-        h(
-          "p",
-          { class: "mt-3 text-muted-foreground" },
-          "Sign in where you bought the domain or host your website, and look for DNS, DNS records or Zone Editor (in cPanel: Domains → Zone Editor). Add each record below.",
-        ),
-      );
+  const indicator = h(
+    "span",
+    {
+      class: "inline-flex shrink-0 items-center text-muted-foreground/70 transition-colors group-hover:text-foreground",
+    },
+    icon("copy", "size-3.5 shrink-0"),
+  );
+  const btn = h(
+    "button",
+    {
+      type: "button",
+      class:
+        "group flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 text-left transition-colors hover:bg-muted/70 sm:-mx-1.5 sm:bg-transparent sm:px-1.5 pointer-fine:min-h-8",
+      title: value,
+      "aria-label": ariaLabel,
+    },
+    h("code", { class: "min-w-0 flex-1 truncate font-mono text-xs text-foreground sm:text-[13px]" }, value),
+    indicator,
+  );
+  let resetTimer: ReturnType<typeof setTimeout> | null = null;
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      indicator.className = "inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success";
+      indicator.replaceChildren(icon("check", "size-3.5 shrink-0"), "Copied");
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        if (!btn.isConnected) return;
+        indicator.className =
+          "inline-flex shrink-0 items-center text-muted-foreground/70 transition-colors group-hover:text-foreground";
+        indicator.replaceChildren(icon("copy", "size-3.5 shrink-0"));
+      }, 1600);
+    } catch {
+      toast("Couldn't copy automatically — select and copy the text manually.", "error");
     }
-
-    const openDns = host
-      ? h(
-          "a",
-          {
-            class: connect ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm",
-            href: host.url(zone),
-            target: "_blank",
-            rel: "noreferrer",
-          },
-          `Open ${host.name} DNS ↗`,
-        )
-      : null;
-    const approve = connect
-      ? h(
-          "a",
-          { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
-          `Add the records in ${connect.provider} ↗`,
-        )
-      : null;
-
-    const pickerLabel = h(
-      "label",
-      { class: "label mt-3", for: `dns-host-${domain}` },
-      detected ? "Not right? Choose your DNS host" : "DNS host",
-    );
-    const headline = h(
-      "p",
-      { class: "font-medium" },
-      detected
-        ? `Your DNS is at ${detected.name}.`
-        : info
-          ? `We couldn't tell who runs DNS for ${zone}.`
-          : `Where do you manage DNS for ${domain}?`,
-    );
-    const nameservers =
-      info && !detected
-        ? h(
-            "p",
-            { class: "mt-0.5 break-all text-xs text-muted-foreground" },
-            `Nameservers: ${info.nameservers.join(", ")}`,
-          )
-        : null;
-
-    // One-click available: the approval link is the main action; everything else folds away.
-    // Detected host: one line with the main action; the picker, tips and zone file fold away until needed.
-    const children: (Node | null)[] = connect
-      ? [
-          h(
-            "div",
-            { class: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" },
-            h(
-              "div",
-              {},
-              h("p", { class: "font-medium" }, `Your DNS is at ${connect.provider}.`),
-              h(
-                "p",
-                { class: "mt-0.5 text-muted-foreground" },
-                "One click: they show the records, you approve. We check automatically.",
-              ),
-            ),
-            approve,
-          ),
-          h(
-            "details",
-            { class: "mt-2", open: hostDetailsOpen.has(domain) },
-            h("summary", { class: "cursor-pointer text-muted-foreground" }, "Add by hand, tips or zone file import"),
-            pickerLabel,
-            select,
-            openDns ? h("div", { class: "mt-3" }, openDns) : null,
-            ...details,
-          ),
-        ]
-      : detected && host
-        ? [
-            h("div", { class: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" }, headline, openDns),
-            h(
-              "details",
-              { class: "mt-2", open: hostDetailsOpen.has(domain) },
-              h("summary", { class: "cursor-pointer text-muted-foreground" }, "Wrong host, tips or zone file import"),
-              pickerLabel,
-              select,
-              ...details,
-            ),
-          ]
-        : [
-            headline,
-            nameservers,
-            pickerLabel,
-            select,
-            openDns ? h("div", { class: "mt-3" }, openDns) : null,
-            ...details,
-          ];
-    box.replaceChildren(...children.filter((n): n is Node => !!n));
-    box.querySelector("details")?.addEventListener("toggle", (e) => {
-      if ((e.currentTarget as HTMLDetailsElement).open) hostDetailsOpen.add(domain);
-      else hostDetailsOpen.delete(domain);
-    });
-  };
-
-  box.append(h("p", { class: "skeleton h-5 w-2/3" }));
-  void lookup.then((info) => {
-    const detected = info ? detectHost(info.nameservers) : null;
-    draw(info, detected);
-    if (!info) return;
-    // One-click link, once the zone is known. It arrives after the first draw, which then redraws (choices persist).
-    let link = connectLookups.get(domain);
-    if (!link) {
-      link = api.connectDomain(domain, info.zone).catch(() => null);
-      connectLookups.set(domain, link);
-    }
-    void link.then((found) => {
-      if (!found || !box.isConnected) return;
-      connect = found;
-      draw(info, detected);
-    });
   });
-  return box;
+  return btn;
 }
 
 /** Copy button whose text is computed at click time (the records can change while the page polls). */
@@ -634,43 +485,502 @@ function zoneCopyButton(text: () => string) {
   );
 }
 
-/** DNS records for one domain, with Name + Value copy buttons, per-record status, and focus-safe polling. */
-/** `stay`: the one-domain-per-screen DNS step. `compact`: inside the dashboard's domain list (no heading of its own). */
+/**
+ * DNS setup panel for one domain: detects the DNS host (via DNS-over-HTTPS from this browser), offers one-click
+ * Domain Connect when available, otherwise a compact click-to-copy records table with focus-safe 15s polling and
+ * progressive help (tips, zone file import, host picker).
+ * `stay`: the one-domain-per-screen DNS step. `compact`: inset inside the dashboard's domain row.
+ */
 function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean } = {}): HTMLElement {
   const cached = domainCache.get(domain);
-  const body = h("div", {}, h("p", { class: "skeleton mt-4 h-6 w-1/2" }));
-  const status = h("p", { class: "hint", "aria-live": "polite" });
+  const hostSlot = h("div", {}, h("div", { class: "skeleton h-9 w-2/3" }));
+  const manualToggleSlot = h("div", { hidden: true });
+  const recordsSlot = h("div", { class: "mt-3" }, h("div", { class: "skeleton h-32 w-full rounded-xl" }));
+  const progressNote = h("span", { class: "text-xs font-medium text-success", hidden: true });
+  const status = h("span", { class: "text-xs text-muted-foreground", "aria-live": "polite" });
+  const helpToggleLabel = h("span", {}, "Tips & help");
+  const helpChevron = icon("chevron-down", "size-3.5 shrink-0 transition-transform");
+  const helpToggle = h(
+    "button",
+    {
+      type: "button",
+      "aria-expanded": String(hostDetailsOpen.has(domain)),
+      class:
+        "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground pointer-fine:min-h-8",
+    },
+    helpToggleLabel,
+    helpChevron,
+  );
+  const helpSlot = h("div", { hidden: true });
+
+  let zoneInfo: ZoneInfo | null | undefined = undefined;
+  let detected: DnsHost | null = null;
+  let connect: { provider: string; url: string } | null = null;
+  let latestState: DomainState | null = cached ?? null;
+  let lastRecordsKey: string | null = null;
+
+  const resolveHost = () => {
+    const zone = zoneInfo?.zone ?? domain;
+    const choice = hostChoice.get(domain) ?? detected?.id ?? "";
+    const host = choice === OTHER_HOST ? null : hostById(choice);
+    return { zone, choice, host };
+  };
+
+  const buildHostSelect = (choice: string, inHelp = false) => {
+    const select = h(
+      "select",
+      { class: "input sm:max-w-xs", id: `dns-host-${domain}`, "aria-label": "Choose your DNS host" },
+      h("option", { value: "", disabled: true, selected: !choice }, "Choose your DNS host"),
+      ...DNS_HOSTS.map((x) =>
+        h(
+          "option",
+          { value: x.id, selected: x.id === choice },
+          x.id === detected?.id ? `${x.name} (detected)` : x.name,
+        ),
+      ),
+      h("option", { value: OTHER_HOST, selected: choice === OTHER_HOST }, "Other / not listed (cPanel, registrar…)"),
+    );
+    select.addEventListener("change", () => {
+      hostChoice.set(domain, select.value);
+      if (select.value !== OTHER_HOST) hostPickerOpen.delete(domain);
+      drawHost();
+      if (latestState && latestState.status !== "verified") drawRecords(latestState);
+      if (inHelp) helpSlot.querySelector<HTMLSelectElement>("select")?.focus();
+      else if (select.value === OTHER_HOST) hostSlot.querySelector<HTMLSelectElement>("select")?.focus();
+    });
+    return select;
+  };
+
+  const syncManualVisibility = () => {
+    if (!connect) {
+      manualToggleSlot.hidden = true;
+      manualToggleSlot.replaceChildren();
+      recordsSlot.hidden = false;
+      return;
+    }
+    const open = manualRecordsOpen.has(domain);
+    const count = latestState?.records.length ?? 0;
+    const chevron = icon("chevron-down", `size-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`);
+    const toggle = h(
+      "button",
+      {
+        type: "button",
+        "aria-expanded": String(open),
+        class:
+          "mt-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground pointer-fine:min-h-8",
+        onclick: () => {
+          if (manualRecordsOpen.has(domain)) manualRecordsOpen.delete(domain);
+          else manualRecordsOpen.add(domain);
+          syncManualVisibility();
+        },
+      },
+      chevron,
+      count ? `Or add ${count} records manually` : "Or add records manually",
+    );
+    manualToggleSlot.hidden = false;
+    manualToggleSlot.replaceChildren(toggle);
+    recordsSlot.hidden = !open;
+  };
+
+  const drawHelp = () => {
+    const open = hostDetailsOpen.has(domain);
+    const { zone, choice, host } = resolveHost();
+    helpToggleLabel.textContent = host?.zoneImport ? "Zone file & tips" : "Tips & help";
+    helpToggle.setAttribute("aria-expanded", String(open));
+    helpChevron.setAttribute("class", `size-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`);
+    if (!open) {
+      helpSlot.hidden = true;
+      helpSlot.replaceChildren();
+      return;
+    }
+    const blocks: (Node | null)[] = [];
+    if (connect) {
+      blocks.push(
+        h(
+          "div",
+          {},
+          h("label", { class: "label", for: `dns-host-${domain}` }, "DNS host"),
+          h(
+            "div",
+            { class: "flex flex-wrap items-center gap-2" },
+            buildHostSelect(choice, true),
+            host
+              ? h(
+                  "a",
+                  {
+                    class: "btn btn-secondary btn-sm",
+                    href: host.url(zone),
+                    target: "_blank",
+                    rel: "noreferrer",
+                  },
+                  `Open ${host.name} DNS ↗`,
+                )
+              : null,
+          ),
+        ),
+      );
+    }
+    if (host) {
+      blocks.push(
+        h(
+          "div",
+          { class: blocks.length ? "border-t pt-3" : "" },
+          h("p", { class: "font-medium text-foreground" }, `${host.name} tips`),
+          h(
+            "ul",
+            { class: "mt-1.5 grid list-disc gap-1 pl-4 text-xs text-muted-foreground sm:text-sm" },
+            ...host.tips.map((tip) => h("li", {}, tip)),
+          ),
+        ),
+      );
+      if (host.zoneImport) {
+        const filename = `${domain}-send-as.zone.txt`;
+        const text = () => zoneFile(domain, domainCache.get(domain)?.records ?? []);
+        blocks.push(
+          h(
+            "div",
+            { class: "border-t pt-3" },
+            h("p", { class: "font-medium text-foreground" }, "Import all records at once"),
+            h(
+              "p",
+              { class: "mt-0.5 text-xs text-muted-foreground sm:text-sm" },
+              `${host.zoneImport.mode === "file" ? "Download" : "Copy"} this zone file, then import it in ${host.name}: ${host.zoneImport.where}.`,
+            ),
+            h(
+              "div",
+              { class: "mt-2 flex flex-wrap gap-2" },
+              host.zoneImport.mode === "file"
+                ? button("Download zone file", () => downloadText(filename, text()), "btn btn-secondary btn-sm")
+                : null,
+              zoneCopyButton(text),
+            ),
+          ),
+        );
+      }
+    } else {
+      blocks.push(
+        h(
+          "p",
+          { class: `text-xs text-muted-foreground sm:text-sm ${blocks.length ? "border-t pt-3" : ""}` },
+          "Sign in where you bought the domain or host your website, and look for DNS records or Zone Editor (in cPanel: Domains → Zone Editor).",
+        ),
+      );
+    }
+    blocks.push(
+      h(
+        "div",
+        { class: blocks.length ? "border-t pt-2.5" : "" },
+        h(
+          "a",
+          {
+            class: "link text-xs sm:text-sm",
+            href: "/docs/hosted#adding-the-dns-records",
+            target: "_blank",
+            rel: "noreferrer",
+          },
+          "Full DNS setup guide ↗",
+        ),
+      ),
+    );
+    helpSlot.hidden = false;
+    helpSlot.replaceChildren(
+      h("div", { class: "mt-4 space-y-3 border-t pt-4 text-sm" }, ...blocks.filter((n): n is Node => !!n)),
+    );
+  };
+
+  helpToggle.addEventListener("click", () => {
+    if (hostDetailsOpen.has(domain)) hostDetailsOpen.delete(domain);
+    else hostDetailsOpen.add(domain);
+    drawHelp();
+  });
+
+  const drawHost = () => {
+    if (zoneInfo === undefined) return;
+    const { zone, choice, host } = resolveHost();
+    const picking = hostPickerOpen.has(domain);
+
+    if (connect) {
+      hostSlot.replaceChildren(
+        h(
+          "div",
+          { class: "flex flex-wrap items-center justify-between gap-x-4 gap-y-2" },
+          h(
+            "div",
+            { class: "min-w-0" },
+            h(
+              "p",
+              { class: "text-sm text-foreground" },
+              "Your DNS is at ",
+              h("strong", { class: "font-semibold" }, connect.provider),
+              ".",
+            ),
+            h(
+              "p",
+              { class: "mt-0.5 text-xs text-muted-foreground" },
+              "Approve the records in one click — we verify automatically.",
+            ),
+          ),
+          h(
+            "a",
+            { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
+            `Add records in ${connect.provider} ↗`,
+          ),
+        ),
+      );
+    } else if (host && !picking) {
+      hostSlot.replaceChildren(
+        h(
+          "div",
+          { class: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" },
+          h(
+            "div",
+            { class: "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm" },
+            h("p", { class: "text-foreground" }, "Your DNS is at ", h("strong", { class: "font-semibold" }, host.name)),
+            h(
+              "button",
+              {
+                type: "button",
+                class:
+                  "cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline",
+                onclick: () => {
+                  hostPickerOpen.add(domain);
+                  drawHost();
+                  hostSlot.querySelector<HTMLSelectElement>("select")?.focus();
+                },
+              },
+              "Change",
+            ),
+          ),
+          h(
+            "a",
+            { class: "btn btn-primary btn-sm", href: host.url(zone), target: "_blank", rel: "noreferrer" },
+            `Open ${host.name} DNS ↗`,
+          ),
+        ),
+      );
+    } else {
+      const select = buildHostSelect(choice);
+      hostSlot.replaceChildren(
+        ...(
+          [
+            h(
+              "div",
+              { class: "flex flex-wrap items-baseline justify-between gap-2" },
+              h(
+                "p",
+                { class: "text-sm font-medium text-foreground" },
+                picking
+                  ? "Choose your DNS host"
+                  : zoneInfo
+                    ? `Where do you manage DNS for ${zone}?`
+                    : `Where do you manage DNS for ${domain}?`,
+              ),
+              picking && host
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      class:
+                        "cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline",
+                      onclick: () => {
+                        hostPickerOpen.delete(domain);
+                        drawHost();
+                      },
+                    },
+                    "Cancel",
+                  )
+                : null,
+            ),
+            zoneInfo && !detected
+              ? h(
+                  "p",
+                  { class: "mt-0.5 break-all text-xs text-muted-foreground" },
+                  `Nameservers: ${zoneInfo.nameservers.join(", ")}`,
+                )
+              : null,
+            h(
+              "div",
+              { class: "mt-2 flex flex-wrap items-center gap-2" },
+              select,
+              host
+                ? h(
+                    "a",
+                    { class: "btn btn-primary btn-sm", href: host.url(zone), target: "_blank", rel: "noreferrer" },
+                    `Open ${host.name} DNS ↗`,
+                  )
+                : null,
+            ),
+            choice === OTHER_HOST
+              ? h(
+                  "p",
+                  { class: "mt-2 text-xs text-muted-foreground" },
+                  "Sign in where you bought the domain or host your website, and open DNS records or Zone Editor (in cPanel: Domains → Zone Editor).",
+                )
+              : null,
+          ] as (Node | null)[]
+        ).filter((n): n is Node => !!n),
+      );
+    }
+
+    syncManualVisibility();
+    drawHelp();
+  };
+
+  const drawRecords = (state: DomainState) => {
+    const { host } = resolveHost();
+    const isCloudflare = host?.id === "cloudflare";
+    const key = `${isCloudflare ? "cf" : ""}:${JSON.stringify(state.records)}`;
+    if (key === lastRecordsKey) return;
+    lastRecordsKey = key;
+
+    const total = state.records.length;
+    const verifiedCount = state.records.filter((r) => r.status === "verified").length;
+    if (total > 0 && verifiedCount > 0) {
+      progressNote.hidden = false;
+      progressNote.textContent = `${verifiedCount} of ${total} verified`;
+    } else {
+      progressNote.hidden = true;
+      progressNote.textContent = "";
+    }
+
+    if (!total) {
+      recordsSlot.replaceChildren(h("p", { class: "text-sm text-muted-foreground" }, "Waiting for DNS records…"));
+      return;
+    }
+
+    const rows = state.records.map((r) => {
+      const done = r.status === "verified";
+      const type = (r.type ?? "TXT").toUpperCase();
+      const name = recordName(r);
+      const val = r.value ?? "";
+      const sublabel =
+        r.priority != null ? `Priority ${r.priority}` : isCloudflare && type === "CNAME" ? "DNS only" : null;
+
+      return h(
+        "div",
+        {
+          class: `py-2.5 sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)_minmax(0,1.65fr)_1.25rem] sm:items-center sm:gap-4 sm:py-2 ${done ? "opacity-70" : ""}`,
+        },
+        h(
+          "div",
+          { class: "flex items-center justify-between gap-2 sm:block" },
+          h(
+            "div",
+            { class: "flex items-baseline gap-2 sm:block" },
+            h(
+              "span",
+              { class: `font-mono text-xs font-semibold ${done ? "text-muted-foreground" : "text-foreground"}` },
+              type,
+            ),
+            sublabel
+              ? h("span", { class: "text-[11px] leading-tight text-muted-foreground tabular-nums sm:block" }, sublabel)
+              : null,
+          ),
+          done
+            ? h(
+                "span",
+                { class: "inline-flex items-center gap-1 text-xs font-medium text-success sm:hidden" },
+                icon("check", "size-3.5 shrink-0"),
+                "Verified",
+              )
+            : h(
+                "span",
+                { class: "inline-flex items-center gap-1.5 text-xs text-muted-foreground sm:hidden" },
+                h("span", { class: "size-1.5 rounded-full bg-warning", "aria-hidden": "true" }),
+                "Pending",
+              ),
+        ),
+        h(
+          "div",
+          { class: "mt-1.5 flex min-w-0 items-center gap-2 sm:mt-0" },
+          h("span", { class: "w-11 shrink-0 text-xs text-muted-foreground sm:hidden" }, "Name"),
+          copyCell(name, `Copy DNS name ${name}`, done),
+        ),
+        h(
+          "div",
+          { class: "mt-1 flex min-w-0 items-center gap-2 sm:mt-0" },
+          h("span", { class: "w-11 shrink-0 text-xs text-muted-foreground sm:hidden" }, "Value"),
+          copyCell(val, `Copy DNS value for ${name}`, done),
+        ),
+        h(
+          "div",
+          { class: "hidden sm:flex sm:justify-end" },
+          done
+            ? h(
+                "span",
+                { class: "inline-flex text-success", title: "Verified" },
+                icon("check", "size-4 shrink-0"),
+                h("span", { class: "sr-only" }, "Verified"),
+              )
+            : h(
+                "span",
+                { class: "inline-flex size-4 items-center justify-center", title: "Pending" },
+                h("span", { class: "size-2 rounded-full bg-warning/75", "aria-hidden": "true" }),
+                h("span", { class: "sr-only" }, "Pending"),
+              ),
+        ),
+      );
+    });
+
+    recordsSlot.replaceChildren(
+      h(
+        "div",
+        { class: "divide-y divide-border/70 border-y" },
+        h(
+          "div",
+          {
+            class:
+              "hidden py-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)_minmax(0,1.65fr)_1.25rem] sm:items-center sm:gap-4",
+            "aria-hidden": "true",
+          },
+          h("span", {}, "Type"),
+          h("span", {}, "Name"),
+          h("span", {}, "Value"),
+          h("span", {}, ""),
+        ),
+        ...rows,
+      ),
+    );
+  };
+
+  // The first call sets the domain up (registers it after payment, or reports it if it already is); later ones re-check.
+  let registered = !!cached;
+  const checkBtn = button("Check now", () => check(true), "btn btn-secondary btn-sm");
+  const footerBar = h(
+    "div",
+    { class: "mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2", hidden: !cached },
+    h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-1.5" }, checkBtn, progressNote, status),
+    helpToggle,
+  );
+
   const panel = h(
     "section",
     {
-      class: `${options.stay ? "mt-4" : options.compact ? "" : "mt-6"} rounded-2xl border border-warning/30 bg-warning-soft/40 p-3 sm:p-4`,
+      class: options.compact ? "pt-1 pb-4" : `${options.stay ? "mt-5" : "mt-6"} card p-5 sm:p-6`,
       "aria-label": `DNS for ${domain}`,
     },
-    options.stay || options.compact ? null : h("h2", { class: "text-lg font-semibold" }, `Verify ${domain}`),
-    options.stay
-      ? null
-      : h(
-          "p",
-          { class: "mt-1 text-sm text-muted-foreground" },
-          `Add these DNS records where you manage ${domain}. Takes ~2 minutes; we check automatically.`,
-        ),
-    hostHelp(domain),
-    body,
-    status,
+    options.stay || options.compact ? null : h("h2", { class: "mb-3 text-lg font-semibold" }, `Verify ${domain}`),
+    hostSlot,
+    manualToggleSlot,
+    recordsSlot,
+    footerBar,
+    helpSlot,
   );
 
   const show = (state: DomainState) => {
+    latestState = state;
     domainCache.set(domain, state);
     if (state.status === "verified") {
       toast(`${domain} is verified and ready to send!`);
       // If the user is actively typing in a form input, update in-place so we don't wipe their text.
       const active = document.activeElement;
       if (options.stay || (active instanceof HTMLInputElement && root.contains(active))) {
-        panel.className = "mt-4 rounded-2xl border border-success/30 bg-success-soft/40 p-3 sm:p-4";
-        body.replaceChildren(
-          h("p", { class: "mt-3 text-sm font-medium text-success" }, `✓ ${domain} is verified and ready to send.`),
+        panel.className = options.compact
+          ? "pt-1 pb-4"
+          : "mt-5 rounded-2xl border border-success/40 bg-success-soft/40 p-4 sm:p-5";
+        panel.replaceChildren(
+          h("p", { class: "text-sm font-medium text-success" }, `✓ ${domain} is verified and ready to send.`),
         );
-        status.textContent = "";
         for (const li of root.querySelectorAll<HTMLElement>(`li[data-address-domain="${CSS.escape(domain)}"]`)) {
           const badge = li.querySelector(".badge");
           if (badge) {
@@ -695,117 +1005,75 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
       return;
     }
 
-    const total = state.records.length;
-    const verifiedCount = state.records.filter((r) => r.status === "verified").length;
-    const cards = state.records.map((r) => {
-      const done = r.status === "verified";
-      const name = recordName(r);
-      const val = r.value ?? "";
-      const field = (label: string, text: string, copyLabel: string) =>
-        h(
-          "div",
-          { class: "flex min-w-0 items-start justify-between gap-2" },
-          h(
-            "div",
-            { class: "min-w-0 flex-1" },
-            h("span", { class: "block text-xs font-medium text-muted-foreground" }, label),
-            h("code", { class: "block break-all font-mono text-xs sm:text-sm" }, text),
-          ),
-          done ? null : copyButton(text, copyLabel),
-        );
-      return h(
-        "div",
-        { class: `rounded-xl border p-3 text-sm ${done ? "border-success/30 bg-card/70" : "bg-card"}` },
-        h(
-          "div",
-          { class: "flex flex-wrap items-center justify-between gap-2" },
-          h(
-            "div",
-            { class: "flex items-center gap-2" },
-            h("span", { class: "badge border bg-muted font-mono font-semibold text-foreground" }, r.type ?? "TXT"),
-            r.priority != null
-              ? h("span", { class: "badge border bg-muted text-muted-foreground" }, `Priority ${r.priority}`)
-              : null,
-          ),
-          done
-            ? h("span", { class: "badge bg-success-soft text-success" }, "✓ Verified")
-            : h("span", { class: "badge bg-warning-soft text-warning" }, "Pending"),
-        ),
-        h(
-          "div",
-          { class: "mt-2 grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4" },
-          field("Name / Host", name, `Copy DNS name ${name}`),
-          field("Value", val, `Copy DNS value for ${name}`),
-        ),
-      );
-    });
-
-    body.replaceChildren(
-      ...(
-        [
-          total > 0 && verifiedCount > 0
-            ? h(
-                "p",
-                { class: "mt-3 text-sm font-medium text-success" },
-                `${verifiedCount} of ${total} records verified so far.`,
-              )
-            : null,
-          h("div", { class: "mt-3 grid gap-2" }, ...cards),
-          h(
-            "div",
-            { class: "mt-3 flex flex-wrap items-center gap-3" },
-            button("Check DNS now", () => check(true), "btn btn-secondary"),
-            h(
-              "a",
-              {
-                class: "link text-sm",
-                href: "/docs/hosted#adding-the-dns-records",
-                target: "_blank",
-                rel: "noreferrer",
-              },
-              "Where do I add DNS records? ↗",
-            ),
-          ),
-        ] as (Node | null)[]
-      ).filter((n): n is Node => !!n),
-    );
+    footerBar.hidden = false;
+    drawRecords(state);
+    syncManualVisibility();
   };
 
-  // The first call sets the domain up (registers it after payment, or reports it if it already is); later ones re-check.
-  let registered = !!cached;
   const check = async (manual = false) => {
     try {
       const state = registered ? await api.checkDomain(domain) : await api.setupDomain(domain);
       registered = true;
       show(state);
-      if (state.status !== "verified")
-        status.textContent = `${manual ? "Not visible yet — DNS can take a few minutes. " : ""}Checked at ${new Date().toLocaleTimeString()}. Auto-checking while this page is open.`;
+      if (state.status !== "verified") {
+        const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        status.textContent = manual ? `Not visible yet · checked ${time}` : `Checked ${time} · auto-checking`;
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return handleError(error);
       if (!registered) {
         // Setting the domain up failed (taken by another account, provider error…): show why, retry on request only.
-        body.replaceChildren(
+        lastRecordsKey = null;
+        recordsSlot.hidden = false;
+        recordsSlot.replaceChildren(
           h(
             "p",
-            { class: "alert alert-danger mt-4", role: "alert" },
+            { class: "alert alert-danger", role: "alert" },
             error instanceof Error ? error.message : `Couldn't set up ${domain}.`,
           ),
           h(
             "div",
             { class: "mt-3" },
-            button("Try again", () => check(true), "btn btn-secondary"),
+            button("Try again", () => check(true), "btn btn-secondary btn-sm"),
           ),
         );
+        footerBar.hidden = true;
+        helpSlot.hidden = true;
         status.textContent = "";
         return;
       }
-      status.textContent = "Couldn't check just now. We'll try again shortly.";
+      status.textContent = "Couldn't check just now · retrying soon";
     }
   };
 
+  // Detect the DNS host from nameservers (DNS-over-HTTPS from this browser), then check for one-click Domain Connect.
+  let lookup = zoneLookups.get(domain);
+  if (!lookup) {
+    lookup = lookupZone(domain).catch(() => null);
+    zoneLookups.set(domain, lookup);
+  }
+  void lookup.then((info) => {
+    if (!hostSlot.isConnected) return;
+    zoneInfo = info;
+    detected = info ? detectHost(info.nameservers) : null;
+    drawHost();
+    if (latestState && latestState.status !== "verified") drawRecords(latestState);
+    if (!info) return;
+    let link = connectLookups.get(domain);
+    if (!link) {
+      link = api.connectDomain(domain, info.zone).catch(() => null);
+      connectLookups.set(domain, link);
+    }
+    void link.then((found) => {
+      if (!found || !hostSlot.isConnected) return;
+      connect = found;
+      drawHost();
+    });
+  });
+
   if (cached) {
     show(cached);
-    status.textContent = "Auto-checking every 15s while this page is open.";
+    status.textContent = "Auto-checking every 15s";
   } else {
     void check();
   }
@@ -1672,9 +1940,15 @@ const ICONS = {
     ["line", { x1: "2", x2: "22", y1: "10", y2: "10" }],
     ["path", { d: "M6 14h2" }],
   ],
+  copy: [
+    ["rect", { width: "14", height: "14", x: "8", y: "8", rx: "2", ry: "2" }],
+    ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" }],
+  ],
+  check: [["path", { d: "M20 6 9 17l-5-5" }]],
+  "chevron-down": [["path", { d: "m6 9 6 6 6-6" }]],
 } as const satisfies Record<string, readonly (readonly [string, Record<string, string>])[]>;
 
-function icon(name: keyof typeof ICONS): SVGElement {
+function icon(name: keyof typeof ICONS, cls = "size-4 shrink-0"): SVGElement {
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
   for (const [k, v] of Object.entries({
@@ -1684,7 +1958,7 @@ function icon(name: keyof typeof ICONS): SVGElement {
     "stroke-width": "2",
     "stroke-linecap": "round",
     "stroke-linejoin": "round",
-    class: "size-4 shrink-0",
+    class: cls,
     "aria-hidden": "true",
   }))
     svg.setAttribute(k, v);
@@ -1966,7 +2240,7 @@ function domainRemoveConfirm(m: Me, domain: string): HTMLElement {
   const staying = activeAddresses(m).length - addresses.length;
   return h(
     "div",
-    { class: "flex flex-wrap items-center gap-3 border-t bg-muted/30 px-4 py-3" },
+    { class: "mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 px-3.5 py-3" },
     h(
       "p",
       { class: "min-w-0 flex-1 basis-60 text-sm text-muted-foreground text-pretty" },
@@ -2036,16 +2310,16 @@ function domainsCard(m: Me): HTMLElement {
     domains.length
       ? h(
           "ul",
-          { class: "mt-5 divide-y rounded-xl border" },
+          { class: "mt-5 divide-y border-t" },
           ...domains.map((d) => {
             const needs = pending.has(d);
             const expanded = needs && !pastDue && open === d;
             return h(
               "li",
-              {},
+              { class: "last:[&>div:only-child]:pb-0 last:[&>section]:pb-0" },
               h(
                 "div",
-                { class: "flex flex-wrap items-center gap-3 px-4 py-3" },
+                { class: "flex flex-wrap items-center gap-3 py-4" },
                 h(
                   "div",
                   { class: "min-w-0 flex-1 basis-40" },
@@ -2076,7 +2350,7 @@ function domainsCard(m: Me): HTMLElement {
                   : null,
                 pastDue ? null : domainRemoveControl(m, d),
               ),
-              expanded ? h("div", { class: "px-3 pb-3 sm:px-4 sm:pb-4" }, dnsPanel(d, { compact: true })) : null,
+              expanded ? dnsPanel(d, { compact: true }) : null,
               confirmingDomainRemove === d && !pastDue ? domainRemoveConfirm(m, d) : null,
             );
           }),
