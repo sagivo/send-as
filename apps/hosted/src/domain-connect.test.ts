@@ -121,7 +121,7 @@ describe("template file", () => {
     expect([...used].sort()).toEqual(["dkim", "region"]);
     expect(template.records.map((r: { type: string; host: string }) => `${r.type} ${r.host}`)).toEqual([
       "MX send",
-      "TXT send",
+      "SPFM send",
       "TXT resend._domainkey",
     ]);
   });
