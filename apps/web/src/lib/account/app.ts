@@ -684,13 +684,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     );
     helpSlot.hidden = false;
     helpSlot.replaceChildren(
-      h(
-        "div",
-        {
-          class: `mt-3 space-y-3 rounded-xl border p-3.5 text-sm ${options.stay ? "bg-muted/30" : "bg-card"}`,
-        },
-        ...blocks.filter((n): n is Node => !!n),
-      ),
+      h("div", { class: "mt-4 space-y-3 border-t pt-4 text-sm" }, ...blocks.filter((n): n is Node => !!n)),
     );
   };
 
@@ -865,7 +859,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
       return h(
         "div",
         {
-          class: `px-3 py-2.5 sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)_minmax(0,1.65fr)_1.25rem] sm:items-center sm:gap-4 sm:px-3.5 sm:py-2 ${done ? "bg-muted/20" : ""}`,
+          class: `py-2.5 sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)_minmax(0,1.65fr)_1.25rem] sm:items-center sm:gap-4 sm:py-2 ${done ? "opacity-70" : ""}`,
         },
         h(
           "div",
@@ -931,12 +925,12 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     recordsSlot.replaceChildren(
       h(
         "div",
-        { class: "divide-y overflow-hidden rounded-xl border bg-card" },
+        { class: "divide-y divide-border/70 border-y" },
         h(
           "div",
           {
             class:
-              "hidden bg-muted/40 px-3.5 py-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)_minmax(0,1.65fr)_1.25rem] sm:items-center sm:gap-4",
+              "hidden py-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)_minmax(0,1.65fr)_1.25rem] sm:items-center sm:gap-4",
             "aria-hidden": "true",
           },
           h("span", {}, "Type"),
@@ -962,9 +956,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
   const panel = h(
     "section",
     {
-      class: options.compact
-        ? "border-t bg-muted/20 px-4 py-4 sm:px-5"
-        : `${options.stay ? "mt-5" : "mt-6"} card p-4 sm:p-6`,
+      class: options.compact ? "pt-1 pb-4" : `${options.stay ? "mt-5" : "mt-6"} card p-5 sm:p-6`,
       "aria-label": `DNS for ${domain}`,
     },
     options.stay || options.compact ? null : h("h2", { class: "mb-3 text-lg font-semibold" }, `Verify ${domain}`),
@@ -984,7 +976,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
       const active = document.activeElement;
       if (options.stay || (active instanceof HTMLInputElement && root.contains(active))) {
         panel.className = options.compact
-          ? "border-t bg-success-soft/40 px-4 py-3 sm:px-5"
+          ? "pt-1 pb-4"
           : "mt-5 rounded-2xl border border-success/40 bg-success-soft/40 p-4 sm:p-5";
         panel.replaceChildren(
           h("p", { class: "text-sm font-medium text-success" }, `✓ ${domain} is verified and ready to send.`),
@@ -2248,7 +2240,7 @@ function domainRemoveConfirm(m: Me, domain: string): HTMLElement {
   const staying = activeAddresses(m).length - addresses.length;
   return h(
     "div",
-    { class: "flex flex-wrap items-center gap-3 border-t bg-muted/30 px-4 py-3" },
+    { class: "mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 px-3.5 py-3" },
     h(
       "p",
       { class: "min-w-0 flex-1 basis-60 text-sm text-muted-foreground text-pretty" },
@@ -2318,16 +2310,16 @@ function domainsCard(m: Me): HTMLElement {
     domains.length
       ? h(
           "ul",
-          { class: "mt-5 divide-y overflow-hidden rounded-xl border" },
+          { class: "mt-5 divide-y border-t" },
           ...domains.map((d) => {
             const needs = pending.has(d);
             const expanded = needs && !pastDue && open === d;
             return h(
               "li",
-              {},
+              { class: "last:[&>div:only-child]:pb-0 last:[&>section]:pb-0" },
               h(
                 "div",
-                { class: "flex flex-wrap items-center gap-3 px-4 py-3" },
+                { class: "flex flex-wrap items-center gap-3 py-4" },
                 h(
                   "div",
                   { class: "min-w-0 flex-1 basis-40" },
