@@ -157,4 +157,18 @@ describe("api client", () => {
     expect(calls[4]!.url).toBe("https://relay.test/v1/billing/summary");
     expect(calls[4]!.init.method).toBeUndefined();
   });
+  test("one-click DNS posts the zone and treats 404 as unavailable", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return url.includes("/biz.com/")
+        ? Response.json({ ok: true, provider: "Cloudflare", url: "https://dash.cloudflare.com/domainconnect/x" })
+        : Response.json({ ok: false, message: "nope" }, { status: 404 });
+    }) as unknown as typeof fetch;
+    const api = createApi("https://relay.test", () => "tok", fetchFn);
+    expect(await api.connectDomain("biz.com", "biz.com")).toMatchObject({ provider: "Cloudflare" });
+    expect(calls[0]!.url).toBe("https://relay.test/v1/domains/biz.com/connect");
+    expect(calls[0]!.init.body).toBe(JSON.stringify({ zone: "biz.com" }));
+    await expect(api.connectDomain("other.com", "other.com")).rejects.toMatchObject({ status: 404 });
+  });
 });

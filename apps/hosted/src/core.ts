@@ -6,6 +6,14 @@
  * (nothing is logged or persisted from a send). Not used by the custom relay or by
  * the API-key providers, which stay fully user-owned.
  */
+import {
+  applyUrl,
+  DEFAULT_KEY_LABEL,
+  discover,
+  signedQuery,
+  templateValues,
+  type ProviderRecord,
+} from "./domain-connect";
 import { issueSession, readSession, verifyGoogleIdToken, type Jwks } from "./auth";
 import { D1Store, type Store } from "./store";
 import { verifyStripeSignature } from "./stripe";
@@ -25,6 +33,10 @@ export interface Env {
   WELCOME_CREDIT_CENTS?: string;
   GOOGLE_CLIENT_ID: string;
   BILLING_ENFORCED: string;
+  /** PKCS#8 PEM key that signs one-click DNS links (Domain Connect). Unset = the feature is off and the site shows records to copy. */
+  DOMAIN_CONNECT_PRIVATE_KEY?: string;
+  /** DNS label of its public key (TXT at <label>.getsendas.com); default _dcpubkeyv1. */
+  DOMAIN_CONNECT_KEY?: string;
   /** The account page on the website (Stripe returns here). */
   APP_URL: string;
   /** Comma-separated web origins allowed to call the API (the website; localhost in development). */
@@ -387,6 +399,41 @@ async function domainStatus(env: Env, deps: Deps, domain: string, userId: string
   return { ok: true, data: { domain, status, records: data.records ?? [] } };
 }
 
+/**
+ * One-click DNS: if the zone's DNS host supports Domain Connect and the domain's records fit our template, returns the
+ * signed link where the user approves them. Any other case is a plain 404 and the site falls back to copying records.
+ */
+async function domainConnect(
+  request: Request,
+  env: Env,
+  deps: Deps,
+  userId: string,
+  domain: string,
+  origin: string | null,
+): Promise<Response> {
+  const none = () => reply({ ok: false, message: "One-click setup isn't available for this domain." }, 404, origin);
+  if (!env.DOMAIN_CONNECT_PRIVATE_KEY) return none();
+  const body = await readJson(request);
+  const zone = (typeof body?.zone === "string" ? body.zone : "").trim().toLowerCase();
+  if (!DOMAIN_RE.test(zone) || !(domain === zone || domain.endsWith(`.${zone}`))) return none();
+  const state = await domainStatus(env, deps, domain, userId);
+  if (!state.ok) return reply({ ok: false, message: state.message }, state.status, origin);
+  const host = domain === zone ? "" : domain.slice(0, -(zone.length + 1));
+  const values = state.data.status === "verified" ? null : templateValues(state.data.records as ProviderRecord[], host);
+  if (!values) return none();
+  const found = await discover(zone, deps.fetch);
+  if (!found) return none();
+  const query = await signedQuery(
+    env.DOMAIN_CONNECT_PRIVATE_KEY,
+    env.DOMAIN_CONNECT_KEY || DEFAULT_KEY_LABEL,
+    zone,
+    host,
+    values,
+  );
+  if (!query) return none();
+  return reply({ ok: true, provider: found.provider, url: applyUrl(found.syncUrl, query) }, 200, origin);
+}
+
 async function domains(
   request: Request,
   env: Env,
@@ -402,6 +449,9 @@ async function domains(
       return reply({ ok: false, message: ACTIVATE_FIRST, stage: "billing" }, 402, origin);
     return answer(await ensureDomain(env, deps, userId, domain), origin);
   }
+  const connect = /^\/v1\/domains\/([^/]+)\/connect$/.exec(path);
+  if (request.method === "POST" && connect)
+    return domainConnect(request, env, deps, userId, decodeURIComponent(connect[1]!).toLowerCase(), origin);
   const match = /^\/v1\/domains\/([^/]+)$/.exec(path);
   if (request.method === "GET" && match)
     return answer(await domainStatus(env, deps, decodeURIComponent(match[1]!).toLowerCase(), userId), origin);

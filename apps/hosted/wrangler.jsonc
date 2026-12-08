@@ -13,6 +13,8 @@
   //   RESEND_API_KEY         our upstream sending account
   //   STRIPE_SECRET_KEY      restricted key: Checkout Sessions read/write, Coupons write (unless STRIPE_CREDIT_COUPON_ID is set), Customer portal write, Subscriptions write (address count), Invoices read (price preview), Customers + PaymentMethods read (card shown on the dashboard)
   //   STRIPE_WEBHOOK_SECRET  whsec_… of POST /stripe/webhook
+  //   DOMAIN_CONNECT_PRIVATE_KEY  optional; signs one-click DNS links (bun scripts/domain-connect-key.ts). Set only after the
+  //                          template in domain-connect/ is live at the DNS hosts; unset = the site shows records to copy.
   "name": "send-as-hosted",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",

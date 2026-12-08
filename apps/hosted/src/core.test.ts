@@ -9,6 +9,7 @@ import {
   type Deps,
   type Env,
 } from "./core";
+import { privatePem, verifies } from "../test/dc-keys";
 import { MemoryStore } from "./store";
 
 const NOW = 1_800_000_000_000;
@@ -757,5 +758,61 @@ describe("production wiring", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+describe("one-click DNS (Domain Connect)", () => {
+  const records = [
+    { type: "MX", name: "send", value: "feedback-smtp.us-east-1.amazonses.com", priority: 10 },
+    { type: "TXT", name: "send", value: "v=spf1 include:amazonses.com ~all" },
+    { type: "TXT", name: "resend._domainkey", value: "p=MIGfMA0GCSq" },
+  ];
+  const fakes =
+    (status = "pending", rows: unknown[] = records) =>
+    (c: Call) => {
+      if (c.url.includes("cloudflare-dns.com"))
+        return Response.json({ Answer: [{ type: 16, data: '"api.cloudflare.com/client/v4/dns/domainconnect"' }] });
+      if (c.url.includes("/v2/biz.com/settings"))
+        return Response.json({
+          providerDisplayName: "Cloudflare",
+          urlSyncUX: "https://dash.cloudflare.com/domainconnect",
+        });
+      if (c.url.endsWith("/domains")) return Response.json({ id: "d1", status: "not_started", records: rows });
+      if (c.url.includes("/verify")) return Response.json({ id: "d1" });
+      return Response.json({ id: "d1", status, records: rows });
+    };
+  const connect = async (over: Partial<Env>, handler = fakes(), zone = "biz.com") => {
+    const s = await signedIn(over, handler);
+    await s.call("/v1/domains", post({ domain: "biz.com" }), s.token);
+    return { s, res: await s.call("/v1/domains/biz.com/connect", post({ zone }), s.token) };
+  };
+
+  test("returns a signed link to the DNS host's approval page", async () => {
+    const { res } = await connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { provider: string; url: string };
+    expect(body.provider).toBe("Cloudflare");
+    const url = new URL(body.url);
+    expect(url.origin + url.pathname).toBe(
+      "https://dash.cloudflare.com/domainconnect/v2/domainTemplates/providers/getsendas.com/services/email/apply",
+    );
+    expect(url.searchParams.get("domain")).toBe("biz.com");
+    expect(url.searchParams.get("host")).toBeNull();
+    expect(url.searchParams.get("dkim")).toBe("p=MIGfMA0GCSq");
+    expect(await verifies(url.search.slice(1))).toBe(true);
+  });
+  test("is off without a signing key, for foreign zones, odd record sets and verified domains", async () => {
+    expect((await connect({})).res.status).toBe(404);
+    expect((await connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem }, fakes(), "other.com")).res.status).toBe(404);
+    expect(
+      (await connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem }, fakes("pending", records.slice(1)))).res.status,
+    ).toBe(404);
+    expect((await connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem }, fakes("verified"))).res.status).toBe(404);
+  });
+  test("needs a sign-in and the caller's own domain", async () => {
+    const { s } = await connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem });
+    expect((await s.call("/v1/domains/biz.com/connect", post({ zone: "biz.com" }))).status).toBe(401);
+    await s.store.putDomain({ domain: "taken.com", userId: "someone-else", resendId: "x", status: "pending" });
+    expect((await s.call("/v1/domains/taken.com/connect", post({ zone: "taken.com" }), s.token)).status).toBe(404);
   });
 });
