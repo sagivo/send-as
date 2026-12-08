@@ -16,7 +16,13 @@ const app = $("#app");
 
 const openTab = (url: string) => void chrome.tabs.create({ url }).then(() => window.close());
 const openOptions = () => void chrome.runtime.openOptionsPage().then(() => window.close());
-const NEEDED_PERMS = { permissions: ["identity" as const], origins: [`${new URL(HOSTED_URL).origin}/*`] };
+const HOSTED_ORIGIN = `${new URL(HOSTED_URL).origin}/*`;
+// Chrome keeps "identity" in optional_permissions; Firefox only allows it in required permissions
+// and rejects passing "identity" to permissions.contains / permissions.request.
+const IDENTITY_IS_OPTIONAL = !!chrome.runtime?.getManifest?.().optional_permissions?.includes("identity");
+const NEEDED_PERMS: chrome.permissions.Permissions = IDENTITY_IS_OPTIONAL
+  ? { permissions: ["identity"], origins: [HOSTED_ORIGIN] }
+  : { origins: [HOSTED_ORIGIN] };
 let synced = false;
 let hasGooglePerm = false;
 let planWarning = "";
@@ -91,8 +97,12 @@ function lockButton(): HTMLElement {
 /** Google sign-in first. Only requests permissions when not yet granted (avoids closing the popup unnecessarily). */
 async function login(): Promise<string> {
   if (chrome.permissions && !hasGooglePerm) {
-    if (!(await chrome.permissions.request(NEEDED_PERMS)))
-      return "Send As needs permission for Google sign-in. Try again and choose Allow.";
+    try {
+      if (!(await chrome.permissions.request(NEEDED_PERMS)))
+        return "Send As needs permission for Google sign-in. Try again and choose Allow.";
+    } catch {
+      return "Couldn't request browser permission for Google sign-in. Reload the extension and try again.";
+    }
     hasGooglePerm = true;
   }
   // Runs in the background so it finishes even if the popup closes while Google's window is open.

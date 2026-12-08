@@ -12,7 +12,7 @@ Paste these into the Chrome Web Store "Privacy practices" tab and into AMO's rev
 
 **`optional_host_permissions: https://*/*`**: Declared as optional so the extension can ask, when the user saves an address, for access to _only_ the sending service they chose: their own relay Worker (a `*.workers.dev` or custom-domain URL the user deploys) or one of the provider APIs (`api.resend.com`, `api.postmarkapp.com`, `api.sendgrid.com`, `api.mailgun.net`/`api.eu.mailgun.net`). A relay can live on any domain the user owns, so the pattern cannot be narrower. The browser shows each permission prompt, and the extension never requests broad access.
 
-**`optional_permissions: identity`**: Requested only when the user clicks "Sign in with Google" in the popup to use the Send As relay. It is used for `launchWebAuthFlow` with the scopes `openid email` (identity only; no Gmail or other Google API access). It is never requested for any other sending option.
+**`identity`** (`optional_permissions` on Chrome; `permissions` on Firefox because Firefox's WebExtensions schema does not allow `identity` as an optional permission and shows no install prompt for it): Used only when the user clicks "Sign in with Google" in the popup to use the Send As relay. It calls `launchWebAuthFlow` with the scopes `openid email` (identity only; no Gmail or other Google API access) and is never invoked for any other sending option.
 
 **Host `https://relay.getsendas.com/*`** (inside the optional `https://*/*` pattern): the Send As relay, requested together with `identity` when the user logs in. The extension uses it to send and to read the account's address list (the addresses are managed on getsendas.com).
 

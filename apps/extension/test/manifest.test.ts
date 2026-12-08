@@ -4,13 +4,19 @@ import { manifest } from "../manifest";
 describe("manifest permissions", () => {
   for (const target of ["chrome", "firefox"] as const) {
     test(`${target}: minimal permissions, no broad access, no remote code`, () => {
-      const m = manifest(target, "1.2.3");
-      expect(m.permissions).toEqual(["storage"]);
+      const m = manifest(target, "1.2.3") as any;
       expect(m.host_permissions).toEqual(["https://mail.google.com/*"]);
       // Broad hosts are optional and requested one origin at a time.
       expect(m.optional_host_permissions).toEqual(["https://*/*"]);
-      // Google sign-in (Send As relay only) is optional too.
-      expect(m.optional_permissions).toEqual(["identity"]);
+      if (target === "chrome") {
+        expect(m.permissions).toEqual(["storage"]);
+        // Google sign-in (Send As relay only) is optional on Chrome.
+        expect(m.optional_permissions).toEqual(["identity"]);
+      } else {
+        // Firefox rejects "identity" in optional_permissions and permissions.request, so it lives in permissions.
+        expect(m.permissions).toEqual(["storage", "identity"]);
+        expect(m.optional_permissions).toBeUndefined();
+      }
       expect(JSON.stringify(m)).not.toContain("<all_urls>");
       expect(m.content_scripts[0]!.matches).toEqual(["https://mail.google.com/*"]);
       expect(m.content_security_policy.extension_pages).toBe("script-src 'self'; object-src 'self'");

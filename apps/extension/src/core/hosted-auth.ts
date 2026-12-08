@@ -6,6 +6,8 @@ import { GOOGLE_CLIENT_ID, HOSTED_URL } from "./presets";
  * Returns the relay's session token, which the caller keeps in the vault.
  */
 export async function signInWithGoogle(): Promise<{ token: string; email: string }> {
+  if (!chrome.identity?.launchWebAuthFlow || !chrome.identity?.getRedirectURL)
+    throw new Error("Google sign-in isn't available right now. Reload the extension and try again.");
   const nonce = crypto.randomUUID();
   const state = crypto.randomUUID();
   const params = new URLSearchParams({
