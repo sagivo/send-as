@@ -11,6 +11,13 @@ export interface Address {
   removeAt?: number | null;
 }
 
+/** Removed for good: kept in the account's archive; it can't send and isn't billed. `archivedAt` is ms. */
+export interface ArchivedAddress {
+  email: string;
+  name: string;
+  archivedAt: number;
+}
+
 export interface BillingState {
   enforced: boolean;
   status: string;
@@ -27,6 +34,8 @@ export interface Me {
   email: string;
   domains: { domain: string; status: string }[];
   addresses: Address[];
+  /** Newest first. Absent from an older relay. */
+  archived?: ArchivedAddress[];
   billing: BillingState;
 }
 
@@ -148,6 +157,9 @@ export type Api = ReturnType<typeof createApi>;
 
 export const isSubscribed = (me: Me) => me.billing.quantity > 0 && ["active", "trialing"].includes(me.billing.status);
 export const isPastDue = (me: Me) => ["past_due", "unpaid"].includes(me.billing.status);
+/** Addresses that are staying: not the ones leaving at the next renewal (those show under Archived). */
+export const activeAddresses = (me: Me) => me.addresses.filter((a) => a.removeAt == null);
+export const leavingAddresses = (me: Me) => me.addresses.filter((a) => a.removeAt != null);
 export const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 export const isFreeWebmail = (email: string) => FREE_WEBMAIL_DOMAINS.has(domainOf(email));
 export const recordName = (r: DnsRecord) => (r.name && r.name.trim() ? r.name.trim() : "@");

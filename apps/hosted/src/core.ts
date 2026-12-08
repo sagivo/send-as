@@ -155,31 +155,42 @@ const activeSubscription = async (deps: Deps, userId: string) => {
 };
 
 /**
- * The account's addresses. An address removed on a paid plan keeps working until the end of the period already paid
- * for (`removeAt`); once that has passed it is deleted here, so every read sees the same list.
+ * The account's addresses (not the archived ones). An address removed on a paid plan keeps working until the end of the
+ * period already paid for (`removeAt`); once that has passed it is archived here, so every read sees the same list.
  */
 async function liveAddresses(env: Env, deps: Deps, userId: string) {
   const all = await deps.store.listAddresses(userId);
-  const expired = all.filter((a) => a.removeAt != null && a.removeAt <= deps.now);
-  for (const a of expired) await dropAddress(env, deps, userId, a.email);
-  return expired.length ? all.filter((a) => !expired.includes(a)) : all;
+  const expired = all.filter((a) => a.archivedAt == null && a.removeAt != null && a.removeAt <= deps.now);
+  for (const a of expired) await archiveAddress(env, deps, userId, a.email, a.removeAt!);
+  return all.filter((a) => a.archivedAt == null && !expired.includes(a));
 }
 
 /** The addresses the plan pays for: not the ones leaving at the next renewal. */
 const billable = <T extends { removeAt?: number | null }>(list: T[]) => list.filter((a) => a.removeAt == null);
 
-/** Deletes an address now, and its domain if nothing else uses it and it never verified (so a typo doesn't block another account). */
-async function dropAddress(env: Env, deps: Deps, userId: string, email: string) {
-  await deps.store.deleteAddress(userId, email);
+/** Releases the address's domain if nothing live uses it and it never verified (so a typo doesn't block another account). */
+async function releaseDomain(env: Env, deps: Deps, userId: string, email: string) {
   const domainName = email.slice(email.lastIndexOf("@") + 1);
   if (!domainName) return;
-  const remaining = await deps.store.listAddresses(userId);
+  const remaining = (await deps.store.listAddresses(userId)).filter((a) => a.archivedAt == null);
   if (remaining.some((a) => a.email.slice(a.email.lastIndexOf("@") + 1) === domainName)) return;
   const row = await deps.store.getDomain(domainName);
   if (row && row.userId === userId && row.status !== "verified") {
     await deps.store.deleteDomain(domainName);
     await resend(env, deps, `/domains/${row.resendId}`, { method: "DELETE" }).catch(() => undefined);
   }
+}
+
+/** Deletes an address outright (it was never paid for), and releases its domain if nothing else uses it. */
+async function dropAddress(env: Env, deps: Deps, userId: string, email: string) {
+  await deps.store.deleteAddress(userId, email);
+  await releaseDomain(env, deps, userId, email);
+}
+
+/** Moves an address to the archive: it stops sending and counting, but the account keeps seeing it. */
+async function archiveAddress(env: Env, deps: Deps, userId: string, email: string, at = deps.now) {
+  await deps.store.archiveAddress(userId, email, at);
+  await releaseDomain(env, deps, userId, email);
 }
 
 /**
@@ -577,8 +588,11 @@ async function addresses(
       await deps.store.setAddressRemoval(userId, email, removeAt);
       return reply({ ok: true, removeAt }, 200, origin);
     }
-    // Not on a paid plan: nothing was paid for it, so it goes now.
-    await dropAddress(env, deps, userId, email);
+    // Not on a paid plan: it stops now. With no subscription at all (still choosing addresses) nothing was ever
+    // paid for, so it is simply deleted; an account that has had a plan keeps it in the archive.
+    if (!target) return reply({ ok: true, removeAt: null }, 200, origin);
+    if (await deps.store.getSubscription(userId)) await archiveAddress(env, deps, userId, email);
+    else await dropAddress(env, deps, userId, email);
     return reply({ ok: true, removeAt: null }, 200, origin);
   }
   return reply({ ok: false, message: "Not found" }, 404, origin);
@@ -1028,6 +1042,10 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
       liveAddresses(env, deps, session.sub),
       deps.store.getCredit(session.sub),
     ]);
+    // After liveAddresses, so addresses that just expired are in the archive.
+    const archived = (await deps.store.listAddresses(session.sub))
+      .filter((a) => a.archivedAt != null)
+      .sort((a, b) => b.archivedAt! - a.archivedAt!);
     const paying = billable(configured).length;
     const verified = new Set(list.filter((d) => d.status === "verified").map((d) => d.domain));
     const creditCents = availableCreditCents(env, paying, sub, credit);
@@ -1044,6 +1062,7 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
           status: verified.has(a.email.slice(a.email.lastIndexOf("@") + 1)) ? "verified" : "pending",
           removeAt: a.removeAt ?? null,
         })),
+        archived: archived.map((a) => ({ email: a.email, name: a.name, archivedAt: a.archivedAt })),
         billing: {
           enforced: billingEnforced(env),
           status: sub?.status ?? "none",

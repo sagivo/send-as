@@ -144,6 +144,7 @@ async function withVerifiedDomain(over: Partial<Env> = {}) {
 const me = async (s: { call: ReturnType<typeof setup>["call"]; token: string }) =>
   (await (await s.call("/v1/me", {}, s.token)).json()) as {
     addresses: { email: string; name: string; status: string; removeAt: number | null }[];
+    archived: { email: string; name: string; archivedAt: number }[];
     billing: { quantity: number; addresses: number };
   };
 
@@ -596,11 +597,27 @@ describe("billing", () => {
       const s = await subscribed(2);
       await s.call("/v1/addresses/b%40biz.com", { method: "DELETE" }, s.token);
       const later = { ...s, call: laterCall(s, PERIOD_END) };
-      expect((await me(later)).addresses.map((a) => a.email)).toEqual(["a@biz.com"]);
-      expect(await s.store.listAddresses("g-1")).toHaveLength(1);
+      const after = await me(later);
+      expect(after.addresses.map((a) => a.email)).toEqual(["a@biz.com"]);
+      // It moves to the archive (dated when it stopped working) instead of vanishing.
+      expect(after.archived).toEqual([{ email: "b@biz.com", name: "", archivedAt: PERIOD_END }]);
       expect((await later.call("/v1/send", post(message("b@biz.com")), s.token)).status).toBe(403);
       // The verified domain stays: a@biz.com still uses it.
       expect(await s.store.getDomain("biz.com")).not.toBeNull();
+    });
+    test("an archived address can be added again, and deleting it again keeps it archived", async () => {
+      const s = await subscribed(2);
+      await s.call("/v1/addresses/b%40biz.com", { method: "DELETE" }, s.token);
+      const later = { ...s, call: laterCall(s, PERIOD_END) };
+      expect((await me(later)).archived.map((a) => a.email)).toEqual(["b@biz.com"]);
+      expect((await later.call("/v1/addresses/b%40biz.com", { method: "DELETE" }, s.token)).status).toBe(200);
+      expect((await me(later)).archived.map((a) => a.email)).toEqual(["b@biz.com"]);
+      expect((await later.call("/v1/billing/address", post({ email: "b@biz.com", name: "B" }), s.token)).status).toBe(
+        200,
+      );
+      const back = await me(later);
+      expect(back.archived).toEqual([]);
+      expect(back.addresses.map((a) => a.email)).toEqual(["a@biz.com", "b@biz.com"]);
     });
     test("Keep undoes a removal before renewal without charging", async () => {
       const s = await subscribed(2);

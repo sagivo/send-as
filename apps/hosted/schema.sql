@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS addresses (
   user_id TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL,
   -- Removed on a paid plan: keeps working until this time (ms, the end of the paid period), then it's deleted.
   remove_at INTEGER,
+  -- Removed for good: kept so the account can see it, but it can't send and isn't billed.
+  archived_at INTEGER,
   PRIMARY KEY (user_id, email)
 );
 CREATE TABLE IF NOT EXISTS subscriptions (
