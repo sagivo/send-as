@@ -798,7 +798,8 @@ describe("one-click DNS (Domain Connect)", () => {
     );
     expect(url.searchParams.get("domain")).toBe("biz.com");
     expect(url.searchParams.get("host")).toBeNull();
-    expect(url.searchParams.get("dkim")).toBe("p=MIGfMA0GCSq");
+    expect(url.searchParams.get("dkim")).toBe("MIGfMA0GCSq");
+    expect(url.searchParams.get("region")).toBe("us-east-1");
     expect(await verifies(url.search.slice(1))).toBe(true);
   });
   test("is off without a signing key, for foreign zones, odd record sets and verified domains", async () => {
