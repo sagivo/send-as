@@ -17,6 +17,8 @@ import {
   isSubscribed,
   leavingAddresses,
   recordName,
+  recordType,
+  sortDnsRecords,
   type Address,
   type BillingSummary,
   type DomainState,
@@ -829,12 +831,13 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
   const drawRecords = (state: DomainState) => {
     const { host } = resolveHost();
     const isCloudflare = host?.id === "cloudflare";
-    const key = `${isCloudflare ? "cf" : ""}:${JSON.stringify(state.records)}`;
+    const sorted = sortDnsRecords(state.records);
+    const key = `${isCloudflare ? "cf" : ""}:${JSON.stringify(sorted)}`;
     if (key === lastRecordsKey) return;
     lastRecordsKey = key;
 
-    const total = state.records.length;
-    const verifiedCount = state.records.filter((r) => r.status === "verified").length;
+    const total = sorted.length;
+    const verifiedCount = sorted.filter((r) => r.status === "verified").length;
     if (total > 0 && verifiedCount > 0) {
       progressNote.hidden = false;
       progressNote.textContent = `${verifiedCount} of ${total} verified`;
@@ -848,9 +851,9 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
       return;
     }
 
-    const rows = state.records.map((r) => {
+    const rows = sorted.map((r) => {
       const done = r.status === "verified";
-      const type = (r.type ?? "TXT").toUpperCase();
+      const type = recordType(r);
       const name = recordName(r);
       const val = r.value ?? "";
       const sublabel =
