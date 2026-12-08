@@ -95,6 +95,7 @@ const hostChoice = new Map<string, string>();
 const hostPickerOpen = new Set<string>();
 const hostDetailsOpen = new Set<string>();
 const manualRecordsOpen = new Set<string>();
+let gmailFilterOpen = false;
 
 const api = createApi(PUBLIC_HOSTED_URL, () => session?.token ?? null);
 const usd = (addresses: number) => formatUsd(monthlyCost(addresses));
@@ -130,6 +131,7 @@ function signOut() {
   hostPickerOpen.clear();
   hostDetailsOpen.clear();
   manualRecordsOpen.clear();
+  gmailFilterOpen = false;
   localStorage.removeItem(SESSION_KEY);
   window.dispatchEvent(new Event("sendas:session"));
 }
@@ -218,15 +220,20 @@ function button(label: string, onClick: (b: HTMLButtonElement) => Promise<void> 
 }
 
 function copyButton(value: string, ariaLabel: string) {
-  const b = h("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": ariaLabel }, "Copy");
+  const b = h(
+    "button",
+    { type: "button", class: "btn btn-secondary btn-sm shrink-0", "aria-label": ariaLabel },
+    icon("copy", "size-3.5 shrink-0"),
+    "Copy",
+  );
   let resetTimer: ReturnType<typeof setTimeout> | null = null;
   b.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(value);
-      b.textContent = "Copied ✓";
+      b.replaceChildren(icon("check", "size-3.5 shrink-0 text-success"), "Copied");
       if (resetTimer) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
-        if (b.isConnected) b.textContent = "Copy";
+        if (b.isConnected) b.replaceChildren(icon("copy", "size-3.5 shrink-0"), "Copy");
       }, 1800);
     } catch {
       toast("Couldn't copy automatically — select and copy the text manually.", "error");
@@ -1504,29 +1511,32 @@ function confirmingView(): (Node | null)[] {
   ];
 }
 
-function gmailFilterHelper(addresses: Address[]): HTMLElement | null {
+function gmailFilterCard(addresses: Address[]): HTMLElement | null {
   if (!addresses.length) return null;
-  return h(
-    "details",
-    { class: "mt-5 rounded-xl border bg-muted/30 px-4 py-3 text-sm" },
-    h("summary", { class: "cursor-pointer font-medium" }, "Keep sent copies out of your Gmail inbox (optional, 30s)"),
+  const chevron = icon(
+    "chevron-down",
+    `size-4 shrink-0 text-muted-foreground transition-transform ${gmailFilterOpen ? "rotate-180" : ""}`,
+  );
+  const body = h(
+    "div",
+    { class: "mt-4 border-t pt-4", hidden: !gmailFilterOpen },
     h(
       "p",
-      { class: "mt-2 text-muted-foreground" },
-      "Send As BCCs a copy of each email to your Gmail so it stays in the thread. Create a one-time filter to auto-label and archive it:",
+      { class: "text-sm text-muted-foreground text-pretty" },
+      "Send As BCCs a copy of each sent message to your Gmail so it stays in the thread. Create a one-time filter to auto-label and archive it out of your inbox:",
     ),
     h(
       "ul",
-      { class: "mt-3 space-y-2" },
+      { class: "mt-3 divide-y border-t" },
       ...addresses.map((a) =>
         h(
           "li",
-          { class: "flex flex-wrap items-center justify-between gap-2" },
-          h("code", { class: "text-xs sm:text-sm" }, a.email),
+          { class: "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-3 last:pb-0" },
+          h("code", { class: "min-w-0 truncate font-mono text-xs text-foreground sm:text-sm" }, a.email),
           h(
             "a",
             {
-              class: "btn btn-secondary btn-sm",
+              class: "btn btn-secondary btn-sm shrink-0",
               href: gmailFilterLink(a.email),
               target: "_blank",
               rel: "noreferrer",
@@ -1537,6 +1547,44 @@ function gmailFilterHelper(addresses: Address[]): HTMLElement | null {
       ),
     ),
   );
+  const toggle = h(
+    "button",
+    {
+      type: "button",
+      "aria-expanded": String(gmailFilterOpen),
+      class: "flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 text-left pointer-fine:min-h-0",
+      onclick: () => {
+        gmailFilterOpen = !gmailFilterOpen;
+        toggle.setAttribute("aria-expanded", String(gmailFilterOpen));
+        chevron.setAttribute(
+          "class",
+          `size-4 shrink-0 text-muted-foreground transition-transform ${gmailFilterOpen ? "rotate-180" : ""}`,
+        );
+        body.hidden = !gmailFilterOpen;
+      },
+    },
+    h(
+      "div",
+      { class: "min-w-0" },
+      h(
+        "div",
+        { class: "flex flex-wrap items-center gap-2" },
+        h(
+          "span",
+          { class: "text-sm font-semibold text-foreground sm:text-base" },
+          "Keep sent copies out of your Gmail inbox",
+        ),
+        h("span", { class: "badge bg-muted text-muted-foreground" }, "Optional · 30s"),
+      ),
+      h(
+        "p",
+        { class: "mt-0.5 text-sm text-muted-foreground text-pretty" },
+        "Create a Gmail filter so BCC'd sent copies skip your inbox.",
+      ),
+    ),
+    chevron,
+  );
+  return h("section", { class: "card mt-4 p-5 sm:px-7 sm:py-5" }, toggle, body);
 }
 
 const ADD_BOX = "mt-5 rounded-xl border bg-muted/30 p-4 sm:p-5";
@@ -1704,22 +1752,38 @@ type Browser = "chrome" | "firefox";
 
 function browserIcon(kind: Browser, size = 56): Node {
   if (kind === "firefox")
-    return h("img", { src: "/browsers/firefox.svg", alt: "", width: String(size), height: String(size) });
+    return h("img", {
+      src: "/browsers/firefox.svg",
+      alt: "",
+      width: String(size),
+      height: String(size),
+      class: "shrink-0",
+    });
   const svg = new DOMParser().parseFromString(BROWSER_ICONS.chrome, "image/svg+xml").documentElement;
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
+  svg.setAttribute("class", "shrink-0");
   return document.importNode(svg, true);
 }
 
 /** The browser the install guide opens on: this one if it's Firefox, else Chrome (which covers Edge, Brave…). */
 let installBrowser: Browser = /firefox\//i.test(navigator.userAgent) ? "firefox" : "chrome";
 
+interface InstallGuideOptions {
+  title?: string;
+  subtitle?: string;
+  badge?: HTMLElement | null;
+  installed?: boolean;
+  onMarkInstalled?: () => void;
+}
+
 /**
  * Step-by-step install for Chrome or Firefox, on this page: the store button once a listing is live (`site.extension`),
  * until then the GitHub download and the unpacked/temporary install, then logging in. Redraws in place on a browser switch.
  */
-function installGuide(email: string, footer: (Node | null)[] = []): HTMLElement {
+function installGuide(email: string, options: InstallGuideOptions = {}): HTMLElement {
   const box = h("div", {});
+  const installed = options.installed ?? false;
   const draw = () => {
     const kind = installBrowser;
     const chrome = kind === "chrome";
@@ -1733,148 +1797,251 @@ function installGuide(email: string, footer: (Node | null)[] = []): HTMLElement 
         {
           type: "button",
           "aria-pressed": String(kind === k),
-          class: `flex min-h-11 flex-1 items-center justify-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors pointer-fine:min-h-10 ${kind === k ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`,
+          class: `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors pointer-fine:min-h-8 ${kind === k ? "bg-card text-foreground shadow-xs ring-1 ring-border/70 dark:bg-muted dark:ring-border" : "text-muted-foreground hover:text-foreground"}`,
           onclick: () => {
             installBrowser = k;
             draw();
             box.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
           },
         },
-        browserIcon(k, 20),
+        browserIcon(k, 16),
         label,
       );
 
-    const step = (n: number, title: string, ...body: (Node | null)[]) =>
-      h(
-        "li",
-        { class: "flex gap-3" },
-        h(
-          "span",
-          {
-            class: "grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold",
-            "aria-hidden": "true",
-          },
-          String(n),
-        ),
-        h("div", { class: "min-w-0 flex-1 pt-0.5" }, h("p", { class: "font-medium" }, title), ...body),
-      );
+    const browserSwitcher = h(
+      "div",
+      {
+        class:
+          "inline-flex shrink-0 items-center gap-1 rounded-xl border border-border/80 bg-muted/60 p-1 dark:bg-background/70",
+        role: "group",
+        "aria-label": "Your browser",
+      },
+      pick("chrome", "Chrome"),
+      pick("firefox", "Firefox"),
+    );
+
+    const headerRow = options.title
+      ? h(
+          "div",
+          { class: "flex flex-wrap items-start justify-between gap-4" },
+          h(
+            "div",
+            { class: "min-w-0 flex-1 basis-56" },
+            h(
+              "div",
+              { class: "flex flex-wrap items-center gap-2.5" },
+              h("h2", { class: "text-xl font-semibold" }, options.title),
+              options.badge ?? null,
+            ),
+            options.subtitle
+              ? h("p", { class: "mt-1 text-sm text-muted-foreground text-pretty" }, options.subtitle)
+              : null,
+          ),
+          browserSwitcher,
+        )
+      : h(
+          "div",
+          { class: "flex flex-wrap items-center justify-between gap-3" },
+          h("span", { class: "text-sm font-medium text-muted-foreground" }, "Browser"),
+          browserSwitcher,
+        );
+
+    const primaryActionClass = installed ? "btn btn-secondary mt-3" : "btn btn-primary mt-3";
     const detail = (...children: (Node | string)[]) =>
       h("p", { class: "mt-1 text-sm text-muted-foreground text-pretty" }, ...children);
     const pasteUrl = (url: string) =>
       h(
         "div",
-        { class: "mt-2 flex items-center gap-2 rounded-lg border bg-muted/40 py-1 pr-1 pl-3" },
-        h("code", { class: "min-w-0 flex-1 truncate font-mono text-sm" }, url),
+        { class: "mt-2.5 flex max-w-md items-center gap-2 rounded-xl border bg-muted/40 py-1.5 pr-1.5 pl-3.5" },
+        h("code", { class: "min-w-0 flex-1 truncate font-mono text-xs text-foreground sm:text-[13px]" }, url),
         copyButton(url, `Copy ${url}`),
       );
     const strong = (text: string) => h("strong", { class: "font-semibold text-foreground" }, text);
-    const login = (n: number) =>
-      step(
-        n,
-        "Log in to the extension",
+
+    interface StepDef {
+      title: string;
+      body: (Node | null)[];
+    }
+
+    const loginStep: StepDef = {
+      title: "Sign in from your toolbar",
+      body: [
         detail(
           "Click the Send As icon in your toolbar and choose ",
           strong("Log in with Google"),
           " with ",
           strong(email),
-          ". Your addresses show up in Gmail's From picker on their own.",
+          ". Your addresses appear in Gmail's From picker automatically.",
         ),
-      );
-    const download = (n: number) =>
-      step(
-        n,
-        "Download the extension",
+      ],
+    };
+
+    const downloadStep: StepDef = {
+      title: "Download the latest release",
+      body: [
         detail(
-          "On the latest release, under Assets, download ",
-          h("code", { class: "font-mono text-foreground" }, `send-as-${kind}-….zip`),
+          "On GitHub Releases, under Assets, download ",
+          h("code", { class: "font-mono text-xs text-foreground sm:text-[13px]" }, `send-as-${kind}-….zip`),
           ".",
         ),
         h(
           "a",
-          { class: "btn btn-primary btn-sm mt-2", href: site.extension.releases, target: "_blank", rel: "noreferrer" },
+          { class: primaryActionClass, href: site.extension.releases, target: "_blank", rel: "noreferrer" },
           "Download from GitHub ↗",
         ),
-      );
+      ],
+    };
 
-    const steps = store
+    const stepDefs: StepDef[] = store
       ? [
-          step(
-            1,
-            `Add Send As to ${name}`,
-            h(
-              "a",
-              { class: "btn btn-primary btn-sm mt-2", href: store, target: "_blank", rel: "noreferrer" },
-              `Open ${storeName} ↗`,
-            ),
-          ),
-          login(2),
+          {
+            title: `Add Send As to ${name}`,
+            body: [
+              detail(`Installs from ${storeName} and updates automatically.`),
+              h(
+                "a",
+                { class: primaryActionClass, href: store, target: "_blank", rel: "noreferrer" },
+                `Add to ${name} ↗`,
+              ),
+            ],
+          },
+          loginStep,
         ]
       : chrome
         ? [
-            download(1),
-            step(2, "Unzip it into a folder you'll keep", detail("Chrome loads the extension from that folder.")),
-            step(
-              3,
-              "Open the extensions page and turn on Developer mode",
-              detail(
-                "Paste this into the address bar (sites can't link to it), then switch on Developer mode, top right.",
-              ),
-              pasteUrl("chrome://extensions"),
-            ),
-            step(
-              4,
-              "Click Load unpacked and choose the folder",
-              detail("Then pin Send As from the puzzle-piece menu so its icon stays in your toolbar."),
-            ),
-            login(5),
+            downloadStep,
+            {
+              title: "Unzip to a folder you'll keep",
+              body: [detail("Chrome loads the extension directly from that folder.")],
+            },
+            {
+              title: "Open Chrome's extensions page",
+              body: [
+                detail(
+                  "Paste this into the address bar (sites can't link to it), then switch on ",
+                  strong("Developer mode"),
+                  " in the top right.",
+                ),
+                pasteUrl("chrome://extensions"),
+              ],
+            },
+            {
+              title: "Load the folder",
+              body: [
+                detail(
+                  "Click ",
+                  strong("Load unpacked"),
+                  " and choose the unzipped folder, then pin Send As from the puzzle-piece menu.",
+                ),
+              ],
+            },
+            loginStep,
           ]
         : [
-            download(1),
-            step(
-              2,
-              "Open Firefox's add-on debugging page",
-              detail("Paste this into the address bar (sites can't link to it)."),
-              pasteUrl("about:debugging#/runtime/this-firefox"),
-            ),
-            step(
-              3,
-              "Click Load Temporary Add-on and choose the zip",
-              detail(
-                "Firefox removes temporary add-ons when it closes, so repeat this after a restart until the Firefox Add-ons listing is live.",
-              ),
-            ),
-            login(4),
+            downloadStep,
+            {
+              title: "Open Firefox's add-on debugging page",
+              body: [
+                detail("Paste this into the address bar (sites can't link to it)."),
+                pasteUrl("about:debugging#/runtime/this-firefox"),
+              ],
+            },
+            {
+              title: "Load the temporary add-on",
+              body: [
+                detail(
+                  "Click ",
+                  strong("Load Temporary Add-on"),
+                  " and choose the zip. Firefox clears temporary add-ons on restart until the store listing is live.",
+                ),
+              ],
+            },
+            loginStep,
           ];
 
+    const stepNodes = stepDefs.map((s, i) => {
+      const hasNext = i < stepDefs.length - 1;
+      return h(
+        "li",
+        { class: "flex gap-3.5" },
+        h(
+          "div",
+          { class: "flex flex-col items-center", "aria-hidden": "true" },
+          h(
+            "span",
+            {
+              class:
+                "grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted/70 text-xs font-semibold text-foreground",
+            },
+            String(i + 1),
+          ),
+          hasNext ? h("span", { class: "mt-1.5 w-px flex-1 bg-border/80" }) : null,
+        ),
+        h(
+          "div",
+          { class: `min-w-0 flex-1 pt-0.5 ${hasNext ? "pb-6" : ""}` },
+          h("p", { class: "text-[15px] leading-snug font-semibold text-foreground" }, s.title),
+          ...s.body,
+        ),
+      );
+    });
+
+    const sideloadNote = store
+      ? null
+      : h(
+          "p",
+          {
+            class:
+              "mt-5 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground text-pretty",
+          },
+          `Not in ${storeName} yet — installs from GitHub in about a minute.${chrome ? " Also works in Edge, Brave and other Chromium browsers." : ""}`,
+        );
+
+    const markInstalledBtn =
+      !installed && options.onMarkInstalled
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "btn btn-ghost btn-sm text-muted-foreground hover:text-foreground",
+              onclick: options.onMarkInstalled,
+            },
+            icon("check", "size-4 shrink-0"),
+            "Mark as installed",
+          )
+        : null;
+
     box.replaceChildren(
+      headerRow,
+      ...(sideloadNote ? [sideloadNote] : []),
+      h("ol", { class: sideloadNote ? "mt-5" : "mt-6" }, ...stepNodes),
       h(
         "div",
-        { class: "flex gap-1 rounded-xl border bg-muted p-1", role: "group", "aria-label": "Your browser" },
-        pick("chrome", "Chrome"),
-        pick("firefox", "Firefox"),
-      ),
-      h(
-        "p",
-        { class: "mt-3 text-sm text-muted-foreground text-pretty" },
-        store
-          ? `Install it from ${storeName}, then log in.`
-          : `Send As isn't in ${storeName} yet, so it installs from GitHub. Takes about a minute.${chrome ? " Works the same in Edge, Brave and other Chromium browsers." : ""}`,
-      ),
-      h("ol", { class: "mt-5 grid gap-5" }, ...steps),
-      h(
-        "div",
-        { class: "mt-6 flex flex-wrap items-center gap-3 border-t pt-5" },
-        ...footer.filter((n): n is Node => !!n),
+        { class: "mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5" },
         h(
-          "a",
-          { class: "btn btn-secondary", href: "https://mail.google.com/", target: "_blank", rel: "noreferrer" },
-          "Open Gmail ↗",
+          "div",
+          { class: "flex flex-wrap items-center gap-4" },
+          h(
+            "a",
+            {
+              class: installed ? "btn btn-primary" : "btn btn-secondary",
+              href: "https://mail.google.com/",
+              target: "_blank",
+              rel: "noreferrer",
+            },
+            "Open Gmail ↗",
+          ),
+          h(
+            "a",
+            {
+              class:
+                "text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline",
+              href: chrome ? "/install#chrome-and-chromium-browsers" : "/install#firefox",
+            },
+            "Full install guide",
+          ),
         ),
-        h(
-          "a",
-          { class: "link text-sm", href: chrome ? "/install#chrome-and-chromium-browsers" : "/install#firefox" },
-          "Full install guide",
-        ),
+        markInstalledBtn,
       ),
     );
   };
@@ -2156,7 +2323,16 @@ function sidebar(m: Me, active: Tab): HTMLElement {
           "mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground lg:mb-5 lg:flex-col lg:items-start lg:gap-1 lg:px-3",
       },
       h("span", { class: "min-w-0 max-w-full truncate" }, session ? session.email : ""),
-      h("button", { type: "button", class: "link shrink-0", onclick: () => (signOut(), render()) }, "Sign out"),
+      h(
+        "button",
+        {
+          type: "button",
+          class:
+            "shrink-0 cursor-pointer text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline",
+          onclick: () => (signOut(), render()),
+        },
+        "Sign out",
+      ),
     ),
     h(
       "nav",
@@ -2174,7 +2350,7 @@ function sidebar(m: Me, active: Tab): HTMLElement {
                 href: `#${t.id}`,
                 "data-tab": t.id,
                 "aria-current": t.id === active ? "page" : undefined,
-                class: `flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors pointer-fine:min-h-10 ${t.id === active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`,
+                class: `flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors pointer-fine:min-h-10 ${t.id === active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`,
               },
               icon(t.icon),
               t.label,
@@ -2529,36 +2705,23 @@ function billingCard(m: Me): HTMLElement {
 
 function extensionCard(m: Me): HTMLElement {
   const installed = extensionInstalled();
-  return card(
-    h(
-      "div",
-      { class: "flex flex-wrap items-center justify-between gap-2" },
-      h("h2", { class: "text-xl font-semibold" }, "Install the extension"),
-      installed ? h("span", { class: "badge bg-success-soft text-success" }, "✓ Installed here") : null,
+  return h(
+    "div",
+    {},
+    card(
+      installGuide(m.email, {
+        title: "Install the extension",
+        subtitle: "Adds a From picker to Gmail. Install it on each computer you send from.",
+        badge: installed ? h("span", { class: "badge bg-success-soft text-success" }, "✓ Installed here") : null,
+        installed,
+        onMarkInstalled: () => {
+          localStorage.setItem(EXTENSION_KEY, "1");
+          toast("Marked as installed. Open Gmail and pick your address in the From field.");
+          render();
+        },
+      }),
     ),
-    h(
-      "p",
-      { class: "mt-1 mb-5 text-sm text-muted-foreground text-pretty" },
-      "Send As adds its From picker to Gmail through a browser extension. Install it on each computer you send from.",
-    ),
-    installGuide(m.email, [
-      installed
-        ? null
-        : h(
-            "button",
-            {
-              type: "button",
-              class: "btn btn-primary",
-              onclick: () => {
-                localStorage.setItem(EXTENSION_KEY, "1");
-                toast("Nice. Open Gmail and pick your address in the From field.");
-                render();
-              },
-            },
-            "I've installed it",
-          ),
-    ]),
-    gmailFilterHelper(activeAddresses(m)),
+    gmailFilterCard(activeAddresses(m)),
   );
 }
 
@@ -2572,6 +2735,7 @@ function dashboardView(m: Me): (Node | null)[] {
     : summary?.renewsAt
       ? `renews ${formatDate(summary.renewsAt)}`
       : null;
+  const summaryLine = [plural(paying), `${usd(paying)}/month`, renewal].filter(Boolean).join(" · ");
   return [
     h(
       "div",
@@ -2586,16 +2750,21 @@ function dashboardView(m: Me): (Node | null)[] {
           h(
             "div",
             { class: "min-w-0" },
-            ...heading(
-              null,
+            h(
+              "h1",
+              { class: "text-2xl font-semibold tracking-tight text-balance outline-none sm:text-3xl", tabindex: "-1" },
               "Your account",
-              [plural(paying), `${usd(paying)}/month`, renewal].filter(Boolean).join(" · "),
             ),
+            h("p", { class: "mt-1.5 text-sm text-muted-foreground sm:text-base" }, summaryLine),
           ),
           canAdd(m)
             ? h(
                 "button",
-                { type: "button", class: "btn btn-primary w-full sm:w-auto", onclick: () => startAdding() },
+                {
+                  type: "button",
+                  class: `btn w-full sm:w-auto ${tab === "addresses" ? "btn-primary" : "btn-secondary"}`,
+                  onclick: () => startAdding(),
+                },
                 free > 0 ? "+ Add address" : `+ Add address · ${formatCents(unitCents)}/mo`,
               )
             : null,
