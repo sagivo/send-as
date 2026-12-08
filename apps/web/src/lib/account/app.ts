@@ -88,6 +88,7 @@ let timers: ReturnType<typeof setInterval>[] = [];
 const domainCache = new Map<string, DomainState>();
 /** Per domain: its DNS zone + nameservers (looked up once per page load), and the DNS host the user picked. */
 const zoneLookups = new Map<string, Promise<ZoneInfo | null>>();
+const connectLookups = new Map<string, Promise<{ provider: string; url: string } | null>>();
 const hostChoice = new Map<string, string>();
 const hostDetailsOpen = new Set<string>();
 
@@ -417,6 +418,8 @@ function downloadText(filename: string, text: string) {
  * "Your DNS is at Cloudflare → Open Cloudflare DNS": detects the domain's DNS host from its nameservers (DNS over HTTPS,
  * from this browser), links straight to that host's DNS editor, shows its quirks, and offers a zone file where the host
  * can import one. A picker corrects or replaces the guess. Built once per panel so polling never resets the picker.
+ * When the host supports Domain Connect, the main action is "Add records in Cloudflare": a signed link to the host's
+ * approval page with our records filled in (the relay checks and signs it; see apps/hosted/src/domain-connect.ts).
  */
 function hostHelp(domain: string): HTMLElement {
   const box = h("div", { class: "mt-3 rounded-xl border bg-card p-3 text-sm" });
@@ -426,6 +429,7 @@ function hostHelp(domain: string): HTMLElement {
     zoneLookups.set(domain, lookup);
   }
 
+  let connect: { provider: string; url: string } | null = null;
   const draw = (info: ZoneInfo | null, detected: DnsHost | null) => {
     const zone = info?.zone ?? domain;
     const choice = hostChoice.get(domain) ?? detected?.id ?? "";
@@ -494,6 +498,26 @@ function hostHelp(domain: string): HTMLElement {
       );
     }
 
+    const openDns = host
+      ? h(
+          "a",
+          {
+            class: connect ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm",
+            href: host.url(zone),
+            target: "_blank",
+            rel: "noreferrer",
+          },
+          `Open ${host.name} DNS ↗`,
+        )
+      : null;
+    const approve = connect
+      ? h(
+          "a",
+          { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
+          `Add the records in ${connect.provider} ↗`,
+        )
+      : null;
+
     const pickerLabel = h(
       "label",
       { class: "label mt-3", for: `dns-host-${domain}` },
@@ -517,20 +541,38 @@ function hostHelp(domain: string): HTMLElement {
           )
         : null;
 
+    // One-click available: the approval link is the main action; everything else folds away.
     // Detected host: one line with the main action; the picker, tips and zone file fold away until needed.
-    const children: (Node | null)[] =
-      detected && host
-        ? [
+    const children: (Node | null)[] = connect
+      ? [
+          h(
+            "div",
+            { class: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" },
             h(
               "div",
-              { class: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" },
-              headline,
+              {},
+              h("p", { class: "font-medium" }, `Your DNS is at ${connect.provider}.`),
               h(
-                "a",
-                { class: "btn btn-primary btn-sm", href: host.url(zone), target: "_blank", rel: "noreferrer" },
-                `Open ${host.name} DNS ↗`,
+                "p",
+                { class: "mt-0.5 text-muted-foreground" },
+                "One click: they show the records, you approve. We check automatically.",
               ),
             ),
+            approve,
+          ),
+          h(
+            "details",
+            { class: "mt-2", open: hostDetailsOpen.has(domain) },
+            h("summary", { class: "cursor-pointer text-muted-foreground" }, "Add by hand, tips or zone file import"),
+            pickerLabel,
+            select,
+            openDns ? h("div", { class: "mt-3" }, openDns) : null,
+            ...details,
+          ),
+        ]
+      : detected && host
+        ? [
+            h("div", { class: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" }, headline, openDns),
             h(
               "details",
               { class: "mt-2", open: hostDetailsOpen.has(domain) },
@@ -545,18 +587,7 @@ function hostHelp(domain: string): HTMLElement {
             nameservers,
             pickerLabel,
             select,
-            host
-              ? h(
-                  "a",
-                  {
-                    class: "btn btn-primary btn-sm mt-3 w-full sm:w-auto",
-                    href: host.url(zone),
-                    target: "_blank",
-                    rel: "noreferrer",
-                  },
-                  `Open ${host.name} DNS ↗`,
-                )
-              : null,
+            openDns ? h("div", { class: "mt-3" }, openDns) : null,
             ...details,
           ];
     box.replaceChildren(...children.filter((n): n is Node => !!n));
@@ -567,7 +598,22 @@ function hostHelp(domain: string): HTMLElement {
   };
 
   box.append(h("p", { class: "skeleton h-5 w-2/3" }));
-  void lookup.then((info) => draw(info, info ? detectHost(info.nameservers) : null));
+  void lookup.then((info) => {
+    const detected = info ? detectHost(info.nameservers) : null;
+    draw(info, detected);
+    if (!info) return;
+    // One-click link, once the zone is known. It arrives after the first draw, which then redraws (choices persist).
+    let link = connectLookups.get(domain);
+    if (!link) {
+      link = api.connectDomain(domain, info.zone).catch(() => null);
+      connectLookups.set(domain, link);
+    }
+    void link.then((found) => {
+      if (!found || !box.isConnected) return;
+      connect = found;
+      draw(info, detected);
+    });
+  });
   return box;
 }
 

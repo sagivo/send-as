@@ -1,0 +1,39 @@
+{
+  "providerId": "getsendas.com",
+  "providerName": "Send As",
+  "serviceId": "email",
+  "serviceName": "Send As email sending",
+  "version": 1,
+  "logoUrl": "https://getsendas.com/favicon.svg",
+  "description": "Lets Send As send email from your domain: adds the SPF, bounce (MX) and DKIM records.",
+  "variableDescription": "mx is the bounce server for the send subdomain, spf is its SPF policy, dkim is the public DKIM key. All three are shown in your Send As account.",
+  "syncPubKeyDomain": "getsendas.com",
+  "syncRedirectDomain": "getsendas.com",
+  "syncBlock": false,
+  "hostRequired": false,
+  "records": [
+    {
+      "type": "MX",
+      "host": "send",
+      "pointsTo": "%mx%",
+      "priority": "10",
+      "ttl": "3600"
+    },
+    {
+      "type": "TXT",
+      "host": "send",
+      "data": "%spf%",
+      "ttl": "3600",
+      "txtConflictMatchingMode": "Prefix",
+      "txtConflictMatchingPrefix": "v=spf1"
+    },
+    {
+      "type": "TXT",
+      "host": "resend._domainkey",
+      "data": "%dkim%",
+      "ttl": "3600",
+      "txtConflictMatchingMode": "Prefix",
+      "txtConflictMatchingPrefix": "p="
+    }
+  ]
+}
