@@ -2,7 +2,9 @@ import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, envField, fontProviders } from "astro/config";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { NOINDEX_PATHS, posthogHosts, site } from "./src/config/site";
 
 const posthog = posthogHosts(site.analytics.posthogRegion);
@@ -19,6 +21,34 @@ const postDates = new Map<string, Date>(
     }),
 );
 const latestPost = new Date(Math.max(0, ...[...postDates.values()].map(Number)));
+
+/**
+ * Dev only: serves the extension's latest local build (what `bun run dev` keeps rebuilding in apps/extension/dist) as
+ * /dev/extension/send-as-{chrome,firefox}.zip, zipped on each request, so the install guide on localhost always links
+ * the local version instead of the store listing or GitHub release.
+ */
+const localExtensionZips = {
+  name: "send-as-local-extension-zips",
+  apply: "serve" as const,
+  configureServer(server: { middlewares: { use: (fn: (req: any, res: any, next: () => void) => void) => void } }) {
+    server.middlewares.use((req, res, next) => {
+      const target = /^\/dev\/extension\/send-as-(chrome|firefox)\.zip$/.exec((req.url ?? "").split("?")[0] ?? "")?.[1];
+      if (!target) return next();
+      const dir = fileURLToPath(new URL(`../extension/dist/${target}/`, import.meta.url));
+      if (!existsSync(`${dir}manifest.json`)) {
+        res.statusCode = 404;
+        res.end(`No local ${target} build yet. Run \`bun run dev\` or \`bun --filter @fast/extension build\`.`);
+        return;
+      }
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader("Content-Disposition", `attachment; filename="send-as-${target}-local.zip"`);
+      res.setHeader("Cache-Control", "no-store");
+      const zip = spawn("zip", ["-qr", "-X", "-", "."], { cwd: dir });
+      zip.stdout.pipe(res);
+      zip.on("error", () => res.destroy());
+    });
+  },
+};
 
 export default defineConfig({
   site: site.url,
@@ -82,7 +112,7 @@ export default defineConfig({
   },
 
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), localExtensionZips],
     server: {
       // In development the browser talks to Astro only; API calls and PostHog
       // are proxied — mirroring the Pages Functions used in production.

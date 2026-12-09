@@ -1788,7 +1788,9 @@ function installGuide(email: string, options: InstallGuideOptions = {}): HTMLEle
     const kind = installBrowser;
     const chrome = kind === "chrome";
     const name = chrome ? "Chrome" : "Firefox";
-    const store = chrome ? site.extension.chromeStore : site.extension.firefoxStore;
+    // On localhost (astro dev) the guide links the latest local build (served by astro.config.ts), never the store.
+    const local = import.meta.env.DEV;
+    const store = local ? null : chrome ? site.extension.chromeStore : site.extension.firefoxStore;
     const storeName = chrome ? "the Chrome Web Store" : "Firefox Add-ons";
 
     const pick = (k: Browser, label: string) =>
@@ -1876,21 +1878,39 @@ function installGuide(email: string, options: InstallGuideOptions = {}): HTMLEle
       ],
     };
 
-    const downloadStep: StepDef = {
-      title: "Download the latest release",
-      body: [
-        detail(
-          "On GitHub Releases, under Assets, download ",
-          h("code", { class: "font-mono text-xs text-foreground sm:text-[13px]" }, `send-as-${kind}-….zip`),
-          ".",
-        ),
-        h(
-          "a",
-          { class: primaryActionClass, href: site.extension.releases, target: "_blank", rel: "noreferrer" },
-          "Download from GitHub ↗",
-        ),
-      ],
-    };
+    const downloadStep: StepDef = local
+      ? {
+          title: "Download your local build",
+          body: [
+            detail(
+              "Zipped from ",
+              h("code", { class: "font-mono text-xs text-foreground sm:text-[13px]" }, `apps/extension/dist/${kind}`),
+              ", which ",
+              h("code", { class: "font-mono text-xs text-foreground sm:text-[13px]" }, "bun run dev"),
+              " keeps rebuilding. Reload the extension after downloading again.",
+            ),
+            h(
+              "a",
+              { class: primaryActionClass, href: `/dev/extension/send-as-${kind}.zip`, download: "" },
+              "Download local build",
+            ),
+          ],
+        }
+      : {
+          title: "Download the latest release",
+          body: [
+            detail(
+              "On GitHub Releases, under Assets, download ",
+              h("code", { class: "font-mono text-xs text-foreground sm:text-[13px]" }, `send-as-${kind}-….zip`),
+              ".",
+            ),
+            h(
+              "a",
+              { class: primaryActionClass, href: site.extension.releases, target: "_blank", rel: "noreferrer" },
+              "Download from GitHub ↗",
+            ),
+          ],
+        };
 
     const stepDefs: StepDef[] = store
       ? [
@@ -1994,7 +2014,9 @@ function installGuide(email: string, options: InstallGuideOptions = {}): HTMLEle
             class:
               "mt-5 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground text-pretty",
           },
-          `Not in ${storeName} yet — installs from GitHub in about a minute.${chrome ? " Also works in Edge, Brave and other Chromium browsers." : ""}`,
+          local
+            ? "Local development build, not the store version."
+            : `Not in ${storeName} yet — installs from GitHub in about a minute.${chrome ? " Also works in Edge, Brave and other Chromium browsers." : ""}`,
         );
 
     const markInstalledBtn =
