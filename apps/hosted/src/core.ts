@@ -37,6 +37,10 @@ export interface Env {
   DOMAIN_CONNECT_PRIVATE_KEY?: string;
   /** DNS label of its public key (TXT at <label>.getsendas.com); default _dcpubkeyv1. */
   DOMAIN_CONNECT_KEY?: string;
+  /** Optional: an address that gets an email each time a new account registers (the operator's own inbox). Unset = no notification. */
+  NEW_USER_NOTIFY_TO?: string;
+  /** Sender of that notification; must be on a domain verified with the upstream provider. Default "Send As <noreply@getsendas.com>". */
+  NEW_USER_NOTIFY_FROM?: string;
   /** The account page on the website (Stripe returns here). */
   APP_URL: string;
   /** Comma-separated web origins allowed to call the API (the website; localhost in development). */
@@ -134,6 +138,22 @@ interface ResendDomain {
   records?: unknown[];
 }
 
+/** Tells the operator a new account registered. Best effort: a failure never blocks the sign-in. */
+async function notifyNewUser(env: Env, deps: Deps, email: string): Promise<void> {
+  const to = env.NEW_USER_NOTIFY_TO?.trim();
+  if (!to) return;
+  const text = `A new user registered on Send As: ${email}`;
+  await resend(env, deps, "/emails", {
+    method: "POST",
+    body: JSON.stringify({
+      from: env.NEW_USER_NOTIFY_FROM?.trim() || "Send As <noreply@getsendas.com>",
+      to: [to],
+      subject: "New Send As user",
+      text,
+    }),
+  }).catch(() => undefined);
+}
+
 async function sign_in(request: Request, env: Env, deps: Deps, origin: string | null): Promise<Response> {
   const body = await readJson(request);
   const idToken = typeof body?.idToken === "string" ? body.idToken : "";
@@ -151,7 +171,8 @@ async function sign_in(request: Request, env: Env, deps: Deps, origin: string | 
   const nowSeconds = Math.floor(deps.now / 1000);
   const identity = await verifyGoogleIdToken(idToken, { clientId: env.GOOGLE_CLIENT_ID, nonce, jwks, nowSeconds });
   if (!identity) return reply({ ok: false, message: "Google sign-in couldn't be verified. Try again." }, 401, origin);
-  await deps.store.upsertUser(identity.sub, identity.email, deps.now);
+  const created = await deps.store.upsertUser(identity.sub, identity.email, deps.now);
+  if (created) await notifyNewUser(env, deps, identity.email);
   const token = await issueSession(env.SESSION_SECRET, identity.sub, identity.email, nowSeconds);
   return reply({ ok: true, token, email: identity.email }, 200, origin);
 }

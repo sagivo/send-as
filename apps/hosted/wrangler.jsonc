@@ -43,6 +43,9 @@
     // (promotion codes, which Checkout accepts, or customer balance). To turn on a credit for every new account,
     // set "first_month" or an amount in cents (and optionally STRIPE_CREDIT_COUPON_ID).
     "WELCOME_CREDIT_CENTS": "0",
+    // Email this address each time a new account registers (sent through our upstream provider; remove to turn off).
+    // NEW_USER_NOTIFY_FROM (optional) must be on a verified sending domain; default "Send As <noreply@getsendas.com>".
+    "NEW_USER_NOTIFY_TO": "sagiv4@gmail.com",
     // The website's account page: Stripe Checkout and the billing portal return here.
     "APP_URL": "https://getsendas.com/app",
     // Origins allowed to call the API from a browser (the website). Extensions are always allowed.
