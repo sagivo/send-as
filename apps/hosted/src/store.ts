@@ -38,7 +38,8 @@ export interface CreditRow {
 
 /** Everything the Worker persists. No message content. */
 export interface Store {
-  upsertUser(id: string, email: string, now: number): Promise<void>;
+  /** Creates the account or refreshes its email. Resolves to true only when the account is new. */
+  upsertUser(id: string, email: string, now: number): Promise<boolean>;
   getDomain(domain: string): Promise<DomainRow | null>;
   listDomains(userId: string): Promise<DomainRow[]>;
   putDomain(row: DomainRow): Promise<void>;
@@ -64,10 +65,13 @@ export class D1Store implements Store {
   constructor(private db: D1Database) {}
 
   async upsertUser(id: string, email: string, now: number) {
-    await this.db
-      .prepare("INSERT INTO users (id, email, created_at) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET email = ?2")
+    const inserted = await this.db
+      .prepare("INSERT OR IGNORE INTO users (id, email, created_at) VALUES (?1, ?2, ?3)")
       .bind(id, email, now)
       .run();
+    if (inserted.meta.changes > 0) return true;
+    await this.db.prepare("UPDATE users SET email = ?2 WHERE id = ?1").bind(id, email).run();
+    return false;
   }
   async getDomain(domain: string) {
     const r = await this.db
@@ -222,7 +226,9 @@ export class MemoryStore implements Store {
   credits = new Map<string, CreditRow>();
   usage = new Map<string, number>();
   async upsertUser(id: string, email: string) {
+    const created = !this.users.has(id);
     this.users.set(id, email);
+    return created;
   }
   async getDomain(domain: string) {
     return this.domains.get(domain) ?? null;

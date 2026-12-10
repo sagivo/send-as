@@ -158,6 +158,37 @@ describe("auth", () => {
     expect(body.email).toBe("me@biz.com");
     expect((await readSession(env.SESSION_SECRET, body.token, NOW / 1000))?.sub).toBe("g-1");
   });
+  describe("new-user notification", () => {
+    const signIn = async (s: ReturnType<typeof setup>) =>
+      s.call("/auth/google", post({ idToken: await idToken(), nonce: "n1" }));
+    const notices = (s: ReturnType<typeof setup>) => s.calls.filter((c) => c.url === "https://api.resend.com/emails");
+
+    test("emails the operator once, when an account is created", async () => {
+      const s = setup({ NEW_USER_NOTIFY_TO: "admin@x.com" });
+      expect((await signIn(s)).status).toBe(200);
+      const sent = notices(s);
+      expect(sent).toHaveLength(1);
+      const body = JSON.parse(String(sent[0]!.init!.body));
+      expect(body.to).toEqual(["admin@x.com"]);
+      expect(body.from).toBe("Send As <noreply@getsendas.com>");
+      expect(body.text).toContain("me@biz.com");
+      await signIn(s);
+      expect(notices(s)).toHaveLength(1);
+    });
+    test("sends nothing when no address is configured", async () => {
+      const s = setup();
+      await signIn(s);
+      expect(notices(s)).toHaveLength(0);
+    });
+    test("a failing notification never blocks sign-in", async () => {
+      const s = setup({ NEW_USER_NOTIFY_TO: "admin@x.com" }, () => {
+        throw new Error("down");
+      });
+      const res = await signIn(s);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
+    });
+  });
   for (const [name, over] of [
     ["wrong audience", { aud: "other" }],
     ["expired", { exp: NOW / 1000 - 1 }],
