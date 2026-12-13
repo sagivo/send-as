@@ -114,6 +114,7 @@ export interface Discovery {
 
 const HOST_RE = /^(?=.{4,253}(\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(\/[a-z0-9._~/-]*)?$/i;
 const TEMPLATE_PATH = `/v2/domainTemplates/providers/${PROVIDER_ID}/services/${SERVICE_ID}`;
+const DISCOVERY_TIMEOUT_MS = 4000;
 
 /**
  * Asks the zone's DNS host whether it supports Domain Connect (the `_domainconnect` TXT record, then its settings).
@@ -124,7 +125,7 @@ export async function discover(zone: string, fetchFn: typeof fetch): Promise<Dis
   try {
     const dns = await fetchFn(`https://cloudflare-dns.com/dns-query?name=${enc(`_domainconnect.${zone}`)}&type=TXT`, {
       headers: { accept: "application/dns-json" },
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
     });
     if (!dns.ok) return null;
     const answer = ((await dns.json()) as { Answer?: { type: number; data: string }[] }).Answer?.find(
@@ -135,7 +136,7 @@ export async function discover(zone: string, fetchFn: typeof fetch): Promise<Dis
     const response = await fetchFn(`https://${target.replace(/\/$/, "")}/v2/${enc(zone)}/settings`, {
       headers: { accept: "application/json" },
       redirect: "error",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
     });
     if (!response.ok) return null;
     const settings = (await response.json()) as {
@@ -147,13 +148,14 @@ export async function discover(zone: string, fetchFn: typeof fetch): Promise<Dis
     const url = new URL(settings.urlSyncUX ?? "");
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
     const provider = (settings.providerDisplayName || settings.providerName || "").trim().slice(0, 60);
-    if (!provider || !settings.urlAPI?.startsWith("https://") || !HOST_RE.test(settings.urlAPI.slice(8))) return null;
+    if (!provider) return null;
+    if (!settings.urlAPI?.startsWith("https://") || !HOST_RE.test(settings.urlAPI.slice(8))) return null;
 
-    // Providers import templates independently. Query Supported Template needs no domain or signing data.
+    // Providers import templates independently. The support check needs no domain or signing data.
     const support = await fetchFn(`${settings.urlAPI.replace(/\/$/, "")}${TEMPLATE_PATH}`, {
       headers: { accept: "application/json" },
       redirect: "error",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
     });
     if (!support.ok || support.headers.get("content-type")?.toLowerCase().includes("text/html")) return null;
     return { provider, syncUrl: url.href.replace(/\/$/, "") };
