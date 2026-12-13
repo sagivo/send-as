@@ -806,8 +806,10 @@ describe("one-click DNS (Domain Connect)", () => {
       if (c.url.includes("/v2/biz.com/settings"))
         return Response.json({
           providerDisplayName: "Cloudflare",
+          urlAPI: "https://api.cloudflare.com/client/v4/dns/domainconnect",
           urlSyncUX: "https://dash.cloudflare.com/domainconnect",
         });
+      if (c.url.endsWith("/v2/domainTemplates/providers/getsendas.com/services/email")) return new Response(null);
       if (c.url.endsWith("/domains")) return Response.json({ id: "d1", status: "not_started", records: rows });
       if (c.url.includes("/verify")) return Response.json({ id: "d1" });
       return Response.json({ id: "d1", status, records: rows });

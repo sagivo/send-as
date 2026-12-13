@@ -67,12 +67,17 @@ describe("signedQuery", () => {
 
 describe("discover", () => {
   const doh = (data: string) => Response.json({ Answer: [{ type: 16, data: `"${data}"` }] });
-  const fake = (txt: string, settings: unknown, urls: string[] = []) =>
+  const fake = (txt: string, settings: unknown, urls: string[] = [], support = new Response(null)) =>
     (async (url: string) => {
       urls.push(url);
+      if (url.endsWith("/services/email")) return support;
       return url.includes("cloudflare-dns.com") ? doh(txt) : Response.json(settings);
     }) as unknown as typeof fetch;
-  const settings = { providerDisplayName: "Cloudflare", urlSyncUX: "https://dash.cloudflare.com/domainconnect" };
+  const settings = {
+    providerDisplayName: "Cloudflare",
+    urlSyncUX: "https://dash.cloudflare.com/domainconnect",
+    urlAPI: "https://api.cloudflare.com/client/v4/dns/domainconnect/",
+  };
 
   test("reads the host's name and one-click URL", async () => {
     const urls: string[] = [];
@@ -81,6 +86,21 @@ describe("discover", () => {
       syncUrl: "https://dash.cloudflare.com/domainconnect",
     });
     expect(urls[1]).toBe("https://api.cloudflare.com/client/v4/dns/domainconnect/v2/acme.io/settings");
+    expect(urls[2]).toBe(`${settings.urlAPI}v2/domainTemplates/providers/getsendas.com/services/email`);
+  });
+  test("keeps manual setup until the provider has imported our template", async () => {
+    for (const support of [
+      Response.json({ error: "unknown template" }, { status: 404 }),
+      new Response(null, { status: 503 }),
+      new Response("<html>", { headers: { "content-type": "text/html; charset=utf-8" } }),
+    ]) {
+      expect(await discover("acme.io", fake("dc.example.com", settings, [], support))).toBeNull();
+    }
+    for (const urlAPI of [undefined, "http://dc.example.com", "https://127.0.0.1", "https://a@dc.example.com"]) {
+      const urls: string[] = [];
+      expect(await discover("acme.io", fake("dc.example.com", { ...settings, urlAPI }, urls))).toBeNull();
+      expect(urls).toHaveLength(2);
+    }
   });
   test("refuses IPs, ports, credentials, non-https and a missing record", async () => {
     for (const txt of [

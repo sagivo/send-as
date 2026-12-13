@@ -79,14 +79,12 @@ Run `typecheck`, `test` and `build` before opening a PR; CI does the same.
 
 ## One-click DNS rollout (in progress)
 
-The account page can send people to their DNS host (Cloudflare, GoDaddy, IONOS…) with our records filled in to approve ([Domain Connect](https://www.domainconnect.org)). The code is merged but **off** until the DNS hosts have our template. Until it's done, check once a day:
+The account page can send people to their DNS host with MX, SPF and DKIM filled in for approval ([Domain Connect](https://www.domainconnect.org)). The relay checks each host's template support first and falls back to manual setup if unavailable.
 
-1. **Template PR:** `gh pr view 3832 --repo Domain-Connect/Templates --json state,mergedAt,reviewDecision,labels` (or open [#3832](https://github.com/Domain-Connect/Templates/pull/3832)). Answer any maintainer comment. Once `state` is `MERGED`, go to step 2.
+1. **Merged** in [#3832](https://github.com/Domain-Connect/Templates/pull/3832). Check [Cloudflare template support](https://api.cloudflare.com/client/v4/dns/domainconnect/v2/domainTemplates/providers/getsendas.com/services/email): HTTP 404 means onboarding is pending; HTTP 200 means supported.
 2. **Email Cloudflare** (once, after the merge): to domain-connect@cloudflare.com, subject "Domain Connect template onboarding: getsendas.com.email", with the [template link](https://github.com/Domain-Connect/Templates/blob/master/getsendas.com.email.json), the TXT name `_dcpubkeyv1.getsendas.com`, the logo `https://getsendas.com/favicon.svg`, and "no A, AAAA or CNAME records, so no proxy default". Then check your inbox daily for their reply. GoDaddy and IONOS usually import merged templates by themselves.
 3. **Turn it on** once Cloudflare confirms the template is live: `cd apps/hosted && bunx wrangler secret put DOMAIN_CONNECT_PRIVATE_KEY < <private key PEM>` (the key made by `bun scripts/domain-connect-key.ts`; its public half is already published at `_dcpubkeyv1.getsendas.com`). Then approve the records on one Cloudflare-hosted domain and confirm the panel flips to verified.
 4. **Delete this section** and keep the notes in `CLAUDE.md` ("One-click DNS").
-
-Don't set the secret earlier: the button would send people to a host that doesn't know the template yet.
 
 ## Security and privacy
 
