@@ -22,6 +22,7 @@ import {
   type Address,
   type BillingSummary,
   type ConnectLink,
+  type DnsRecord,
   type DomainState,
   type Me,
 } from "./api";
@@ -504,6 +505,7 @@ function zoneCopyButton(text: () => string) {
 function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean } = {}): HTMLElement {
   const cached = domainCache.get(domain);
   const hostSlot = h("div", {}, h("div", { class: "skeleton h-9 w-2/3" }));
+  const prefilledHeading = h("p", { class: "text-sm font-semibold" }, "1. Approve prefilled records");
   const prefilledSlot = h("div");
   const prefilledDetails = h(
     "details",
@@ -514,7 +516,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
         class:
           "min-h-11 cursor-pointer content-center text-xs text-muted-foreground hover:text-foreground pointer-fine:min-h-8",
       },
-      "View the MX and two TXT records",
+      "View prefilled records",
     ),
     prefilledSlot,
   );
@@ -729,7 +731,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
         h(
           "div",
           { class: "flex flex-wrap items-center justify-between gap-2" },
-          h("p", { class: "text-sm font-semibold" }, "1. Approve 3 prefilled records"),
+          prefilledHeading,
           h(
             "a",
             { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
@@ -905,13 +907,13 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
       progressNote.textContent = "";
     }
 
-    prefilledDetails.hidden = true;
     if (!total) {
+      prefilledDetails.hidden = true;
       recordsSlot.replaceChildren(h("p", { class: "text-sm text-muted-foreground" }, "Waiting for DNS records…"));
       return;
     }
 
-    const rows = sorted.map((r) => {
+    const row = (r: DnsRecord) => {
       const done = r.status === "verified";
       const type = recordType(r);
       const name = recordName(r);
@@ -983,9 +985,9 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
               ),
         ),
       );
-    });
+    };
 
-    const table = (items: HTMLElement[]) =>
+    const table = (items: DnsRecord[]) =>
       h(
         "div",
         { class: "divide-y divide-border/70 border-y" },
@@ -1001,16 +1003,19 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
           h("span", {}, "Value"),
           h("span", {}, ""),
         ),
-        ...items,
+        ...items.map(row),
       );
-    const manualIndex = sorted.findIndex((r) => recordType(r) === "CNAME" && recordName(r) === manualCname);
-    if (manualIndex >= 0 && total === 4) {
-      const manual = rows.splice(manualIndex, 1);
-      prefilledSlot.replaceChildren(table(rows));
+    // The relay validates the template and identifies the one record outside it.
+    const manual = sorted.find((r) => recordType(r) === "CNAME" && recordName(r) === manualCname);
+    if (manual) {
+      const prefilled = sorted.filter((r) => r !== manual);
+      prefilledHeading.textContent = `1. Approve ${prefilled.length} prefilled ${prefilled.length === 1 ? "record" : "records"}`;
+      prefilledSlot.replaceChildren(table(prefilled));
       prefilledDetails.hidden = false;
-      recordsSlot.replaceChildren(table(manual));
+      recordsSlot.replaceChildren(table([manual]));
     } else {
-      recordsSlot.replaceChildren(table(rows));
+      prefilledDetails.hidden = true;
+      recordsSlot.replaceChildren(table(sorted));
     }
   };
 
@@ -1127,7 +1132,6 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     if (!hostSlot.isConnected) return;
     zoneInfo = info;
     detected = info ? detectHost(info.nameservers) : null;
-    if (latestState && latestState.status !== "verified") drawRecords(latestState);
     if (!info) return drawHost();
     // Don't offer the plain dashboard while the signed approval link is still loading.
     hostSlot.replaceChildren(h("p", { class: "text-sm text-muted-foreground" }, "Checking for prefilled DNS setup…"));
