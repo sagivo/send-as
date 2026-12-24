@@ -133,9 +133,11 @@ export async function discover(zone: string, fetchFn: typeof fetch): Promise<Dis
     );
     const target = answer && unquote(answer.data).toLowerCase();
     if (!target || !HOST_RE.test(target)) return null;
+    // Workers rejects redirect: "error" without a compatibility flag. "manual" never follows
+    // a zone-controlled redirect; the response.ok checks below reject all 3xx responses.
     const response = await fetchFn(`https://${target.replace(/\/$/, "")}/v2/${enc(zone)}/settings`, {
       headers: { accept: "application/json" },
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
     });
     if (!response.ok) return null;
@@ -154,7 +156,7 @@ export async function discover(zone: string, fetchFn: typeof fetch): Promise<Dis
     // Providers import templates independently. The support check needs no domain or signing data.
     const support = await fetchFn(`${settings.urlAPI.replace(/\/$/, "")}${TEMPLATE_PATH}`, {
       headers: { accept: "application/json" },
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
     });
     if (!support.ok || support.headers.get("content-type")?.toLowerCase().includes("text/html")) return null;
