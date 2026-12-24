@@ -740,16 +740,15 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
         ),
       );
       if (connect.manualCname) {
+        const dnsUrl = hostById("cloudflare")?.url(zone);
         hostSlot.append(
           h(
             "p",
             { class: "mt-3 text-sm" },
             "2. ",
-            h(
-              "a",
-              { class: "link", href: hostById("cloudflare")!.url(zone), target: "_blank", rel: "noreferrer" },
-              "Open Cloudflare DNS ↗",
-            ),
+            dnsUrl
+              ? h("a", { class: "link", href: dnsUrl, target: "_blank", rel: "noreferrer" }, "Open Cloudflare DNS ↗")
+              : "Open Cloudflare DNS",
             ` and add the ${connect.manualCname} CNAME below if missing. Set it to DNS only.`,
           ),
         );

@@ -420,10 +420,10 @@ async function domainStatus(env: Env, deps: Deps, domain: string, userId: string
   return { ok: true, data: { domain, status, records: data.records ?? [] } };
 }
 
-/**
- * One-click DNS: if the zone's DNS host supports Domain Connect and the domain's records fit our template, returns the
- * signed link where the user approves them. Any other case is a plain 404 and the site falls back to copying records.
- */
+// Match the approval endpoint, since the provider display name comes from zone-controlled discovery.
+const CLOUDFLARE_SYNC_URL = "https://dash.cloudflare.com/domainconnect";
+
+/** Sign the template records and identify any separate manual step the client supports. */
 async function domainConnect(
   request: Request,
   env: Env,
@@ -458,7 +458,7 @@ async function domainConnect(
   );
   if (!values) return none();
   const found = await discover(zone, deps.fetch);
-  if (!found || (manualCname && found.syncUrl !== "https://dash.cloudflare.com/domainconnect")) return none();
+  if (!found || (manualCname && found.syncUrl !== CLOUDFLARE_SYNC_URL)) return none();
   const query = await signedQuery(
     env.DOMAIN_CONNECT_PRIVATE_KEY,
     env.DOMAIN_CONNECT_KEY || DEFAULT_KEY_LABEL,
