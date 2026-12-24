@@ -1083,16 +1083,20 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     if (!hostSlot.isConnected) return;
     zoneInfo = info;
     detected = info ? detectHost(info.nameservers) : null;
-    drawHost();
     if (latestState && latestState.status !== "verified") drawRecords(latestState);
-    if (!info) return;
+    if (!info) return drawHost();
+    // Don't offer the plain dashboard while the signed approval link is still loading.
+    hostSlot.replaceChildren(h("p", { class: "text-sm text-muted-foreground" }, "Checking for prefilled DNS setup…"));
     let link = connectLookups.get(domain);
     if (!link) {
-      link = api.connectDomain(domain, info.zone).catch(() => null);
+      link = api.connectDomain(domain, info.zone).catch(() => {
+        connectLookups.delete(domain);
+        return null;
+      });
       connectLookups.set(domain, link);
     }
     void link.then((found) => {
-      if (!found || !hostSlot.isConnected) return;
+      if (!hostSlot.isConnected) return;
       connect = found;
       drawHost();
     });

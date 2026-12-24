@@ -88,6 +88,19 @@ describe("discover", () => {
     expect(urls[1]).toBe("https://api.cloudflare.com/client/v4/dns/domainconnect/v2/acme.io/settings");
     expect(urls[2]).toBe(`${settings.urlAPI}v2/domainTemplates/providers/getsendas.com/services/email`);
   });
+  test("uses Workers-compatible fetch and refuses redirects at either provider endpoint", async () => {
+    for (const redirectAt of [0, 1, 2]) {
+      const modes: (RequestRedirect | undefined)[] = [];
+      const result = await discover("acme.io", (async (url: string, init?: RequestInit) => {
+        if (url.includes("cloudflare-dns.com")) return doh("dc.example.com");
+        modes.push(init?.redirect);
+        if (modes.length === redirectAt) return Response.redirect("https://elsewhere.example/");
+        return Response.json(modes.length === 1 ? settings : { version: 1 });
+      }) as unknown as typeof fetch);
+      expect(modes).toEqual(redirectAt === 1 ? ["manual"] : ["manual", "manual"]);
+      expect(result?.provider ?? null).toBe(redirectAt ? null : "Cloudflare");
+    }
+  });
   test("keeps manual setup until the provider has imported our template", async () => {
     for (const support of [
       Response.json({ error: "unknown template" }, { status: 404 }),
