@@ -22,6 +22,7 @@ import {
   type Address,
   type BillingSummary,
   type ConnectLink,
+  type DnsRecord,
   type DomainState,
   type Me,
 } from "./api";
@@ -504,6 +505,21 @@ function zoneCopyButton(text: () => string) {
 function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean } = {}): HTMLElement {
   const cached = domainCache.get(domain);
   const hostSlot = h("div", {}, h("div", { class: "skeleton h-9 w-2/3" }));
+  const prefilledHeading = h("p", { class: "text-sm font-semibold" }, "1. Approve prefilled records");
+  const prefilledSlot = h("div");
+  const prefilledDetails = h(
+    "details",
+    { hidden: true },
+    h(
+      "summary",
+      {
+        class:
+          "min-h-11 cursor-pointer content-center text-xs text-muted-foreground hover:text-foreground pointer-fine:min-h-8",
+      },
+      "View prefilled records",
+    ),
+    prefilledSlot,
+  );
   const manualToggleSlot = h("div", { hidden: true });
   const recordsSlot = h("div", { class: "mt-3" }, h("div", { class: "skeleton h-32 w-full rounded-xl" }));
   const progressNote = h("span", { class: "text-xs font-medium text-success", hidden: true });
@@ -709,7 +725,43 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     const { zone, choice, host } = resolveHost();
     const picking = hostPickerOpen.has(domain);
 
-    if (connect) {
+    if (connect?.manualCname) {
+      const dnsUrl = hostById("cloudflare")?.url(zone);
+      hostSlot.replaceChildren(
+        h(
+          "div",
+          { class: "flex flex-wrap items-center justify-between gap-2" },
+          prefilledHeading,
+          h(
+            "a",
+            { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
+            "Review in Cloudflare ↗",
+          ),
+        ),
+        prefilledDetails,
+        h(
+          "div",
+          { class: "mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" },
+          h(
+            "div",
+            {},
+            h("p", { class: "text-sm font-semibold" }, "2. Add 1 CNAME manually"),
+            h(
+              "p",
+              { class: "mt-0.5 text-xs text-muted-foreground" },
+              "In Cloudflare DNS, set Proxy status to DNS only.",
+            ),
+          ),
+          dnsUrl
+            ? h(
+                "a",
+                { class: "btn btn-secondary btn-sm", href: dnsUrl, target: "_blank", rel: "noreferrer" },
+                "Open Cloudflare DNS ↗",
+              )
+            : null,
+        ),
+      );
+    } else if (connect) {
       hostSlot.replaceChildren(
         h(
           "div",
@@ -727,32 +779,16 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
             h(
               "p",
               { class: "mt-0.5 text-xs text-muted-foreground" },
-              connect.manualCname
-                ? "Approve the MX and two TXT records in Cloudflare."
-                : "Approve the records in one click — we verify automatically.",
+              "Approve the records in one click — we verify automatically.",
             ),
           ),
           h(
             "a",
             { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
-            connect.manualCname ? "1. Add 3 records in Cloudflare ↗" : `Add records in ${connect.provider} ↗`,
+            `Add records in ${connect.provider} ↗`,
           ),
         ),
       );
-      if (connect.manualCname) {
-        const dnsUrl = hostById("cloudflare")?.url(zone);
-        hostSlot.append(
-          h(
-            "p",
-            { class: "mt-3 text-sm" },
-            "2. ",
-            dnsUrl
-              ? h("a", { class: "link", href: dnsUrl, target: "_blank", rel: "noreferrer" }, "Open Cloudflare DNS ↗")
-              : "Open Cloudflare DNS",
-            ` and add the ${connect.manualCname} CNAME below if missing. Set it to DNS only.`,
-          ),
-        );
-      }
     } else if (host && !picking) {
       hostSlot.replaceChildren(
         h(
@@ -856,7 +892,8 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     const { host } = resolveHost();
     const isCloudflare = host?.id === "cloudflare";
     const sorted = sortDnsRecords(state.records);
-    const key = `${isCloudflare ? "cf" : ""}:${JSON.stringify(sorted)}`;
+    const manualCname = connect?.manualCname;
+    const key = `${isCloudflare ? "cf" : ""}:${manualCname ?? ""}:${JSON.stringify(sorted)}`;
     if (key === lastRecordsKey) return;
     lastRecordsKey = key;
 
@@ -871,11 +908,12 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     }
 
     if (!total) {
+      prefilledDetails.hidden = true;
       recordsSlot.replaceChildren(h("p", { class: "text-sm text-muted-foreground" }, "Waiting for DNS records…"));
       return;
     }
 
-    const rows = sorted.map((r) => {
+    const row = (r: DnsRecord) => {
       const done = r.status === "verified";
       const type = recordType(r);
       const name = recordName(r);
@@ -947,9 +985,9 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
               ),
         ),
       );
-    });
+    };
 
-    recordsSlot.replaceChildren(
+    const table = (items: DnsRecord[]) =>
       h(
         "div",
         { class: "divide-y divide-border/70 border-y" },
@@ -965,9 +1003,20 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
           h("span", {}, "Value"),
           h("span", {}, ""),
         ),
-        ...rows,
-      ),
-    );
+        ...items.map(row),
+      );
+    // The relay validates the template and identifies the one record outside it.
+    const manual = sorted.find((r) => recordType(r) === "CNAME" && recordName(r) === manualCname);
+    if (manual) {
+      const prefilled = sorted.filter((r) => r !== manual);
+      prefilledHeading.textContent = `1. Approve ${prefilled.length} prefilled ${prefilled.length === 1 ? "record" : "records"}`;
+      prefilledSlot.replaceChildren(table(prefilled));
+      prefilledDetails.hidden = false;
+      recordsSlot.replaceChildren(table([manual]));
+    } else {
+      prefilledDetails.hidden = true;
+      recordsSlot.replaceChildren(table(sorted));
+    }
   };
 
   // The first call sets the domain up (registers it after payment, or reports it if it already is); later ones re-check.
@@ -1083,7 +1132,6 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
     if (!hostSlot.isConnected) return;
     zoneInfo = info;
     detected = info ? detectHost(info.nameservers) : null;
-    if (latestState && latestState.status !== "verified") drawRecords(latestState);
     if (!info) return drawHost();
     // Don't offer the plain dashboard while the signed approval link is still loading.
     hostSlot.replaceChildren(h("p", { class: "text-sm text-muted-foreground" }, "Checking for prefilled DNS setup…"));
@@ -1099,6 +1147,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
       if (!hostSlot.isConnected) return;
       connect = found;
       drawHost();
+      if (latestState && latestState.status !== "verified") drawRecords(latestState);
     });
   });
 
