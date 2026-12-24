@@ -21,6 +21,7 @@ import {
   sortDnsRecords,
   type Address,
   type BillingSummary,
+  type ConnectLink,
   type DomainState,
   type Me,
 } from "./api";
@@ -90,7 +91,7 @@ let timers: ReturnType<typeof setInterval>[] = [];
 const domainCache = new Map<string, DomainState>();
 /** Per domain: its DNS zone + nameservers (looked up once per page load), and the DNS host the user picked. */
 const zoneLookups = new Map<string, Promise<ZoneInfo | null>>();
-const connectLookups = new Map<string, Promise<{ provider: string; url: string } | null>>();
+const connectLookups = new Map<string, Promise<ConnectLink | null>>();
 const hostChoice = new Map<string, string>();
 const hostPickerOpen = new Set<string>();
 const hostDetailsOpen = new Set<string>();
@@ -524,7 +525,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
 
   let zoneInfo: ZoneInfo | null | undefined = undefined;
   let detected: DnsHost | null = null;
-  let connect: { provider: string; url: string } | null = null;
+  let connect: ConnectLink | null = null;
   let latestState: DomainState | null = cached ?? null;
   let lastRecordsKey: string | null = null;
 
@@ -561,7 +562,7 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
   };
 
   const syncManualVisibility = () => {
-    if (!connect) {
+    if (!connect || connect.manualCname) {
       manualToggleSlot.hidden = true;
       manualToggleSlot.replaceChildren();
       recordsSlot.hidden = false;
@@ -726,16 +727,32 @@ function dnsPanel(domain: string, options: { stay?: boolean; compact?: boolean }
             h(
               "p",
               { class: "mt-0.5 text-xs text-muted-foreground" },
-              "Approve the records in one click — we verify automatically.",
+              connect.manualCname
+                ? "Approve the MX and two TXT records in Cloudflare."
+                : "Approve the records in one click — we verify automatically.",
             ),
           ),
           h(
             "a",
             { class: "btn btn-primary btn-sm", href: connect.url, target: "_blank", rel: "noreferrer" },
-            `Add records in ${connect.provider} ↗`,
+            connect.manualCname ? "1. Add 3 records in Cloudflare ↗" : `Add records in ${connect.provider} ↗`,
           ),
         ),
       );
+      if (connect.manualCname) {
+        const dnsUrl = hostById("cloudflare")?.url(zone);
+        hostSlot.append(
+          h(
+            "p",
+            { class: "mt-3 text-sm" },
+            "2. ",
+            dnsUrl
+              ? h("a", { class: "link", href: dnsUrl, target: "_blank", rel: "noreferrer" }, "Open Cloudflare DNS ↗")
+              : "Open Cloudflare DNS",
+            ` and add the ${connect.manualCname} CNAME below if missing. Set it to DNS only.`,
+          ),
+        );
+      }
     } else if (host && !picking) {
       hostSlot.replaceChildren(
         h(

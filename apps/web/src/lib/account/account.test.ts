@@ -182,7 +182,7 @@ describe("api client", () => {
     const api = createApi("https://relay.test", () => "tok", fetchFn);
     expect(await api.connectDomain("biz.com", "biz.com")).toMatchObject({ provider: "Cloudflare" });
     expect(calls[0]!.url).toBe("https://relay.test/v1/domains/biz.com/connect");
-    expect(calls[0]!.init.body).toBe(JSON.stringify({ zone: "biz.com" }));
+    expect(calls[0]!.init.body).toBe(JSON.stringify({ zone: "biz.com", supportsManualCname: true }));
     await expect(api.connectDomain("other.com", "other.com")).rejects.toMatchObject({ status: 404 });
   });
 });
