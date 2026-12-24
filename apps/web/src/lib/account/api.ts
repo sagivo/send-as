@@ -3,6 +3,12 @@
  * visitor's browser and talks to the relay directly with the session token from Google sign-in.
  */
 
+export interface ConnectLink {
+  provider: string;
+  url: string;
+  manualCname?: string;
+}
+
 export interface Address {
   email: string;
   name: string;
@@ -147,7 +153,7 @@ export function createApi(base: string, token: () => string | null, fetchFn: typ
     setupDomain: (domain: string) => call<DomainState>("/v1/domains", post({ domain })),
     /** One-click DNS: a signed link where the zone's DNS host (Cloudflare, GoDaddy…) shows our records to approve. 404 when unavailable. */
     connectDomain: (domain: string, zone: string) =>
-      call<{ provider: string; url: string }>(`/v1/domains/${encodeURIComponent(domain)}/connect`, post({ zone })),
+      call<ConnectLink>(`/v1/domains/${encodeURIComponent(domain)}/connect`, post({ zone, supportsManualCname: true })),
     checkDomain: (domain: string) => call<DomainState>(`/v1/domains/${encodeURIComponent(domain)}`),
     checkout: () => call<{ url: string; creditCents?: number; dueTodayCents?: number }>("/v1/billing/checkout", post()),
     confirmCheckout: (sessionId: string) =>

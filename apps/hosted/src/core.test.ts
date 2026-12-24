@@ -814,10 +814,10 @@ describe("one-click DNS (Domain Connect)", () => {
       if (c.url.includes("/verify")) return Response.json({ id: "d1" });
       return Response.json({ id: "d1", status, records: rows });
     };
-  const connect = async (over: Partial<Env>, handler = fakes(), zone = "biz.com") => {
+  const connect = async (over: Partial<Env>, handler = fakes(), zone = "biz.com", supportsManualCname = false) => {
     const s = await signedIn(over, handler);
     await s.call("/v1/domains", post({ domain: "biz.com" }), s.token);
-    return { s, res: await s.call("/v1/domains/biz.com/connect", post({ zone }), s.token) };
+    return { s, res: await s.call("/v1/domains/biz.com/connect", post({ zone, supportsManualCname }), s.token) };
   };
 
   test("returns a signed link to the DNS host's approval page", async () => {
@@ -834,6 +834,19 @@ describe("one-click DNS (Domain Connect)", () => {
     expect(url.searchParams.get("dkim")).toBe("MIGfMA0GCSq");
     expect(url.searchParams.get("region")).toBe("us-east-1");
     expect(await verifies(url.search.slice(1))).toBe(true);
+  });
+  test("Cloudflare plus Forge requires a separate CNAME step and an exact template match", async () => {
+    const forge = { type: "CNAME", name: "rsend", value: "send.forge.rmta.net" };
+    const setup = (row = forge, enabled = true) =>
+      connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem }, fakes("pending", [row, ...records]), "biz.com", enabled);
+    const { res } = await setup();
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { manualCname: string; url: string };
+    expect(body.manualCname).toBe("rsend");
+    expect(await verifies(new URL(body.url).search.slice(1))).toBe(true);
+    expect((await setup(forge, false)).res.status).toBe(404);
+    expect((await setup({ ...forge, name: "links" })).res.status).toBe(404);
+    expect((await setup({ ...forge, value: "other.example" })).res.status).toBe(404);
   });
   test("is off without a signing key, for foreign zones, odd record sets and verified domains", async () => {
     expect((await connect({})).res.status).toBe(404);

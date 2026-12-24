@@ -440,10 +440,25 @@ async function domainConnect(
   const state = await domainStatus(env, deps, domain, userId);
   if (!state.ok) return reply({ ok: false, message: state.message }, state.status, origin);
   const host = domain === zone ? "" : domain.slice(0, -(zone.length + 1));
-  const values = state.data.status === "verified" ? null : templateValues(state.data.records as ProviderRecord[], host);
+  if (state.data.status === "verified") return none();
+  const records = state.data.records as ProviderRecord[];
+  // Only clients that show a separate manual step can use v1 alongside Resend Forge.
+  const manualCname =
+    body?.supportsManualCname === true && records.length === 4
+      ? records.find(
+          (r) =>
+            r.type === "CNAME" &&
+            r.name === (host ? `rsend.${host}` : "rsend") &&
+            r.value?.toLowerCase().replace(/\.$/, "") === "send.forge.rmta.net",
+        )
+      : undefined;
+  const values = templateValues(
+    records.filter((r) => r !== manualCname),
+    host,
+  );
   if (!values) return none();
   const found = await discover(zone, deps.fetch);
-  if (!found) return none();
+  if (!found || (manualCname && found.syncUrl !== "https://dash.cloudflare.com/domainconnect")) return none();
   const query = await signedQuery(
     env.DOMAIN_CONNECT_PRIVATE_KEY,
     env.DOMAIN_CONNECT_KEY || DEFAULT_KEY_LABEL,
@@ -452,7 +467,11 @@ async function domainConnect(
     values,
   );
   if (!query) return none();
-  return reply({ ok: true, provider: found.provider, url: applyUrl(found.syncUrl, query) }, 200, origin);
+  return reply(
+    { ok: true, provider: found.provider, url: applyUrl(found.syncUrl, query), manualCname: manualCname?.name },
+    200,
+    origin,
+  );
 }
 
 async function domains(
