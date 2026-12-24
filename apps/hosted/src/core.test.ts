@@ -799,7 +799,7 @@ describe("one-click DNS (Domain Connect)", () => {
     { type: "TXT", name: "resend._domainkey", value: "p=MIGfMA0GCSq" },
   ];
   const fakes =
-    (status = "pending", rows: unknown[] = records) =>
+    (status = "pending", rows: unknown[] = records, version: number | string | null = 1) =>
     (c: Call) => {
       if (c.url.includes("cloudflare-dns.com"))
         return Response.json({ Answer: [{ type: 16, data: '"api.cloudflare.com/client/v4/dns/domainconnect"' }] });
@@ -809,7 +809,8 @@ describe("one-click DNS (Domain Connect)", () => {
           urlAPI: "https://api.cloudflare.com/client/v4/dns/domainconnect",
           urlSyncUX: "https://dash.cloudflare.com/domainconnect",
         });
-      if (c.url.endsWith("/v2/domainTemplates/providers/getsendas.com/services/email")) return new Response(null);
+      if (c.url.endsWith("/v2/domainTemplates/providers/getsendas.com/services/email"))
+        return version === null ? new Response(null) : Response.json({ version });
       if (c.url.endsWith("/domains")) return Response.json({ id: "d1", status: "not_started", records: rows });
       if (c.url.includes("/verify")) return Response.json({ id: "d1" });
       return Response.json({ id: "d1", status, records: rows });
@@ -833,10 +834,39 @@ describe("one-click DNS (Domain Connect)", () => {
     expect(url.searchParams.get("host")).toBeNull();
     expect(url.searchParams.get("dkim")).toBe("MIGfMA0GCSq");
     expect(url.searchParams.get("region")).toBe("us-east-1");
+    expect(url.searchParams.get("groupId")).toBe("sending");
     expect(await verifies(url.search.slice(1))).toBe(true);
   });
-  test("Cloudflare plus Forge requires a separate CNAME step and an exact template match", async () => {
-    const forge = { type: "CNAME", name: "rsend", value: "send.forge.rmta.net" };
+  const forge = { type: "CNAME", name: "rsend", value: "send.forge.rmta.net" };
+  test("v2: a single approval covers all four records; three-record domains select only sending", async () => {
+    for (const withForge of [true, false]) {
+      const rows = withForge ? [forge, ...records] : records;
+      const { res } = await connect(
+        { DOMAIN_CONNECT_PRIVATE_KEY: privatePem },
+        fakes("pending", rows, withForge ? 2 : "2"),
+        "biz.com",
+        true,
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { manualCname?: string; url: string };
+      expect(body.manualCname).toBeUndefined();
+      const url = new URL(body.url);
+      expect(url.searchParams.get("groupId")).toBe(withForge ? null : "sending");
+      expect(await verifies(url.search.slice(1))).toBe(true);
+    }
+  });
+  test("never promises the Forge record without a confirmed template version", async () => {
+    for (const version of [null, "invalid", 3]) {
+      const { res } = await connect(
+        { DOMAIN_CONNECT_PRIVATE_KEY: privatePem },
+        fakes("pending", [forge, ...records], version),
+        "biz.com",
+        true,
+      );
+      expect(res.status).toBe(404);
+    }
+  });
+  test("v1: Cloudflare plus Forge requires a separate CNAME step and an exact template match", async () => {
     const setup = (row = forge, enabled = true) =>
       connect({ DOMAIN_CONNECT_PRIVATE_KEY: privatePem }, fakes("pending", [row, ...records]), "biz.com", enabled);
     const { res } = await setup();

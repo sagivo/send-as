@@ -14,7 +14,14 @@ const records = (host = ""): ProviderRecord[] => {
 
 describe("templateValues", () => {
   test("maps the provider's records onto the template variables", () => {
-    expect(templateValues(records(), "")).toEqual({ region: "us-east-1", dkim: "MIGfMA0GCSq" });
+    expect(templateValues(records(), "")).toEqual({ region: "us-east-1", dkim: "MIGfMA0GCSq", forge: false });
+  });
+  test("recognizes only the fixed Forge return path below the requested host", () => {
+    const forge = { type: "CNAME", name: "rsend.mail", value: "send.forge.rmta.net." };
+    expect(templateValues([...records("mail"), forge], "mail")?.forge).toBe(true);
+    expect(templateValues([...records(), forge], "")).toBeNull();
+    expect(templateValues([...records("mail"), forge, forge], "mail")).toBeNull();
+    expect(templateValues([...records("mail"), { ...forge, value: "other.example" }], "mail")).toBeNull();
   });
   test("names below the zone carry the subdomain; quotes and a trailing dot are tolerated", () => {
     const rows = records("mail").map((r) =>
@@ -54,8 +61,11 @@ describe("signedQuery", () => {
   const values = templateValues(records("mail"), "mail")!;
   test("sorts parameters, ends with key then sig, and verifies", async () => {
     const query = (await signedQuery(privatePem, "_dcpubkeyv1", "acme.io", "mail", values))!;
-    expect(query).toMatch(/^dkim=MIGfMA0GCSq&domain=acme\.io&host=mail&region=us-east-1&key=_dcpubkeyv1&sig=.+$/);
+    expect(query).toMatch(
+      /^dkim=MIGfMA0GCSq&domain=acme\.io&groupId=sending&host=mail&region=us-east-1&key=_dcpubkeyv1&sig=.+$/,
+    );
     expect(await verifies(query)).toBe(true);
+    expect(await verifies(query.replace("&groupId=sending", ""))).toBe(false);
     expect(await verifies(query.replace("acme.io", "evil.io"))).toBe(false);
   });
   test("no host parameter at the apex; bad key material gives null", async () => {
@@ -142,6 +152,7 @@ describe("template file", () => {
     readFileSync(new URL("../domain-connect/getsendas.com.email.json", import.meta.url), "utf8"),
   );
   test("matches what the code fills in", () => {
+    expect(template.version).toBe(2);
     expect(template.providerId).toBe("getsendas.com");
     expect(template.serviceId).toBe("email");
     expect(template.syncPubKeyDomain).toBe("getsendas.com");
@@ -152,10 +163,9 @@ describe("template file", () => {
         ?.map((v) => v.slice(1, -1)),
     );
     expect([...used].sort()).toEqual(["dkim", "region"]);
-    expect(template.records.map((r: { type: string; host: string }) => `${r.type} ${r.host}`)).toEqual([
-      "MX send",
-      "SPFM send",
-      "TXT resend._domainkey",
-    ]);
+    expect(
+      template.records.map((r: { type: string; host: string; groupId: string }) => `${r.groupId} ${r.type} ${r.host}`),
+    ).toEqual(["sending MX send", "sending SPFM send", "sending TXT resend._domainkey", "forge CNAME rsend"]);
+    expect(template.records[3].pointsTo).toBe("send.forge.rmta.net");
   });
 });

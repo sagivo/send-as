@@ -18,10 +18,11 @@ export interface ProviderRecord {
   priority?: number;
 }
 
-/** What the template's variables are filled with: the sending region and the public DKIM key (without "p="). */
+/** The sending region, public DKIM key (without "p=") and optional fixed Forge return path. */
 export interface TemplateValues {
   region: string;
   dkim: string;
+  forge: boolean;
 }
 
 const unquote = (value: string) => value.trim().replace(/^"([\s\S]*)"$/, "$1");
@@ -37,6 +38,7 @@ export function templateValues(records: ProviderRecord[], host: string): Templat
   const at = (label: string) => (host ? `${label}.${host}` : label);
   let region: string | undefined;
   let spf = false;
+  let forge = false;
   let dkim: string | undefined;
   for (const record of records) {
     const type = (record.type ?? "").toUpperCase();
@@ -47,12 +49,14 @@ export function templateValues(records: ProviderRecord[], host: string): Templat
         ? MX_RE.exec(value.replace(/\.$/, ""))
         : null;
     if (mx && !region) region = mx[1]!.toLowerCase();
+    else if (type === "CNAME" && name === at("rsend") && /^send\.forge\.rmta\.net\.?$/i.test(value) && !forge)
+      forge = true;
     else if (type === "TXT" && name === at("send") && SPF_RE.test(value) && !spf) spf = true;
     else if (type === "TXT" && name === at("resend._domainkey") && /^p=[A-Za-z0-9+/=]+$/.test(value) && !dkim)
       dkim = value.slice(2);
     else return null;
   }
-  return region && spf && dkim ? { region, dkim } : null;
+  return region && spf && dkim ? { region, dkim, forge } : null;
 }
 
 /** RFC 3986 percent-encoding, as the Domain Connect signature requires. */
@@ -89,6 +93,9 @@ export async function signedQuery(
     ["region", values.region],
     ["dkim", values.dkim],
   ];
+  // No groupId applies every record. Scope three-record approvals even during rollout:
+  // v1's ungrouped records always apply, and a link opened after import still skips Forge.
+  if (!values.forge) params.push(["groupId", "sending"]);
   const canonical = params
     .map(([k, v]) => [enc(k), enc(v)] as const)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -110,6 +117,8 @@ export interface Discovery {
   provider: string;
   /** Where its one-click flow lives (https). */
   syncUrl: string;
+  /** Optional on the Domain Connect support endpoint. */
+  templateVersion?: number;
 }
 
 const HOST_RE = /^(?=.{4,253}(\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(\/[a-z0-9._~/-]*)?$/i;
@@ -160,7 +169,15 @@ export async function discover(zone: string, fetchFn: typeof fetch): Promise<Dis
       signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
     });
     if (!support.ok || support.headers.get("content-type")?.toLowerCase().includes("text/html")) return null;
-    return { provider, syncUrl: url.href.replace(/\/$/, "") };
+    const metadata = (await support.json().catch(() => null)) as { version?: unknown } | null;
+    const version = metadata?.version;
+    const templateVersion = typeof version === "string" && /^\d+$/.test(version) ? Number(version) : version;
+    return {
+      provider,
+      syncUrl: url.href.replace(/\/$/, ""),
+      templateVersion:
+        typeof templateVersion === "number" && Number.isSafeInteger(templateVersion) ? templateVersion : undefined,
+    };
   } catch {
     return null;
   }
