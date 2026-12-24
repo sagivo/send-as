@@ -441,24 +441,18 @@ async function domainConnect(
   if (!state.ok) return reply({ ok: false, message: state.message }, state.status, origin);
   const host = domain === zone ? "" : domain.slice(0, -(zone.length + 1));
   if (state.data.status === "verified") return none();
-  const records = state.data.records as ProviderRecord[];
-  // Only clients that show a separate manual step can use v1 alongside Resend Forge.
-  const manualCname =
-    body?.supportsManualCname === true && records.length === 4
-      ? records.find(
-          (r) =>
-            r.type === "CNAME" &&
-            r.name === (host ? `rsend.${host}` : "rsend") &&
-            r.value?.toLowerCase().replace(/\.$/, "") === "send.forge.rmta.net",
-        )
-      : undefined;
-  const values = templateValues(
-    records.filter((r) => r !== manualCname),
-    host,
-  );
+  const values = templateValues(state.data.records as ProviderRecord[], host);
   if (!values) return none();
   const found = await discover(zone, deps.fetch);
-  if (!found || (manualCname && found.syncUrl !== CLOUDFLARE_SYNC_URL)) return none();
+  if (!found) return none();
+  // Cloudflare imports template updates asynchronously. Keep the separate step only
+  // while it explicitly reports v1. Never promise Forge on an unconfirmed version.
+  let manualCname: string | undefined;
+  if (values.forge && found.templateVersion !== 2) {
+    if (found.templateVersion !== 1 || found.syncUrl !== CLOUDFLARE_SYNC_URL || body?.supportsManualCname !== true)
+      return none();
+    manualCname = host ? `rsend.${host}` : "rsend";
+  }
   const query = await signedQuery(
     env.DOMAIN_CONNECT_PRIVATE_KEY,
     env.DOMAIN_CONNECT_KEY || DEFAULT_KEY_LABEL,
@@ -467,11 +461,7 @@ async function domainConnect(
     values,
   );
   if (!query) return none();
-  return reply(
-    { ok: true, provider: found.provider, url: applyUrl(found.syncUrl, query), manualCname: manualCname?.name },
-    200,
-    origin,
-  );
+  return reply({ ok: true, provider: found.provider, url: applyUrl(found.syncUrl, query), manualCname }, 200, origin);
 }
 
 async function domains(

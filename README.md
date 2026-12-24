@@ -77,16 +77,13 @@ Run `typecheck`, `test` and `build` before opening a PR; CI does the same.
 - **Extension:** `bun run package:extension`, then follow [`store/README.md`](store/README.md). Tag `vX.Y.Z` to attach the zips to a GitHub Release (see `.github/workflows/release.yml`).
 - **Relay:** each user deploys their own (button above). We never host one.
 
-## One-click DNS rollout (in progress)
+## One-click DNS setup
 
-The account page can send people to their DNS host with MX, SPF and DKIM filled in for approval ([Domain Connect](https://www.domainconnect.org)). The relay checks each host's template support first and falls back to manual setup if unavailable.
+The account page uses [Domain Connect](https://www.domainconnect.org) to send people to their DNS host for one approval. The hosted relay checks the DNS host's [template version](https://api.cloudflare.com/client/v4/dns/domainconnect/v2/domainTemplates/providers/getsendas.com/services/email) and signs the link. The signing key is the Worker secret `DOMAIN_CONNECT_PRIVATE_KEY`; its public half is published at `_dcpubkeyv1.getsendas.com`.
 
-Cloudflare's version 1 template covers three records. When Resend also requests `rsend` → `send.forge.rmta.net`, the account page offers those three for approval and shows a second step to add the CNAME manually with proxying off (DNS only). Other unexpected records keep the entire setup manual.
+The [v2 template](https://github.com/Domain-Connect/Templates/pull/4346) includes the MX, SPF and DKIM records in the `sending` group and the DNS-only CNAME `rsend` → `send.forge.rmta.net` in the `forge` group. When Resend requests all four, one approval applies both groups. For domains that only need the original three, the relay signs `groupId=sending`. Unsupported record sets fall back to manual setup.
 
-1. **Merged** in [#3832](https://github.com/Domain-Connect/Templates/pull/3832). Check [Cloudflare template support](https://api.cloudflare.com/client/v4/dns/domainconnect/v2/domainTemplates/providers/getsendas.com/services/email): HTTP 404 means onboarding is pending; HTTP 200 means supported.
-2. **Email Cloudflare** (once, after the merge): to domain-connect@cloudflare.com, subject "Domain Connect template onboarding: getsendas.com.email", with the [template link](https://github.com/Domain-Connect/Templates/blob/master/getsendas.com.email.json), the TXT name `_dcpubkeyv1.getsendas.com`, the logo `https://getsendas.com/favicon.svg`, and "no A, AAAA or CNAME records, so no proxy default". Then check your inbox daily for their reply. GoDaddy and IONOS usually import merged templates by themselves.
-3. **Turn it on** once Cloudflare confirms the template is live: `cd apps/hosted && bunx wrangler secret put DOMAIN_CONNECT_PRIVATE_KEY < <private key PEM>` (the key made by `bun scripts/domain-connect-key.ts`; its public half is already published at `_dcpubkeyv1.getsendas.com`). Then approve the records on one Cloudflare-hosted domain and confirm the panel flips to verified.
-4. **Delete this section** and keep the notes in `CLAUDE.md` ("One-click DNS").
+While Cloudflare still reports [v1](https://github.com/Domain-Connect/Templates/pull/3832), the account page shows a separate CNAME step for Forge domains. [Cloudflare imports updates automatically](https://developers.cloudflare.com/dns/reference/domain-connect/#template-updates) after the upstream merge. Refresh the account page after import to get a fresh signed link. Check that the CNAME is **DNS only** in the approval screen; Cloudflare controls the proxy default per template. Contact `domain-connect@cloudflare.com` if it is proxied.
 
 ## Security and privacy
 
